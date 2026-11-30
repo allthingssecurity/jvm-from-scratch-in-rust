@@ -1,0 +1,10 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 20:38 UTC
+Benchmark 1: ../cortado/target/release/cjimage list /usr/lib/jvm/java-21-openjdk-amd64/lib/modules
+  Time (mean ± σ):      99.3 ms ±   1.2 ms    [User: 91.2 ms, System: 7.9 ms]
+  Range (min … max):    97.9 ms … 101.9 ms    10 runs
+Benchmark 2: jimage list /usr/lib/jvm/java-21-openjdk-amd64/lib/modules
+  Time (mean ± σ):     948.0 ms ±  19.1 ms    [User: 1663.8 ms, System: 112.6 ms]
+  Range (min … max):   921.8 ms … 982.5 ms    10 runs
+Summary
+  ../cortado/target/release/cjimage list /usr/lib/jvm/java-21-openjdk-amd64/lib/modules ran
+    9.54 ± 0.22 times faster than jimage list /usr/lib/jvm/java-21-openjdk-amd64/lib/modules

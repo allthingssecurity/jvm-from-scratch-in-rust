@@ -1,0 +1,230 @@
+# VM jvm-micro8, e2-micro, kernel 7.0.0-1018-gcp, 2026-11-30 20:46 UTC
+== jimage info and cjimage info
+ Major Version:  1
+ Minor Version:  0
+ Flags:          0
+ Resource Count: 30812
+ Table Length:   30812
+ Offsets Size:   123248
+ Redirects Size: 123248
+ Locations Size: 636281
+ Strings Size:   681729
+ Index Size:     1564534
+same as jimage info
+== jimage list and cjimage list
+28666
+same as jimage list
+java.base classes: 7634
+== java.lang.Object: cjimage get and jimage extract
+10cc90d16479279e1d6ee258fdaea4c5640ac6125acb5a7100a7b0a20237a9f2  -
+10cc90d16479279e1d6ee258fdaea4c5640ac6125acb5a7100a7b0a20237a9f2  -
+== cjavap --module java.base java.lang.Object (first lines)
+Classfile jrt:/java.base/java/lang/Object.class
+  Last modified Nov 18, 2026; size 2487 bytes
+  SHA-256 checksum 10cc90d16479279e1d6ee258fdaea4c5640ac6125acb5a7100a7b0a20237a9f2
+  Compiled from "Object.java"
+public class java.lang.Object
+== every test program on both
+same      InitFail: 15 lines, exit status 1
+same      InitCycle: 2 lines, exit status 0
+same      InitSuper: 11 lines, exit status 0
+same      InitError: 1025 lines, exit status 1
+same      Uses: 11 lines, exit status 1
+same      Catch: 11 lines, exit status 0
+same      Finally: 6 lines, exit status 0
+same      Resources: 17 lines, exit status 1
+same      Unwind: 1 lines, exit status 0
+same      Messages: 27 lines, exit status 0
+same      Npe: 41 lines, exit status 0
+same      Uncaught: 7 lines, exit status 1
+DIFFERENT Overflow: exit status 1 (HotSpot) and 1 (cortado)
+2c2
+< 	at Overflow.down(Overflow.java:4)
+---
+> 	at Overflow.down(Overflow.java:5)
+same: 12, different: 1
+== chapters 4 and 5's programs
+same      Calls: 9 lines, exit status 0
+same      Collatz: 2 lines, exit status 0
+same      Fib: 1 lines, exit status 0
+same      FloatMath: 35 lines, exit status 0
+same      IntMath: 32 lines, exit status 0
+same      Switches: 17 lines, exit status 0
+same      DivZero: 4 lines, exit status 1
+same      Point: 5 lines, exit status 0
+same      Shapes: 5 lines, exit status 0
+same      Statics: 13 lines, exit status 0
+same      Arrays: 21 lines, exit status 0
+same      Bounds: 2 lines, exit status 1
+same      NullField: 2 lines, exit status 1
+same      StoreCheck: 3 lines, exit status 1
+same: 14, different: 0
+== chapter 6's errors, with loader text on both
+same      CallSecret: 2 lines, exit status 1
+same      CallInner: 3 lines, exit status 1
+same      CastFail: 3 lines, exit status 1
+same: 3, different: 0
+== InitFail on cortado
+java.lang.ExceptionInInitializerError
+	at InitFail.main(InitFail.java:6)
+Caused by: java.lang.ArithmeticException: / by zero
+	at Bad.<clinit>(InitFail.java:22)
+	... 1 more
+java.lang.NoClassDefFoundError: Could not initialize class Bad
+	at InitFail.main(InitFail.java:11)
+Caused by: java.lang.ExceptionInInitializerError: Exception java.lang.ArithmeticException: / by zero [in thread "main"]
+	at Bad.<clinit>(InitFail.java:22)
+	at InitFail.main(InitFail.java:6)
+Exception in thread "main" java.lang.NoClassDefFoundError: Could not initialize class Bad
+	at InitFail.main(InitFail.java:15)
+Caused by: java.lang.ExceptionInInitializerError: Exception java.lang.ArithmeticException: / by zero [in thread "main"]
+	at Bad.<clinit>(InitFail.java:22)
+	at InitFail.main(InitFail.java:6)
+== InitSuper on cortado
+1
+java.lang.NoClassDefFoundError: Could not initialize class Sub
+	at InitSuper.main(InitSuper.java:11)
+Caused by: java.lang.ExceptionInInitializerError: Exception java.lang.ExceptionInInitializerError [in thread "main"]
+	at InitSuper.main(InitSuper.java:6)
+java.lang.NoClassDefFoundError: Could not initialize class Base
+	at InitSuper.main(InitSuper.java:16)
+Caused by: java.lang.ExceptionInInitializerError: Exception java.lang.IllegalStateException [in thread "main"]
+	at Base.boom(InitSuper.java:27)
+	at Base.<clinit>(InitSuper.java:24)
+	at InitSuper.main(InitSuper.java:6)
+== Uses on cortado
+55
+6
+25
+true
+true
+true
+false
+2
+Exception in thread "main" java.lang.NullPointerException
+	at java.base/java.util.Objects.requireNonNull(Objects.java:233)
+	at Uses.main(Uses.java:35)
+== CastFail and CallSecret on cortado
+4
+Exception in thread "main" java.lang.ClassCastException: class Cat cannot be cast to class Dog (Cat and Dog are in unnamed module of loader 'app')
+	at CastFail.main(CastFail.java:6)
+Exception in thread "main" java.lang.IllegalAccessError: class CallSecret tried to access private method 'int Lib.secret()' (CallSecret and Lib are in unnamed module of loader 'app')
+	at CallSecret.main(CallSecret.java:4)
+== InitCycle: HotSpot -Xlog:class+load,class+init (after main's class)
+[class,load] InitCycle source: file:/home/user/code/ch08-loading/out/tests/
+[class,load] java.lang.NamedPackage source: jrt:/java.base
+[class,init] 344 Initializing 'java/lang/NamedPackage'(no method) by thread "main"
+[class,load] jdk.internal.misc.MainMethodFinder source: jrt:/java.base
+[class,init] 345 Initializing 'jdk/internal/misc/MainMethodFinder'(no method) by thread "main"
+[class,load] jdk.internal.misc.PreviewFeatures source: jrt:/java.base
+[class,init] 346 Initializing 'jdk/internal/misc/PreviewFeatures' by thread "main"
+[class,load] java.lang.Class$ReflectionData source: jrt:/java.base
+[class,init] 347 Initializing 'java/lang/Class$ReflectionData' by thread "main"
+[class,init] 348 Initializing 'java/lang/ref/SoftReference'(no method) by thread "main"
+[class,load] java.lang.Class$Atomic source: jrt:/java.base
+[class,init] 349 Initializing 'java/lang/Class$Atomic' by thread "main"
+[class,load] java.lang.PublicMethods$MethodList source: jrt:/java.base
+[class,init] 350 Initializing 'java/lang/PublicMethods$MethodList'(no method) by thread "main"
+[class,load] java.lang.PublicMethods$Key source: jrt:/java.base
+[class,init] 351 Initializing 'java/lang/PublicMethods$Key' by thread "main"
+[class,load] java.lang.Void source: jrt:/java.base
+[class,init] 352 Initializing 'java/lang/Void' by thread "main"
+[class,init] 353 Initializing 'InitCycle'(no method) by thread "main"
+[class,load] Parent source: file:/home/user/code/ch08-loading/out/tests/
+[class,load] Child source: file:/home/user/code/ch08-loading/out/tests/
+[class,init] 354 Initializing 'Parent' by thread "main"
+[class,init] 355 Initializing 'Child' by thread "main"
+[class,load] Out source: file:/home/user/code/ch08-loading/out/hotspot/
+[class,init] 356 Initializing 'Out'(no method) by thread "main"
+[class,load] java.lang.Readable source: jrt:/java.base
+[class,load] java.nio.CharBuffer source: jrt:/java.base
+[class,init] 357 Initializing 'java/nio/CharBuffer' by thread "main"
+[class,load] java.nio.HeapCharBuffer source: jrt:/java.base
+[class,init] 358 Initializing 'java/nio/HeapCharBuffer' by thread "main"
+[class,load] java.nio.charset.CoderResult source: jrt:/java.base
+[class,init] 359 Initializing 'java/nio/charset/CoderResult' by thread "main"
+[class,load] java.lang.Shutdown source: jrt:/java.base
+[class,init] 360 Initializing 'java/lang/Shutdown' by thread "DestroyJavaVM"
+[class,load] java.lang.Shutdown$Lock source: jrt:/java.base
+[class,init] 361 Initializing 'java/lang/Shutdown$Lock'(no method) by thread "DestroyJavaVM"
+== InitCycle: cortado -Xtrace:class+load,class+init
+[class,load] java.lang.Object source: jrt:/java.base
+[class,load] InitCycle source: file:/home/user/code/ch08-loading/out/tests/
+[class,init] 0 Initializing 'java/lang/Object'(no method) by thread "main"
+[class,init] 1 Initializing 'InitCycle'(no method) by thread "main"
+[class,load] Parent source: file:/home/user/code/ch08-loading/out/tests/
+[class,load] Child source: file:/home/user/code/ch08-loading/out/tests/
+[class,init] 2 Initializing 'Parent' by thread "main"
+[class,init] 3 Initializing 'Child' by thread "main"
+[class,load] Out source: file:/home/user/code/ch08-loading/out/standin/
+[class,init] 4 Initializing 'Out'(no method) by thread "main"
+5
+0
+== Uses: the classes cortado loads
+[class,load] java.lang.Object source: jrt:/java.base
+[class,load] Uses source: file:/home/user/code/ch08-loading/out/tests/
+[class,load] java.lang.Iterable source: jrt:/java.base
+[class,load] java.util.Collection source: jrt:/java.base
+[class,load] java.util.AbstractCollection source: jrt:/java.base
+[class,load] java.util.SequencedCollection source: jrt:/java.base
+[class,load] java.util.List source: jrt:/java.base
+[class,load] java.util.AbstractList source: jrt:/java.base
+[class,load] java.util.AbstractSequentialList source: jrt:/java.base
+[class,load] java.util.Queue source: jrt:/java.base
+[class,load] java.util.Deque source: jrt:/java.base
+[class,load] java.lang.Cloneable source: jrt:/java.base
+[class,load] java.io.Serializable source: jrt:/java.base
+[class,load] java.util.LinkedList source: jrt:/java.base
+[class,load] java.util.LinkedList$Node source: jrt:/java.base
+[class,load] java.util.Iterator source: jrt:/java.base
+[class,load] java.util.ListIterator source: jrt:/java.base
+[class,load] java.util.LinkedList$ListItr source: jrt:/java.base
+[class,load] Out source: file:/home/user/code/ch08-loading/out/standin/
+[class,load] java.lang.Throwable source: file:/home/user/code/ch08-loading/out/lang/
+[class,load] java.lang.Exception source: file:/home/user/code/ch08-loading/out/lang/
+[class,load] java.io.IOException source: jrt:/java.base
+[class,load] java.util.Objects source: jrt:/java.base
+[class,load] java.lang.RuntimeException source: file:/home/user/code/ch08-loading/out/lang/
+[class,load] java.lang.NullPointerException source: file:/home/user/code/ch08-loading/out/lang/
+== StopsAt on HotSpot and on cortado
+20
+cortado: ldc of a Class is not implemented yet (chapter 10)
+	at java.util.Arrays.<clinit>(pc 0)
+	at java.util.ArrayDeque.grow(pc 55)
+	at java.util.ArrayDeque.addFirst(pc 47)
+	at java.util.ArrayDeque.push(pc 2)
+	at StopsAt.main(pc 24)
+exit status 1
+== Circle on HotSpot and on cortado
+Exception in thread "main" java.lang.ClassCircularityError: CircleA
+	at java.base/java.lang.ClassLoader.defineClass1(Native Method)
+	at java.base/java.lang.ClassLoader.defineClass(ClassLoader.java:1027)
+Exception in thread "main" java.lang.ClassCircularityError: CircleA
+	at Circle.main(Circle.java:6)
+exit status 1
+== the classes HotSpot resolves first, on both
+116
+116 named, 116 loaded, 116 linked, 156 classes in all
+load 244.7 ms, link 1.1 ms
+cortado loaded 156 classes
+53d52
+< java.util.Map source: jrt:/java.base
+54a54
+> java.util.Map source: jrt:/java.base
+120d119
+< java.util.concurrent.ConcurrentMap source: jrt:/java.base
+121a121
+> java.util.concurrent.ConcurrentMap source: jrt:/java.base
+124a125
+> java.util.AbstractCollection source: jrt:/java.base
+127,128d127
+< java.util.RandomAccess source: jrt:/java.base
+< java.util.AbstractCollection source: jrt:/java.base
+129a129
+> java.util.RandomAccess source: jrt:/java.base
+the same classes, in a different order
+== without --patch-module: the JDK's own Throwable
+cortado: java.lang.ArithmeticException: / by zero
+	at Bad.<clinit>(pc 13)
+	at InitFail.main(pc 0)
+exit status 1

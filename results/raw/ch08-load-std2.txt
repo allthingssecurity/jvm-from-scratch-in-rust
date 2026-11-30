@@ -1,0 +1,41 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 20:34 UTC
+classes: 7633
+== inside the process, 5 runs each
+load 848.5 ms, link 40.2 ms
+load 1175.6 ms, link 39.1 ms
+load 641.5 ms, link 32.0 ms
+load 605.8 ms, link 29.0 ms
+load 600.1 ms, link 29.5 ms
+7633 loaded in 390.9 ms
+7633 loaded in 392.4 ms
+7633 loaded in 403.3 ms
+7633 loaded in 406.4 ms
+7633 loaded in 411.1 ms
+== the whole process
+Benchmark 1: ../cortado/target/release/cortado -Xload:out/base.txt
+  Time (mean ± σ):     770.4 ms ±   9.0 ms    [User: 591.0 ms, System: 179.0 ms]
+  Range (min … max):   755.4 ms … 786.1 ms    10 runs
+Benchmark 2: java -Xshare:off -Xint -XX:+UseSerialGC -cp out/load LoadAll out/base.txt
+  Time (mean ± σ):     564.7 ms ±   5.9 ms    [User: 487.8 ms, System: 77.8 ms]
+  Range (min … max):   553.6 ms … 569.9 ms    10 runs
+Summary
+  java -Xshare:off -Xint -XX:+UseSerialGC -cp out/load LoadAll out/base.txt ran
+    1.36 ± 0.02 times faster than ../cortado/target/release/cortado -Xload:out/base.txt
+== memory
+cortado: 265700 KB max RSS
+HotSpot: 77160 KB max RSS
+== what HotSpot loaded
+from java.base: 7633, other: 11
+== where cortado's time goes (perf, task-clock)
+    11.79%  cortado  libc.so.6             [.] _int_malloc
+     5.73%  cortado  cortado               [.] <core::iter::adapters::map::Map<core::char::decode::DecodeUtf16
+     5.25%  cortado  [unknown]             [k] 0xffffffffaab60f10
+     5.19%  cortado  [unknown]             [k] 0xffffffffaaf7bd10
+     4.93%  cortado  cortado               [.] <classfile::constant::ConstantPool>::parse
+     3.84%  cortado  libc.so.6             [.] malloc
+     3.84%  cortado  libc.so.6             [.] malloc_consolidate
+     3.81%  cortado  libc.so.6             [.] _int_free
+     3.59%  cortado  libc.so.6             [.] cfree@GLIBC_2.2.5
+     2.82%  cortado  cortado               [.] classfile::mutf8::decode
+     2.63%  cortado  libc.so.6             [.] __memmove_avx_unaligned_erms_rtm
+     2.02%  cortado  [unknown]             [k] 0xffffffffaaf7bd0e

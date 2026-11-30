@@ -1,0 +1,8 @@
+# VM jvm-micro8, e2-micro, kernel 7.0.0-1018-gcp, 2026-11-30 20:44 UTC
+    Finished `release` profile [optimized] target(s) in 27.02s
+    Finished `release` profile [optimized] target(s) in 1m 41s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.99s
+132.94 s wall

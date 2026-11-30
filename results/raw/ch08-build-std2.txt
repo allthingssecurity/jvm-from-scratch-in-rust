@@ -1,0 +1,34 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 20:32 UTC
+   Compiling jimage v0.1.0 (/home/user/code/cortado/jimage)
+   Compiling classfile v0.1.0 (/home/user/code/cortado/classfile)
+   Compiling cjimage v0.1.0 (/home/user/code/cortado/cjimage)
+   Compiling vm v0.1.0 (/home/user/code/cortado/vm)
+   Compiling cjavap v0.1.0 (/home/user/code/cortado/cjavap)
+   Compiling cortado v0.1.0 (/home/user/code/cortado/cortado)
+    Finished `release` profile [optimized] target(s) in 20.13s
+   Compiling cortado v0.1.0 (/home/user/code/cortado/cortado)
+   Compiling vm v0.1.0 (/home/user/code/cortado/vm)
+   Compiling cjavap v0.1.0 (/home/user/code/cortado/cjavap)
+   Compiling cjimage v0.1.0 (/home/user/code/cortado/cjimage)
+   Compiling jimage v0.1.0 (/home/user/code/cortado/jimage)
+   Compiling classfile v0.1.0 (/home/user/code/cortado/classfile)
+    Finished `release` profile [optimized] target(s) in 19.89s
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 23 tests
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 5 tests
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 35 tests
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+40.51 s wall

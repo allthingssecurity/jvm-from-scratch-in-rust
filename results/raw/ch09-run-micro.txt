@@ -1,0 +1,148 @@
+# VM jvm-micro8, e2-micro, kernel 7.0.0-1018-gcp, 2026-11-30 21:15 UTC
+== ForgeMain, not verified: cortado -Xverify:none
+100
+1000000
+exit status 0
+== ForgeMain, not verified: java -Xverify:none
+100
+#
+# A fatal error has been detected by the Java Runtime Environment:
+#
+#  Internal Error (macroAssembler_x86.cpp:830), pid=5895, tid=5896
+#  fatal error: DEBUG MESSAGE: illegal bytecode sequence - method not verified
+exit status 1
+== PeekMain, not verified: cortado -Xverify:none
+4242
+exit status 0
+== PeekMain, not verified: java -Xverify:none
+1602218232
+exit status 0
+== UnbornMain, not verified: cortado -Xverify:none
+0
+exit status 0
+== UnbornMain, not verified: java -Xverify:none
+0
+exit status 0
+== MixupMain, not verified: cortado -Xverify:none
+8
+exit status 0
+== MixupMain, not verified: java -Xverify:none
+-251581272
+exit status 0
+== FalloffMain, not verified: cortado -Xverify:none
+
+thread 'main' (5953) panicked at vm/src/interp.rs:310:30:
+index out of bounds: the len is 1 but the index is 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+exit status 101
+== FalloffMain, not verified: java -Xverify:none
+#
+# A fatal error has been detected by the Java Runtime Environment:
+#
+#  Internal Error (macroAssembler_x86.cpp:830), pid=5955, tid=5956
+#  fatal error: DEBUG MESSAGE: unimplemented bytecode
+#
+exit status 1
+== verified: every program on both
+same      ForgeMain: 16 lines, exit status 1
+same      PeekMain: 15 lines, exit status 1
+same      UnbornMain: 15 lines, exit status 1
+same      MixupMain: 22 lines, exit status 1
+same      FalloffMain: 10 lines, exit status 1
+same      InitFail: 15 lines, exit status 1
+same      InitCycle: 2 lines, exit status 0
+same      InitSuper: 11 lines, exit status 0
+same      InitError: 1025 lines, exit status 1
+same      Uses: 11 lines, exit status 1
+same      Catch: 11 lines, exit status 0
+same      Finally: 6 lines, exit status 0
+same      Resources: 17 lines, exit status 1
+same      Unwind: 1 lines, exit status 0
+same      Messages: 27 lines, exit status 0
+same      Npe: 41 lines, exit status 0
+same      Uncaught: 7 lines, exit status 1
+same: 17, different: 0
+== ForgeMain on cortado
+100
+Exception in thread "main" java.lang.VerifyError: Bad type on operand stack
+Exception Details:
+  Location:
+    Forge.addressOf(Ljava/lang/Object;)I @1: ireturn
+  Reason:
+    Type 'java/lang/Object' (current frame, stack[0]) is not assignable to integer
+  Current Frame:
+    bci: @1
+    flags: { }
+    locals: { 'java/lang/Object' }
+    stack: { 'java/lang/Object' }
+  Bytecode:
+    0000000: 2aac                                   
+
+	at ForgeMain.main(ForgeMain.java:5)
+== MixupMain on cortado
+Exception in thread "main" java.lang.VerifyError: Inconsistent stackmap frames at branch target 6
+Exception Details:
+  Location:
+    Mixup.pick(Ljava/lang/Object;)I @6: iload_1
+  Reason:
+    Type 'java/lang/Object' (current frame, locals[1]) is not assignable to integer (stack map, locals[1])
+  Current Frame:
+    bci: @3
+    flags: { }
+    locals: { 'java/lang/Object', 'java/lang/Object' }
+    stack: { integer }
+  Stackmap Frame:
+    bci: @6
+    flags: { }
+    locals: { 'java/lang/Object', integer }
+    stack: { }
+  Bytecode:
+    0000000: 2a4c 0399 0003 1bac                    
+  Stackmap Table:
+    full_frame(@6,{Object[#4],Integer},{})
+
+	at MixupMain.main(MixupMain.java:3)
+== a final method overridden, a final class extended
+Exception in thread "main" java.lang.IncompatibleClassChangeError: class Grown overrides final method Base.size()I
+	at java.base/java.lang.ClassLoader.defineClass1(Native Method)
+Exception in thread "main" java.lang.IncompatibleClassChangeError: class Grown overrides final method Base.size()I
+	at FinalMain.main(FinalMain.java:3)
+Exception in thread "main" java.lang.IncompatibleClassChangeError: class Heir cannot inherit from final class Sealed
+	at java.base/java.lang.ClassLoader.defineClass1(Native Method)
+Exception in thread "main" java.lang.IncompatibleClassChangeError: class Heir cannot inherit from final class Sealed
+	at HeirMain.main(HeirMain.java:3)
+== -Xlog:class+init and -Xtrace:class+init: verification, ForgeMain
+[class,init] Start class verification for: ForgeMain
+[class,init] End class verification for: ForgeMain
+[class,init] 312 Initializing 'ForgeMain'(no method) by thread "main"
+[class,init] Start class verification for: Account
+[class,init] End class verification for: Account
+[class,init] 313 Initializing 'Account'(no method) by thread "main"
+[class,init] Start class verification for: Out
+[class,init] End class verification for: Out
+[class,init] 314 Initializing 'Out'(no method) by thread "main"
+[class,init] Start class verification for: Forge
+[class,init] End class verification for: Forge
+[class,init] Start class verification for: ForgeMain
+[class,init] End class verification for: ForgeMain
+[class,init] 0 Initializing 'java/lang/Object'(no method) by thread "main"
+[class,init] 1 Initializing 'ForgeMain'(no method) by thread "main"
+[class,init] Start class verification for: Account
+[class,init] End class verification for: Account
+[class,init] 2 Initializing 'Account'(no method) by thread "main"
+[class,init] Start class verification for: Out
+[class,init] End class verification for: Out
+[class,init] 3 Initializing 'Out'(no method) by thread "main"
+[class,init] Start class verification for: Forge
+[class,init] End class verification for: Forge
+== the same programs with -Xverify:all (java.base's classes verified too)
+same      InitFail: 15 lines, exit status 1
+same      Uses: 11 lines, exit status 1
+same      Catch: 11 lines, exit status 0
+same      Npe: 41 lines, exit status 0
+same      Resources: 17 lines, exit status 1
+same: 5, different: 0
+== all of java.base under cortado's verifier
+7633 named, 7633 loaded, 7633 linked, 7633 classes in all
+load 6266.6 ms, link 5243.0 ms
+exit status 0
