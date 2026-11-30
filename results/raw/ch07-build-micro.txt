@@ -1,0 +1,14 @@
+# VM jvm-micro6, e2-micro, kernel 7.0.0-1018-gcp, 2026-11-30 19:07 UTC
+    Finished `release` profile [optimized] target(s) in 20.24s
+    Finished `release` profile [optimized] target(s) in 10.99s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test bytecode::tests::bad_code_is_an_error ... ok
+test tests::bytes_after_the_end_are_an_error ... ok
+test tests::deep_nesting_is_an_error_not_a_stack_overflow ... ok
+test tests::every_truncation_is_an_error ... ok
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+32.83 s, 281972 KB max RSS

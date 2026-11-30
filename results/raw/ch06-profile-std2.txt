@@ -1,0 +1,28 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 18:30 UTC
+# profile.sh ran under nohup on the VM; this is its log (out/profile.log)
+20000000
+== source lines
+    13.58%  vm/src/interp.rs:0
+     7.45%  vm/src/interp.rs:278
+     7.37%  std: core/src/ptr/mod.rs:1933
+     5.86%  std: core/src/option.rs:967
+     5.73%  std: core/src/intrinsics/mod.rs:459
+     4.54%  vm/src/interp.rs:277
+     4.34%  vm/src/interp.rs:795
+     2.43%  vm/src/interp.rs:343
+     2.38%  std: core/src/slice/index.rs:272
+     2.23%  std: alloc/src/rc.rs:2441
+     2.06%  std: alloc/src/rc.rs:2493
+     1.94%  vm/src/link.rs:462
+     1.91%  std: core/src/mem/mod.rs:931
+     1.66%  vm/src/interp.rs:796
+     1.61%  vm/src/interp.rs:117
+     1.46%  std: core/src/ptr/non_null.rs:441
+     1.44%  vm/src/interp.rs:284
+     1.44%  vm/src/interp.rs:802
+     1.32%  vm/src/heap.rs:103
+     1.32%  vm/src/interp.rs:121
+     1.22%  vm/src/interp.rs:347
+     1.22%  vm/src/interp.rs:70
+     1.14%  vm/src/interp.rs:351
+     1.07%  vm/src/interp.rs:292

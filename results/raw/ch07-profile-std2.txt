@@ -1,0 +1,22 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 19:06 UTC
+== HotSpot -Xint, ThrowDeep
+    22.35%  libjvm.so             [.] InterpreterRuntime::exception_handler_for_exception(JavaThread
+    11.00%  libjvm.so             [.] SafepointMechanism::update_poll_values(JavaThread*)           
+     6.61%  libjvm.so             [.] CodeHeap::find_blob(void*) const                              
+     5.41%  libjvm.so             [.] Method::fast_exception_handler_bci_for(methodHandle const&, Kl
+     4.11%  libjvm.so             [.] SharedRuntime::raw_exception_handler_for_return_address(JavaTh
+     4.01%  libjvm.so             [.] JavaThread::pd_last_frame()                                   
+     3.44%  libjvm.so             [.] constantPoolHandle::~constantPoolHandle()                     
+     2.85%  libjvm.so             [.] CodeCache::find_blob(void*)                                   
+     1.93%  libjvm.so             [.] frame::interpreter_frame_bci() const                          
+     1.69%  libjvm.so             [.] methodHandle::~methodHandle()                                 
+     1.62%  libjvm.so             [.] frame::interpreter_frame_method() const                       
+     1.34%  libjvm.so             [.] StackWatermarkSet::after_unwind(JavaThread*)                  
+== cortado, ThrowDeep
+    76.68%  cortado               [.] <vm::runtime::Vm>::run         -      -            
+    22.98%  cortado               [.] <vm::runtime::Vm>::throw       -      -            
+     0.07%  cortado               [.] <vm::runtime::Vm>::is_subtype  -      -            
+     0.07%  ld-linux-x86-64.so.2  [.] _dl_check_map_versions         -      -            
+     0.07%  libc.so.6             [.] __GI___libc_open               -      -            
+     0.07%  [unknown]             [k] 0xffffffffaaed2d2e             -      -            
+     0.07%  [unknown]             [k] 0xffffffffabeed165             -      -            

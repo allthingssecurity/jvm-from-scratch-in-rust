@@ -1,0 +1,13 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 18:30 UTC
+# bench.sh ran under nohup on the VM; this is its log (out/bench.log)
+program        JVM           mean s  stddev    min    max  ns/call
+CallNone       cortado        0.774   0.001  0.773  0.775         
+CallNone       java -Xint     0.293   0.001  0.292  0.294         
+CallStatic     cortado        1.447   0.007  1.438  1.454     33.6
+CallStatic     java -Xint     0.601   0.001  0.599  0.602     15.4
+CallVirtual    cortado        1.899   0.007  1.893  1.910     56.3
+CallVirtual    java -Xint     0.642   0.001  0.641  0.644     17.5
+CallInterface  cortado        1.932   0.006  1.928  1.943     57.9
+CallInterface  java -Xint     0.733   0.002  0.729  0.736     22.0
+CallFifth      cortado        1.945   0.009  1.935  1.957     58.6
+CallFifth      java -Xint     0.748   0.012  0.735  0.761     22.8
