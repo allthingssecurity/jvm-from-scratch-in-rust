@@ -1,0 +1,18 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 15:48 UTC
+# final tree: cargo fmt --check, clippy -D warnings, cargo build --release, then ./diff.sh (nohup, locked; log /tmp/ch03-final.log)
+    Checking cjavap v0.1.0 (/home/user/code/cortado/cjavap)
+    Finished `release` profile [optimized] target(s) in 1.31s
+   Compiling cjavap v0.1.0 (/home/user/code/cortado/cjavap)
+    Finished `release` profile [optimized] target(s) in 5.81s
+classes: 7633
+== javap -v -p, 500 classes per process
+82.91 s wall, 146084 KB max RSS
+== cjavap, 500 classes per process
+4.92 s wall, 5272 KB max RSS
+  4708646 /tmp/ch03-diff/javap.txt
+  4708646 /tmp/ch03-diff/cjavap.txt
+  9417292 total
+== compare, class by class
+javap printed 7633 classes, cjavap 7633
+identical: 7633
+different: 0

@@ -1,0 +1,399 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 14:51 UTC
+[0.046s][debug][methodhandles,indy] MethodHandle support loaded (using LambdaForms)
+[0.095s][debug][methodhandles,indy] memberName: invokevirtual method_holder::method: java.lang.invoke.DelegatingMethodHandle.getTarget()Ljava/lang/invoke/MethodHandle;, receiver: java.lang.invoke.DelegatingMethodHandle, vtableindex: 53, access_flags:
+[0.095s][debug][methodhandles,indy] protected abstract 
+[0.097s][debug][methodhandles,indy] set_method_handle bc=233 appendix=0x0000000084084278 method=0x000079946c53b6f8 (local signature) 
+[0.097s][debug][methodhandles,indy] {method} {0x000079946c53b6f8}
+[0.097s][debug][methodhandles,indy] java.lang.invoke.MethodType 
+[0.097s][debug][methodhandles,indy] {0x0000000084084278} - klass: 'java/lang/invoke/MethodType'
+[0.097s][debug][methodhandles,indy]  - ---- fields (total size 5 words):
+[0.097s][debug][methodhandles,indy]  - private final 'rtype' 'Ljava/lang/Class;' @12  a 'java/lang/Class'{0x0000000084003a80} = 'java/lang/invoke/CallSite' (0x84003a80)
+[0.097s][debug][methodhandles,indy]  - private final 'ptypes' '[Ljava/lang/Class;' @16  a 'java/lang/Class'[5] {0x0000000084083de8} (0x84083de8)
+[0.097s][debug][methodhandles,indy]  - private 'form' 'Ljava/lang/invoke/MethodTypeForm;' @20  a 'java/lang/invoke/MethodTypeForm'{0x0000000084084640} (0x84084640)
+[0.097s][debug][methodhandles,indy]  - private 'wrapAlt' 'Ljava/lang/Object;' @24  null (0x00000000)
+[0.097s][debug][methodhandles,indy]  - private 'invokers' 'Ljava/lang/invoke/Invokers;' @28  null (0x00000000)
+[0.097s][debug][methodhandles,indy]  - private 'methodDescriptor' 'Ljava/lang/String;' @32  null (0x00000000)
+[0.097s][debug][methodhandles,indy]  - signature: (Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/invoke/CallSite;
+[0.097s][debug][methodhandles,indy]                  -------------
+[0.097s][debug][methodhandles,indy]   0
+[0.097s][debug][methodhandles,indy]  - this: 0x000079946c541780
+[0.097s][debug][methodhandles,indy]  - bytecode 1: invokehandle e9
+[0.097s][debug][methodhandles,indy]  - bytecode 2: nop 00
+[0.097s][debug][methodhandles,indy]  - cp index:    64
+[0.097s][debug][methodhandles,indy]  - F1:  [   0x000079946c53b6f8]
+[0.097s][debug][methodhandles,indy]  - F2:  [   0x0000000000000007]
+[0.097s][debug][methodhandles,indy]  - method: 0x000079946c53b6f8 java.lang.Object java.lang.invoke.Invokers$Holder.invokeExact_MT(java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object)
+[0.097s][debug][methodhandles,indy]  - flag values: [08|0|0|1|1|0|1|0|0|0|00|00|07]
+[0.097s][debug][methodhandles,indy]  - tos: object
+ - local signature: 1
+ - has appendix: 1
+ - forced virtual: 0
+ - final: 1
+ - virtual final: 0
+ - resolution failed: 0
+ - num parameters: 07
+[0.097s][debug][methodhandles,indy]   appendix: java.lang.invoke.MethodType 
+[0.097s][debug][methodhandles,indy] {0x0000000084084278} - klass: 'java/lang/invoke/MethodType'
+[0.097s][debug][methodhandles,indy]  - ---- fields (total size 5 words):
+[0.097s][debug][methodhandles,indy]  - private final 'rtype' 'Ljava/lang/Class;' @12  a 'java/lang/Class'{0x0000000084003a80} = 'java/lang/invoke/CallSite' (0x84003a80)
+[0.097s][debug][methodhandles,indy]  - private final 'ptypes' '[Ljava/lang/Class;' @16  a 'java/lang/Class'[5] {0x0000000084083de8} (0x84083de8)
+[0.097s][debug][methodhandles,indy]  - private 'form' 'Ljava/lang/invoke/MethodTypeForm;' @20  a 'java/lang/invoke/MethodTypeForm'{0x0000000084084640} (0x84084640)
+[0.097s][debug][methodhandles,indy]  - private 'wrapAlt' 'Ljava/lang/Object;' @24  null (0x00000000)
+[0.097s][debug][methodhandles,indy]  - private 'invokers' 'Ljava/lang/invoke/Invokers;' @28  null (0x00000000)
+[0.097s][debug][methodhandles,indy]  - private 'methodDescriptor' 'Ljava/lang/String;' @32  null (0x00000000)
+[0.097s][debug][methodhandles,indy]  - signature: (Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/invoke/CallSite;
+[0.097s][debug][methodhandles,indy]                  -------------
+[0.097s][debug][methodhandles,indy] set_method_handle bc=233 appendix=0x0000000000000000 (unused) method=0x000079946c53e9f8 (local signature) 
+[0.097s][debug][methodhandles,indy] {method} {0x000079946c53e9f8}
+[0.097s][debug][methodhandles,indy]                  -------------
+[0.097s][debug][methodhandles,indy]   0
+[0.097s][debug][methodhandles,indy]  - this: 0x000079946c53e538
+[0.097s][debug][methodhandles,indy]  - bytecode 1: invokehandle e9
+[0.097s][debug][methodhandles,indy]  - bytecode 2: nop 00
+[0.097s][debug][methodhandles,indy]  - cp index:    49
+[0.097s][debug][methodhandles,indy]  - F1:  [   0x000079946c53e9f8]
+[0.097s][debug][methodhandles,indy]  - F2:  [   0x0000000000000002]
+[0.097s][debug][methodhandles,indy]  - method: 0x000079946c53e9f8 java.lang.Object java.lang.invoke.MethodHandle.invokeBasic(java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object)
+[0.097s][debug][methodhandles,indy]  - flag values: [08|0|0|1|0|0|1|0|0|0|00|00|06]
+[0.097s][debug][methodhandles,indy]  - tos: object
+ - local signature: 1
+ - has appendix: 0
+ - forced virtual: 0
+ - final: 1
+ - virtual final: 0
+ - resolution failed: 0
+ - num parameters: 06
+[0.097s][debug][methodhandles,indy]                  -------------
+[0.097s][debug][methodhandles,indy] set_method_handle bc=233 appendix=0x0000000000000000 (unused) method=0x000079946c53e9f8 (local signature) 
+[0.097s][debug][methodhandles,indy] {method} {0x000079946c53e9f8}
+[0.097s][debug][methodhandles,indy]                  -------------
+[0.097s][debug][methodhandles,indy]   0
+[0.097s][debug][methodhandles,indy]  - this: 0x000079946c5318c8
+[0.097s][debug][methodhandles,indy]  - bytecode 1: invokehandle e9
+[0.097s][debug][methodhandles,indy]  - bytecode 2: nop 00
+[0.097s][debug][methodhandles,indy]  - cp index:    89
+[0.097s][debug][methodhandles,indy]  - F1:  [   0x000079946c53e9f8]
+[0.097s][debug][methodhandles,indy]  - F2:  [   0x0000000000000030]
+[0.097s][debug][methodhandles,indy]  - method: 0x000079946c53e9f8 java.lang.Object java.lang.invoke.MethodHandle.invokeBasic(java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object)
+[0.097s][debug][methodhandles,indy]  - flag values: [08|0|0|1|0|0|1|0|0|0|00|00|06]
+[0.097s][debug][methodhandles,indy]  - tos: object
+ - local signature: 1
+ - has appendix: 0
+ - forced virtual: 0
+ - final: 1
+ - virtual final: 0
+ - resolution failed: 0
+ - num parameters: 06
+[0.097s][debug][methodhandles,indy]                  -------------
+[0.098s][debug][methodhandles,indy] memberName: invokevirtual method_holder::method: java.lang.invoke.BoundMethodHandle.speciesData()Ljava/lang/invoke/BoundMethodHandle$SpeciesData;, receiver: java.lang.invoke.BoundMethodHandle, vtableindex: 43, access_flags:
+[0.098s][debug][methodhandles,indy] abstract 
+[0.098s][debug][methodhandles,indy] memberName: invokevirtual method_holder::method: java.lang.invoke.BoundMethodHandle.copyWithExtendL(Ljava/lang/invoke/MethodType;Ljava/lang/invoke/LambdaForm;Ljava/lang/Object;)Ljava/lang/invoke/BoundMethodHandle;, receiver: java.lang.invoke.BoundMethodHandle, vtableindex: 49, access_flags:
+[0.098s][debug][methodhandles,indy] abstract 
+[0.098s][debug][methodhandles,indy] memberName: invokevirtual method_holder::method: java.lang.invoke.BoundMethodHandle.copyWithExtendI(Ljava/lang/invoke/MethodType;Ljava/lang/invoke/LambdaForm;I)Ljava/lang/invoke/BoundMethodHandle;, receiver: java.lang.invoke.BoundMethodHandle, vtableindex: 56, access_flags:
+[0.098s][debug][methodhandles,indy] abstract 
+[0.098s][debug][methodhandles,indy] memberName: invokevirtual method_holder::method: java.lang.invoke.BoundMethodHandle.copyWithExtendJ(Ljava/lang/invoke/MethodType;Ljava/lang/invoke/LambdaForm;J)Ljava/lang/invoke/BoundMethodHandle;, receiver: java.lang.invoke.BoundMethodHandle, vtableindex: 57, access_flags:
+[0.098s][debug][methodhandles,indy] abstract 
+[0.098s][debug][methodhandles,indy] memberName: invokevirtual method_holder::method: java.lang.invoke.BoundMethodHandle.copyWithExtendF(Ljava/lang/invoke/MethodType;Ljava/lang/invoke/LambdaForm;F)Ljava/lang/invoke/BoundMethodHandle;, receiver: java.lang.invoke.BoundMethodHandle, vtableindex: 58, access_flags:
+[0.098s][debug][methodhandles,indy] abstract 
+[0.098s][debug][methodhandles,indy] memberName: invokevirtual method_holder::method: java.lang.invoke.BoundMethodHandle.copyWithExtendD(Ljava/lang/invoke/MethodType;Ljava/lang/invoke/LambdaForm;D)Ljava/lang/invoke/BoundMethodHandle;, receiver: java.lang.invoke.BoundMethodHandle, vtableindex: 59, access_flags:
+[0.098s][debug][methodhandles,indy] abstract 
+[0.099s][debug][methodhandles,indy] memberName: invokevirtual method_holder::method: java.lang.invoke.BoundMethodHandle.copyWith(Ljava/lang/invoke/MethodType;Ljava/lang/invoke/LambdaForm;)Ljava/lang/invoke/BoundMethodHandle;, receiver: java.lang.invoke.BoundMethodHandle, vtableindex: 46, access_flags:
+[0.099s][debug][methodhandles,indy] abstract 
+[0.108s][debug][methodhandles,indy] set_method_handle bc=233 appendix=0x0000000000000000 (unused) method=0x000079946c59fe90 (local signature) 
+[0.108s][debug][methodhandles,indy] {method} {0x000079946c59fe90}
+[0.108s][debug][methodhandles,indy]                  -------------
+[0.108s][debug][methodhandles,indy]   0
+[0.108s][debug][methodhandles,indy]  - this: 0x000079946c553660
+[0.108s][debug][methodhandles,indy]  - bytecode 1: invokehandle e9
+[0.108s][debug][methodhandles,indy]  - bytecode 2: nop 00
+[0.108s][debug][methodhandles,indy]  - cp index:    36
+[0.108s][debug][methodhandles,indy]  - F1:  [   0x000079946c59fe90]
+[0.108s][debug][methodhandles,indy]  - F2:  [   0x0000000000000004]
+[0.108s][debug][methodhandles,indy]  - method: 0x000079946c59fe90 java.lang.Object java.lang.invoke.MethodHandle.invokeBasic(java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object)
+[0.108s][debug][methodhandles,indy]  - flag values: [08|0|0|1|0|0|1|0|0|0|00|00|05]
+[0.108s][debug][methodhandles,indy]  - tos: object
+ - local signature: 1
+ - has appendix: 0
+ - forced virtual: 0
+ - final: 1
+ - virtual final: 0
+ - resolution failed: 0
+ - num parameters: 05
+[0.108s][debug][methodhandles,indy]                  -------------
+[0.111s][debug][methodhandles,indy] set_method_handle bc=233 appendix=0x0000000000000000 (unused) method=0x000079946c53e9f8 (local signature) 
+[0.111s][debug][methodhandles,indy] {method} {0x000079946c53e9f8}
+[0.111s][debug][methodhandles,indy]                  -------------
+[0.111s][debug][methodhandles,indy]   0
+[0.111s][debug][methodhandles,indy]  - this: 0x000079946c59fa88
+[0.111s][debug][methodhandles,indy]  - bytecode 1: invokehandle e9
+[0.111s][debug][methodhandles,indy]  - bytecode 2: nop 00
+[0.111s][debug][methodhandles,indy]  - cp index:    43
+[0.111s][debug][methodhandles,indy]  - F1:  [   0x000079946c53e9f8]
+[0.111s][debug][methodhandles,indy]  - F2:  [   0x0000000000000004]
+[0.111s][debug][methodhandles,indy]  - method: 0x000079946c53e9f8 java.lang.Object java.lang.invoke.MethodHandle.invokeBasic(java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object)
+[0.111s][debug][methodhandles,indy]  - flag values: [08|0|0|1|0|0|1|0|0|0|00|00|06]
+[0.111s][debug][methodhandles,indy]  - tos: object
+ - local signature: 1
+ - has appendix: 0
+ - forced virtual: 0
+ - final: 1
+ - virtual final: 0
+ - resolution failed: 0
+ - num parameters: 06
+[0.111s][debug][methodhandles,indy]                  -------------
+[0.114s][debug][methodhandles,indy] set_method_handle bc=233 appendix=0x0000000000000000 (unused) method=0x000079946c5a5898 (local signature) 
+[0.114s][debug][methodhandles,indy] {method} {0x000079946c5a5898}
+[0.114s][debug][methodhandles,indy]                  -------------
+[0.114s][debug][methodhandles,indy]   0
+[0.114s][debug][methodhandles,indy]  - this: 0x000079946c553700
+[0.114s][debug][methodhandles,indy]  - bytecode 1: invokehandle e9
+[0.114s][debug][methodhandles,indy]  - bytecode 2: nop 00
+[0.114s][debug][methodhandles,indy]  - cp index:    59
+[0.114s][debug][methodhandles,indy]  - F1:  [   0x000079946c5a5898]
+[0.114s][debug][methodhandles,indy]  - F2:  [   0x0000000000000002]
+[0.114s][debug][methodhandles,indy]  - method: 0x000079946c5a5898 java.lang.Object java.lang.invoke.MethodHandle.invokeBasic(java.lang.Object, java.lang.Object, java.lang.Object, long)
+[0.114s][debug][methodhandles,indy]  - flag values: [08|0|0|1|0|0|1|0|0|0|00|00|06]
+[0.114s][debug][methodhandles,indy]  - tos: object
+ - local signature: 1
+ - has appendix: 0
+ - forced virtual: 0
+ - final: 1
+ - virtual final: 0
+ - resolution failed: 0
+ - num parameters: 06
+[0.114s][debug][methodhandles,indy]                  -------------
+[0.116s][debug][methodhandles,indy] set_method_handle bc=233 appendix=0x0000000000000000 (unused) method=0x000079946c5a7cd8 (local signature) 
+[0.116s][debug][methodhandles,indy] {method} {0x000079946c5a7cd8}
+[0.116s][debug][methodhandles,indy]                  -------------
+[0.116s][debug][methodhandles,indy]   0
+[0.116s][debug][methodhandles,indy]  - this: 0x000079946c5a1ac0
+[0.116s][debug][methodhandles,indy]  - bytecode 1: invokehandle e9
+[0.116s][debug][methodhandles,indy]  - bytecode 2: nop 00
+[0.116s][debug][methodhandles,indy]  - cp index:    46
+[0.116s][debug][methodhandles,indy]  - F1:  [   0x000079946c5a7cd8]
+[0.116s][debug][methodhandles,indy]  - F2:  [   0x0000000000000004]
+[0.116s][debug][methodhandles,indy]  - method: 0x000079946c5a7cd8 java.lang.Object java.lang.invoke.MethodHandle.invokeBasic(java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object)
+[0.116s][debug][methodhandles,indy]  - flag values: [08|0|0|1|0|0|1|0|0|0|00|00|07]
+[0.116s][debug][methodhandles,indy]  - tos: object
+ - local signature: 1
+ - has appendix: 0
+ - forced virtual: 0
+ - final: 1
+ - virtual final: 0
+ - resolution failed: 0
+ - num parameters: 07
+[0.116s][debug][methodhandles,indy]                  -------------
+[0.117s][debug][methodhandles,indy] set_method_handle bc=233 appendix=0x0000000000000000 (unused) method=0x000079946c5a7cd8 (local signature) 
+[0.117s][debug][methodhandles,indy] {method} {0x000079946c5a7cd8}
+[0.117s][debug][methodhandles,indy]                  -------------
+[0.117s][debug][methodhandles,indy]   0
+[0.117s][debug][methodhandles,indy]  - this: 0x000079946c5a7160
+[0.117s][debug][methodhandles,indy]  - bytecode 1: invokehandle e9
+[0.117s][debug][methodhandles,indy]  - bytecode 2: nop 00
+[0.117s][debug][methodhandles,indy]  - cp index:    74
+[0.117s][debug][methodhandles,indy]  - F1:  [   0x000079946c5a7cd8]
+[0.117s][debug][methodhandles,indy]  - F2:  [   0x0000000000000005]
+[0.117s][debug][methodhandles,indy]  - method: 0x000079946c5a7cd8 java.lang.Object java.lang.invoke.MethodHandle.invokeBasic(java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object)
+[0.117s][debug][methodhandles,indy]  - flag values: [08|0|0|1|0|0|1|0|0|0|00|00|07]
+[0.117s][debug][methodhandles,indy]  - tos: object
+ - local signature: 1
+ - has appendix: 0
+ - forced virtual: 0
+ - final: 1
+ - virtual final: 0
+ - resolution failed: 0
+ - num parameters: 07
+[0.117s][debug][methodhandles,indy]                  -------------
+[0.117s][debug][methodhandles,indy] resolve_invokedynamic Bootstrap in Concat indy#0@CP[13] makeConcatWithConstants:(I)Ljava/lang/String;(resolved) BSMS[0] BSM@CP[34](resolved) argc=1(resolved)
+[0.117s][debug][methodhandles,indy]   argument indexes: {32}
+[0.117s][debug][methodhandles,indy]   resolved BSM: java.lang.invoke.MethodHandleImpl$AsVarargsCollector 
+[0.117s][debug][methodhandles,indy] {0x000000008408d5f8} - klass: 'java/lang/invoke/MethodHandleImpl$AsVarargsCollector'
+[0.117s][debug][methodhandles,indy]  - ---- fields (total size 6 words):
+[0.117s][debug][methodhandles,indy]  - private 'customizationCount' 'B' @12  1 (0x01)
+[0.117s][debug][methodhandles,indy]  - private volatile 'updateInProgress' 'Z' @13  false (0x00)
+[0.117s][debug][methodhandles,indy]  - private final 'type' 'Ljava/lang/invoke/MethodType;' @16  a 'java/lang/invoke/MethodType'{0x0000000084084278} = (Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/invoke/CallSite; (0x84084278)
+[0.117s][debug][methodhandles,indy]  - final 'form' 'Ljava/lang/invoke/LambdaForm;' @20  a 'java/lang/invoke/LambdaForm'{0x000000008408fdb8} => a 'java/lang/invoke/MemberName'{0x000000008408fe68} = {method} {0x000079946c52ba50} 'delegate' '(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;' in 'java/lang/invoke/DelegatingMethodHandle$Holder' (0x8408fdb8)
+[0.117s][debug][methodhandles,indy]  - private 'asTypeCache' 'Ljava/lang/invoke/MethodHandle;' @24  null (0x00000000)
+[0.117s][debug][methodhandles,indy]  - private 'asTypeSoftCache' 'Ljava/lang/ref/SoftReference;' @28  null (0x00000000)
+[0.117s][debug][methodhandles,indy]  - private final 'target' 'Ljava/lang/invoke/MethodHandle;' @32  a 'java/lang/invoke/DirectMethodHandle'{0x000000008408c978} (0x8408c978)
+[0.117s][debug][methodhandles,indy]  - private final 'arrayType' 'Ljava/lang/Class;' @36  a 'java/lang/Class'{0x00000000840061a8} = 'java/lang/Object'[] (0x840061a8)
+[0.117s][debug][methodhandles,indy]  - private 'asCollectorCache' 'Ljava/lang/invoke/MethodHandle;' @40  null (0x00000000)
+[0.117s][debug][methodhandles,indy]   resolved arg[0]: java.lang.String 
+[0.117s][debug][methodhandles,indy] {0x0000000084090108} - klass: 'java/lang/String'
+[0.117s][debug][methodhandles,indy]  - string: "a\x01"
+[0.117s][debug][methodhandles,indy]  - ---- fields (total size 3 words):
+[0.117s][debug][methodhandles,indy]  - private 'hash' 'I' @12  0 (0x00000000)
+[0.117s][debug][methodhandles,indy]  - private final 'coder' 'B' @16  0 (0x00)
+[0.117s][debug][methodhandles,indy]  - private 'hashIsZero' 'Z' @17  false (0x00)
+[0.117s][debug][methodhandles,indy]  - injected 'flags' 'B' @18  0 (0x00)
+[0.117s][debug][methodhandles,indy]  - private final 'value' '[B' @20  [B{0x0000000084090120} (0x84090120)
+[0.117s][debug][methodhandles,indy] set_method_handle bc=186 appendix=0x000000008435e458 method=0x000079946c53ca08 (local signature) 
+[0.117s][debug][methodhandles,indy] {method} {0x000079946c53ca08}
+[0.117s][debug][methodhandles,indy] java.lang.invoke.BoundMethodHandle$Species_LLLL 
+[0.117s][debug][methodhandles,indy] {0x000000008435e458} - klass: 'java/lang/invoke/BoundMethodHandle$Species_LLLL'
+[0.117s][debug][methodhandles,indy]  - ---- fields (total size 6 words):
+[0.117s][debug][methodhandles,indy]  - private 'customizationCount' 'B' @12  0 (0x00)
+[0.117s][debug][methodhandles,indy]  - private volatile 'updateInProgress' 'Z' @13  false (0x00)
+[0.117s][debug][methodhandles,indy]  - private final 'type' 'Ljava/lang/invoke/MethodType;' @16  a 'java/lang/invoke/MethodType'{0x000000008408ff08} = (I)Ljava/lang/String; (0x8408ff08)
+[0.117s][debug][methodhandles,indy]  - final 'form' 'Ljava/lang/invoke/LambdaForm;' @20  a 'java/lang/invoke/LambdaForm'{0x000000008435ab70} => a 'java/lang/invoke/MemberName'{0x000000008435e2d0} = {method} {0x000079946c403b48} 'invoke' '(Ljava/lang/Object;I)Ljava/lang/Object;' in 'java/lang/invoke/LambdaForm$MH+0x0000000100002000' (0x8435ab70)
+[0.117s][debug][methodhandles,indy]  - private 'asTypeCache' 'Ljava/lang/invoke/MethodHandle;' @24  null (0x00000000)
+[0.118s][debug][methodhandles,indy]  - private 'asTypeSoftCache' 'Ljava/lang/ref/SoftReference;' @28  null (0x00000000)
+[0.118s][debug][methodhandles,indy]  - final 'argL0' 'Ljava/lang/Object;' @32  a 'java/lang/invoke/DirectMethodHandle'{0x0000000084091eb8} (0x84091eb8)
+[0.118s][debug][methodhandles,indy]  - final 'argL1' 'Ljava/lang/Object;' @36  a 'java/lang/invoke/BoundMethodHandle$Species_LL'{0x000000008409e848} (0x8409e848)
+[0.118s][debug][methodhandles,indy]  - final 'argL2' 'Ljava/lang/Object;' @40  a 'java/lang/invoke/DirectMethodHandle'{0x00000000840a5d80} (0x840a5d80)
+[0.118s][debug][methodhandles,indy]  - final 'argL3' 'Ljava/lang/Object;' @44  a 'java/lang/invoke/BoundMethodHandle$Species_LJ'{0x00000000843559f0} (0x843559f0)
+[0.118s][debug][methodhandles,indy] Resolved InvokeDynamic Info:
+[0.118s][debug][methodhandles,indy]  - Method: 0x000079946c53ca08 java.lang.Object java.lang.invoke.Invokers$Holder.linkToTargetMethod(int, java.lang.Object)
+[0.118s][debug][methodhandles,indy]  - Resolved References Index: 2
+[0.118s][debug][methodhandles,indy]  - CP Index: 13
+[0.118s][debug][methodhandles,indy]  - Num Parameters: 2
+[0.118s][debug][methodhandles,indy]  - Return type: object
+[0.118s][debug][methodhandles,indy]  - Has Appendix: 1
+[0.118s][debug][methodhandles,indy]  - Resolution Failed 0
+[0.118s][debug][methodhandles,indy] set_method_handle bc=233 appendix=0x0000000000000000 (unused) method=0x000079946c5a9050 (local signature) 
+[0.118s][debug][methodhandles,indy] {method} {0x000079946c5a9050}
+[0.118s][debug][methodhandles,indy]                  -------------
+[0.118s][debug][methodhandles,indy]   0
+[0.118s][debug][methodhandles,indy]  - this: 0x000079946c53e678
+[0.118s][debug][methodhandles,indy]  - bytecode 1: invokehandle e9
+[0.118s][debug][methodhandles,indy]  - bytecode 2: nop 00
+[0.118s][debug][methodhandles,indy]  - cp index:    89
+[0.118s][debug][methodhandles,indy]  - F1:  [   0x000079946c5a9050]
+[0.118s][debug][methodhandles,indy]  - F2:  [   0x0000000000000009]
+[0.118s][debug][methodhandles,indy]  - method: 0x000079946c5a9050 java.lang.Object java.lang.invoke.MethodHandle.invokeBasic(int)
+[0.118s][debug][methodhandles,indy]  - flag values: [08|0|0|1|0|0|1|0|0|0|00|00|02]
+[0.118s][debug][methodhandles,indy]  - tos: object
+ - local signature: 1
+ - has appendix: 0
+ - forced virtual: 0
+ - final: 1
+ - virtual final: 0
+ - resolution failed: 0
+ - num parameters: 02
+[0.118s][debug][methodhandles,indy]                  -------------
+[0.118s][debug][methodhandles,indy] set_method_handle bc=233 appendix=0x0000000000000000 (unused) method=0x000079946c5a7578 (local signature) 
+[0.118s][debug][methodhandles,indy] {method} {0x000079946c5a7578}
+[0.118s][debug][methodhandles,indy]                  -------------
+[0.118s][debug][methodhandles,indy]   0
+[0.118s][debug][methodhandles,indy]  - this: 0x000079946c403cd0
+[0.118s][debug][methodhandles,indy]  - bytecode 1: invokehandle e9
+[0.118s][debug][methodhandles,indy]  - bytecode 2: nop 00
+[0.118s][debug][methodhandles,indy]  - cp index:    22
+[0.118s][debug][methodhandles,indy]  - F1:  [   0x000079946c5a7578]
+[0.118s][debug][methodhandles,indy]  - F2:  [   0x0000000000000000]
+[0.118s][debug][methodhandles,indy]  - method: 0x000079946c5a7578 long java.lang.invoke.MethodHandle.invokeBasic(int)
+[0.118s][debug][methodhandles,indy]  - flag values: [05|0|0|1|0|0|1|0|0|0|00|00|02]
+[0.118s][debug][methodhandles,indy]  - tos: long
+ - local signature: 1
+ - has appendix: 0
+ - forced virtual: 0
+ - final: 1
+ - virtual final: 0
+ - resolution failed: 0
+ - num parameters: 02
+[0.118s][debug][methodhandles,indy]                  -------------
+[0.118s][debug][methodhandles,indy] set_method_handle bc=233 appendix=0x0000000000000000 (unused) method=0x000079946c5a30f0 (local signature) 
+[0.118s][debug][methodhandles,indy] {method} {0x000079946c5a30f0}
+[0.118s][debug][methodhandles,indy]                  -------------
+[0.118s][debug][methodhandles,indy]   0
+[0.118s][debug][methodhandles,indy]  - this: 0x000079946c403440
+[0.118s][debug][methodhandles,indy]  - bytecode 1: invokehandle e9
+[0.118s][debug][methodhandles,indy]  - bytecode 2: nop 00
+[0.118s][debug][methodhandles,indy]  - cp index:    26
+[0.118s][debug][methodhandles,indy]  - F1:  [   0x000079946c5a30f0]
+[0.118s][debug][methodhandles,indy]  - F2:  [   0x0000000000000000]
+[0.118s][debug][methodhandles,indy]  - method: 0x000079946c5a30f0 long java.lang.invoke.MethodHandle.invokeBasic(long, int)
+[0.118s][debug][methodhandles,indy]  - flag values: [05|0|0|1|0|0|1|0|0|0|00|00|04]
+[0.118s][debug][methodhandles,indy]  - tos: long
+ - local signature: 1
+ - has appendix: 0
+ - forced virtual: 0
+ - final: 1
+ - virtual final: 0
+ - resolution failed: 0
+ - num parameters: 04
+[0.118s][debug][methodhandles,indy]                  -------------
+[0.118s][debug][methodhandles,indy] set_method_handle bc=233 appendix=0x0000000000000000 (unused) method=0x000079946c5a1c60 (local signature) 
+[0.118s][debug][methodhandles,indy] {method} {0x000079946c5a1c60}
+[0.118s][debug][methodhandles,indy]                  -------------
+[0.118s][debug][methodhandles,indy]   0
+[0.118s][debug][methodhandles,indy]  - this: 0x000079946c403d10
+[0.118s][debug][methodhandles,indy]  - bytecode 1: invokehandle e9
+[0.118s][debug][methodhandles,indy]  - bytecode 2: nop 00
+[0.118s][debug][methodhandles,indy]  - cp index:    28
+[0.118s][debug][methodhandles,indy]  - F1:  [   0x000079946c5a1c60]
+[0.118s][debug][methodhandles,indy]  - F2:  [   0x0000000000000001]
+[0.118s][debug][methodhandles,indy]  - method: 0x000079946c5a1c60 java.lang.Object java.lang.invoke.MethodHandle.invokeBasic(long)
+[0.118s][debug][methodhandles,indy]  - flag values: [08|0|0|1|0|0|1|0|0|0|00|00|03]
+[0.118s][debug][methodhandles,indy]  - tos: object
+ - local signature: 1
+ - has appendix: 0
+ - forced virtual: 0
+ - final: 1
+ - virtual final: 0
+ - resolution failed: 0
+ - num parameters: 03
+[0.118s][debug][methodhandles,indy]                  -------------
+[0.118s][debug][methodhandles,indy] set_method_handle bc=233 appendix=0x0000000000000000 (unused) method=0x000079946c5a0758 (local signature) 
+[0.118s][debug][methodhandles,indy] {method} {0x000079946c5a0758}
+[0.118s][debug][methodhandles,indy]                  -------------
+[0.118s][debug][methodhandles,indy]   0
+[0.118s][debug][methodhandles,indy]  - this: 0x000079946c403d50
+[0.118s][debug][methodhandles,indy]  - bytecode 1: invokehandle e9
+[0.118s][debug][methodhandles,indy]  - bytecode 2: nop 00
+[0.118s][debug][methodhandles,indy]  - cp index:    34
+[0.118s][debug][methodhandles,indy]  - F1:  [   0x000079946c5a0758]
+[0.118s][debug][methodhandles,indy]  - F2:  [   0x0000000000000002]
+[0.118s][debug][methodhandles,indy]  - method: 0x000079946c5a0758 long java.lang.invoke.MethodHandle.invokeBasic(long, java.lang.Object, int)
+[0.118s][debug][methodhandles,indy]  - flag values: [05|0|0|1|0|0|1|0|0|0|00|00|05]
+[0.118s][debug][methodhandles,indy]  - tos: long
+ - local signature: 1
+ - has appendix: 0
+ - forced virtual: 0
+ - final: 1
+ - virtual final: 0
+ - resolution failed: 0
+ - num parameters: 05
+[0.118s][debug][methodhandles,indy]                  -------------
+[0.118s][debug][methodhandles,indy] set_method_handle bc=233 appendix=0x0000000000000000 (unused) method=0x000079946c59e360 (local signature) 
+[0.118s][debug][methodhandles,indy] {method} {0x000079946c59e360}
+[0.118s][debug][methodhandles,indy]                  -------------
+[0.118s][debug][methodhandles,indy]   0
+[0.118s][debug][methodhandles,indy]  - this: 0x000079946c401c38
+[0.118s][debug][methodhandles,indy]  - bytecode 1: invokehandle e9
+[0.118s][debug][methodhandles,indy]  - bytecode 2: nop 00
+[0.118s][debug][methodhandles,indy]  - cp index:    25
+[0.118s][debug][methodhandles,indy]  - F1:  [   0x000079946c59e360]
+[0.118s][debug][methodhandles,indy]  - F2:  [   0x0000000000000000]
+[0.118s][debug][methodhandles,indy]  - method: 0x000079946c59e360 long java.lang.invoke.MethodHandle.invokeBasic(long, java.lang.Object, int, java.lang.Object)
+[0.118s][debug][methodhandles,indy]  - flag values: [05|0|0|1|0|0|1|0|0|0|00|00|06]
+[0.118s][debug][methodhandles,indy]  - tos: long
+ - local signature: 1
+ - has appendix: 0
+ - forced virtual: 0
+ - final: 1
+ - virtual final: 0
+ - resolution failed: 0
+ - num parameters: 06
+[0.118s][debug][methodhandles,indy]                  -------------
+[0.118s][debug][methodhandles,indy] set_method_handle bc=233 appendix=0x0000000000000000 (unused) method=0x000079946c5550e0 (local signature) 
+[0.118s][debug][methodhandles,indy] {method} {0x000079946c5550e0}
+[0.118s][debug][methodhandles,indy]                  -------------
+[0.118s][debug][methodhandles,indy]   0
+[0.118s][debug][methodhandles,indy]  - this: 0x000079946c403d90
+[0.118s][debug][methodhandles,indy]  - bytecode 1: invokehandle e9
+[0.118s][debug][methodhandles,indy]  - bytecode 2: nop 00
+[0.118s][debug][methodhandles,indy]  - cp index:    40
+[0.118s][debug][methodhandles,indy]  - F1:  [   0x000079946c5550e0]
+[0.118s][debug][methodhandles,indy]  - F2:  [   0x0000000000000003]
+[0.118s][debug][methodhandles,indy]  - method: 0x000079946c5550e0 java.lang.Object java.lang.invoke.MethodHandle.invokeBasic(java.lang.Object, long)
+[0.118s][debug][methodhandles,indy]  - flag values: [08|0|0|1|0|0|1|0|0|0|00|00|04]
+[0.118s][debug][methodhandles,indy]  - tos: object
+ - local signature: 1
+ - has appendix: 0
+ - forced virtual: 0
+ - final: 1
+ - virtual final: 0
+ - resolution failed: 0
+ - num parameters: 04
+[0.118s][debug][methodhandles,indy]                  -------------

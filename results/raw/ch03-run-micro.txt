@@ -1,0 +1,138 @@
+# VM jvm-micro2, e2-micro, kernel 7.0.0-1018-gcp, 2026-11-30 15:44 UTC
+== cjavap Hello.class
+Classfile /home/user/code/ch03-classfile/out/Hello.class
+  Last modified Nov 30, 2026; size 534 bytes
+  SHA-256 checksum 0afcfeb4283e6d1bda62e53b6b23f5c381abe5e70a319fb3d6cd68221e0d1ab6
+  Compiled from "Hello.java"
+public class Hello
+  minor version: 0
+  major version: 65
+  flags: (0x0021) ACC_PUBLIC, ACC_SUPER
+  this_class: #21                         // Hello
+  super_class: #2                         // java/lang/Object
+  interfaces: 0, fields: 0, methods: 2, attributes: 1
+Constant pool:
+   #1 = Methodref          #2.#3          // java/lang/Object."<init>":()V
+   #2 = Class              #4             // java/lang/Object
+   #3 = NameAndType        #5:#6          // "<init>":()V
+   #4 = Utf8               java/lang/Object
+   #5 = Utf8               <init>
+   #6 = Utf8               ()V
+   #7 = Fieldref           #8.#9          // java/lang/System.out:Ljava/io/PrintStream;
+   #8 = Class              #10            // java/lang/System
+   #9 = NameAndType        #11:#12        // out:Ljava/io/PrintStream;
+  #10 = Utf8               java/lang/System
+  #11 = Utf8               out
+  #12 = Utf8               Ljava/io/PrintStream;
+  #13 = String             #14            // Hello
+  #14 = Utf8               Hello
+  #15 = Methodref          #16.#17        // java/io/PrintStream.println:(Ljava/lang/String;)V
+  #16 = Class              #18            // java/io/PrintStream
+  #17 = NameAndType        #19:#20        // println:(Ljava/lang/String;)V
+  #18 = Utf8               java/io/PrintStream
+  #19 = Utf8               println
+  #20 = Utf8               (Ljava/lang/String;)V
+  #21 = Class              #14            // Hello
+  #22 = Utf8               Code
+  #23 = Utf8               LineNumberTable
+  #24 = Utf8               LocalVariableTable
+  #25 = Utf8               this
+  #26 = Utf8               LHello;
+  #27 = Utf8               main
+  #28 = Utf8               ([Ljava/lang/String;)V
+  #29 = Utf8               args
+  #30 = Utf8               [Ljava/lang/String;
+  #31 = Utf8               MethodParameters
+  #32 = Utf8               SourceFile
+  #33 = Utf8               Hello.java
+{
+  public Hello();
+    descriptor: ()V
+    flags: (0x0001) ACC_PUBLIC
+    Code:
+      stack=1, locals=1, args_size=1
+         0: aload_0
+         1: invokespecial #1                  // Method java/lang/Object."<init>":()V
+         4: return
+      LineNumberTable:
+        line 1: 0
+      LocalVariableTable:
+        Start  Length  Slot  Name   Signature
+            0       5     0  this   LHello;
+
+  public static void main(java.lang.String[]);
+    descriptor: ([Ljava/lang/String;)V
+    flags: (0x0009) ACC_PUBLIC, ACC_STATIC
+    Code:
+      stack=2, locals=1, args_size=1
+         0: getstatic     #7                  // Field java/lang/System.out:Ljava/io/PrintStream;
+         3: ldc           #13                 // String Hello
+         5: invokevirtual #15                 // Method java/io/PrintStream.println:(Ljava/lang/String;)V
+         8: return
+      LineNumberTable:
+        line 3: 0
+        line 4: 8
+      LocalVariableTable:
+        Start  Length  Slot  Name   Signature
+            0       9     0  args   [Ljava/lang/String;
+    MethodParameters:
+      Name                           Flags
+      args
+}
+SourceFile: "Hello.java"
+== the zoo: javap -v -p and cjavap, class by class
+11
+javap printed 11 classes, cjavap 11
+identical: 11
+different: 0
+== broken class files: cjavap, javap, java
+-- truncated
+cjavap: out/broken/truncated/Hello.class: at byte 98: truncated: need 21 bytes, 2 left
+Error: unexpected end of file while reading out/broken/truncated/Hello.class
+Error: LinkageError occurred while loading main class Hello
+	java.lang.ClassFormatError: Truncated class file
+-- badindex
+cjavap: out/broken/badindex/Hello.class: at byte 10: constant pool index 99 is not a Class
+Classfile /home/user/code/ch03-classfile/out/broken/badindex/Hello.class
+  Last modified Nov 30, 2026; size 534 bytes
+Error: LinkageError occurred while loading main class Hello
+	java.lang.ClassFormatError: Invalid constant pool index 99 in class file Hello
+-- badutf8
+cjavap: out/broken/badutf8/Hello.class: at byte 125: malformed modified UTF-8
+Error: IO error reading out/broken/badutf8/Hello.class: malformed input around byte 0
+Error: LinkageError occurred while loading main class Hello
+	java.lang.ClassFormatError: Illegal UTF8 string in constant pool in class file Hello
+== the same files through the boot class loader
+-- truncated, application class loader
+Error: LinkageError occurred while loading main class Hello
+	java.lang.ClassFormatError: Truncated class file
+-- truncated, boot class loader
+Error: LinkageError occurred while loading main class Hello
+	java.lang.ClassFormatError: Truncated class file
+-- badindex, application class loader
+Error: LinkageError occurred while loading main class Hello
+	java.lang.ClassFormatError: Invalid constant pool index 99 in class file Hello
+-- badindex, boot class loader
+Hello
+-- badutf8, application class loader
+Error: LinkageError occurred while loading main class Hello
+	java.lang.ClassFormatError: Illegal UTF8 string in constant pool in class file Hello
+-- badutf8, boot class loader
+Error: Could not find or load main class Hello
+Caused by: java.lang.NoClassDefFoundError: Hello (wrong name: ð
+-- badindex, boot loader, with -XX:+BytecodeVerificationLocal
+Error: LinkageError occurred while loading main class Hello
+	java.lang.ClassFormatError: Invalid constant pool index 99 in class file Hello
+== java.lang (and its subpackages)
+classes: 774
+== javap -v -p, 500 classes per process
+10.50 s wall, 91268 KB max RSS
+== cjavap, 500 classes per process
+0.73 s wall, 3808 KB max RSS
+  582416 /tmp/ch03-diff/javap.txt
+  582416 /tmp/ch03-diff/cjavap.txt
+ 1164832 total
+== compare, class by class
+javap printed 774 classes, cjavap 774
+identical: 774
+different: 0

@@ -1,0 +1,57 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 14:55 UTC
+== javap -c: the bytecode of Hello.main
+  public static void main(java.lang.String[]);
+    Code:
+       0: getstatic     #7                  // Field java/lang/System.out:Ljava/io/PrintStream;
+       3: ldc           #13                 // String Hello
+       5: invokevirtual #15                 // Method java/io/PrintStream.println:(Ljava/lang/String;)V
+       8: return
+}
+== -Xlog:class+load (CDS off, Serial GC, log to a file)
+Hello
+[0.007s][info][class,load] java.lang.Object source: jrt:/java.base
+[0.007s][info][class,load] java.io.Serializable source: jrt:/java.base
+[0.007s][info][class,load] java.lang.Comparable source: jrt:/java.base
+...
+[0.092s][info][class,load] Hello source: file:/home/user/code/ch02-lab/out/tools/
+classes loaded: 479
+== -XX:+PrintCompilation (first lines, and Hot's own methods)
+31    1     n 0       jdk.internal.misc.Unsafe::getReferenceVolatile (native)   
+33    2       3       java.lang.Object::<init> (1 bytes)
+36    3       3       java.lang.String::coder (15 bytes)
+38    4 %     3       Hot::sum @ 4 (24 bytes)
+...
+38    4 %     3       Hot::sum @ 4 (24 bytes)
+39    5       3       Hot::sum (24 bytes)
+39    6 %     4       Hot::sum @ 4 (24 bytes)
+45    4 %     3       Hot::sum @ 4 (24 bytes)   made not entrant
+45    7       4       Hot::sum (24 bytes)
+50    5       3       Hot::sum (24 bytes)   made not entrant
+== -XX:+PrintAssembly through hsdis: C2's code for Hot::sum
+-rw-r--r-- 1 root root 16280 Nov 30 14:38 /usr/lib/jvm/java-21-openjdk-amd64/lib/server/hsdis-amd64.so
+Compiled method (c2) 56    3             Hot::sum (24 bytes)
+[Verified Entry Point]
+  # {method} {0x00007f339c400300} 'sum' '([I)I' in 'Hot'
+  # parm0:    rsi:rsi   = '[I'
+  #           [sp+0x30]  (sp of caller)
+  0x00007f33e8880f00:   mov		dword ptr [rsp - 0x14000], eax
+  0x00007f33e8880f07:   push		rbp
+  0x00007f33e8880f08:   sub		rsp, 0x20
+  0x00007f33e8880f0c:   cmp		dword ptr [r15 + 0x20], 0
+  0x00007f33e8880f14:   jne		0x7f33e8881016
+  0x00007f33e8880f1a:   mov		ebp, dword ptr [rsi + 0xc]
+                                                            ; implicit exception: dispatches to 0x00007f33e8880fec
+  0x00007f33e8880f1d:   test		ebp, ebp
+  0x00007f33e8880f1f:   jbe		0x7f33e8880fd0
+PrintAssembly lines: 257
+== perf stat (software events: e2 machines have no PMU)
+Hello
+ Performance counter stats for 'java -XX:+UseSerialGC Hello':
+             54.29 msec task-clock                                                            
+                77      context-switches                                                      
+              4641      page-faults                                                           
+       0.049234562 seconds time elapsed
+== jimage: the class library cortado will load
+-rw-r--r-- 1 root root 141121397 Nov 18 05:03 /usr/lib/jvm/java-21-openjdk-amd64/lib/modules
+27913
+    java/lang/Object.class

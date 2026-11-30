@@ -1,0 +1,144 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 14:46 UTC
+=== java -XX:+UseSerialGC  -Xlog:startuptime -cp . Hello (run 1 of 5)
+  [0.004s][info][startuptime] StubRoutines generation initial stubs, 0.0004256 secs
+  [0.019s][info][startuptime] Genesis, 0.0152338 secs
+  [0.019s][info][startuptime] StubRoutines generation continuation stubs, 0.0001432 secs
+  [0.021s][info][startuptime] Interpreter generation, 0.0010057 secs
+  [0.022s][info][startuptime] StubRoutines generation final stubs, 0.0001793 secs
+  [0.022s][info][startuptime] MethodHandles adapters generation, 0.0000234 secs
+  [0.023s][info][startuptime] Start VMThread, 0.0002836 secs
+  [0.028s][info][startuptime] Initialize java.lang classes, 0.0056605 secs
+  [0.030s][info][startuptime] Initialize java.lang.invoke classes, 0.0006585 secs
+  [0.032s][info][startuptime] StubRoutines generation compiler stubs, 0.0018821 secs
+  [0.036s][info][startuptime] Initialize module system, 0.0047041 secs
+  [0.036s][info][startuptime] Create VM, 0.0348428 secs
+=== java -XX:+UseSerialGC -Xshare:off -Xlog:startuptime -cp . Hello (run 1 of 5)
+  [0.003s][info][startuptime] StubRoutines generation initial stubs, 0.0003651 secs
+  [0.004s][info][startuptime] Genesis, 0.0011848 secs
+  [0.004s][info][startuptime] StubRoutines generation continuation stubs, 0.0000254 secs
+  [0.019s][info][startuptime] Interpreter generation, 0.0010274 secs
+  [0.021s][info][startuptime] StubRoutines generation final stubs, 0.0001846 secs
+  [0.021s][info][startuptime] MethodHandles adapters generation, 0.0000204 secs
+  [0.021s][info][startuptime] Start VMThread, 0.0002835 secs
+  [0.038s][info][startuptime] Initialize java.lang classes, 0.0169737 secs
+  [0.042s][info][startuptime] Initialize java.lang.invoke classes, 0.0024871 secs
+  [0.042s][info][startuptime] StubRoutines generation compiler stubs, 0.0025968 secs
+  [0.076s][info][startuptime] Initialize module system, 0.0343004 secs
+  [0.077s][info][startuptime] Create VM, 0.0757393 secs
+=== java -XX:+UseSerialGC -Xshare:off -Xint -Xlog:startuptime -cp . Hello (run 1 of 5)
+  [0.003s][info][startuptime] StubRoutines generation initial stubs, 0.0003894 secs
+  [0.004s][info][startuptime] Genesis, 0.0011289 secs
+  [0.004s][info][startuptime] StubRoutines generation continuation stubs, 0.0000388 secs
+  [0.019s][info][startuptime] Interpreter generation, 0.0008187 secs
+  [0.021s][info][startuptime] StubRoutines generation final stubs, 0.0001785 secs
+  [0.021s][info][startuptime] MethodHandles adapters generation, 0.0000383 secs
+  [0.021s][info][startuptime] Start VMThread, 0.0003113 secs
+  [0.039s][info][startuptime] Initialize java.lang classes, 0.0176637 secs
+  [0.041s][info][startuptime] Initialize java.lang.invoke classes, 0.0013521 secs
+  [0.065s][info][startuptime] Initialize module system, 0.0242203 secs
+  [0.066s][info][startuptime] Create VM, 0.0650644 secs
+=== java -XX:+UseSerialGC -XX:+UnlockDiagnosticVMOptions -XX:ArchiveRelocationMode=0 -Xlog:startuptime -cp . Hello (run 1 of 5)
+  [0.003s][info][startuptime] StubRoutines generation initial stubs, 0.0003532 secs
+  [0.006s][info][startuptime] Genesis, 0.0029352 secs
+  [0.006s][info][startuptime] StubRoutines generation continuation stubs, 0.0000348 secs
+  [0.010s][info][startuptime] Interpreter generation, 0.0009981 secs
+  [0.011s][info][startuptime] StubRoutines generation final stubs, 0.0002161 secs
+  [0.011s][info][startuptime] MethodHandles adapters generation, 0.0000288 secs
+  [0.011s][info][startuptime] Start VMThread, 0.0002671 secs
+  [0.018s][info][startuptime] Initialize java.lang classes, 0.0064206 secs
+  [0.020s][info][startuptime] Initialize java.lang.invoke classes, 0.0016104 secs
+  [0.021s][info][startuptime] StubRoutines generation compiler stubs, 0.0019256 secs
+  [0.026s][info][startuptime] Initialize module system, 0.0050755 secs
+  [0.026s][info][startuptime] Create VM, 0.0249943 secs
+=== median of 5 runs: phase, ms, (min-max), log time at the end
+--- default (5 runs)
+  StubRoutines generation initial stubs            0.4 ms (  0.3-  0.4)  ends at    3 ms
+  Genesis                                         13.9 ms ( 13.7- 15.2)  ends at   17 ms
+  StubRoutines generation continuation stubs       0.0 ms (  0.0-  0.1)  ends at   17 ms
+  Interpreter generation                           1.0 ms (  1.0-  1.1)  ends at   19 ms
+  StubRoutines generation final stubs              0.2 ms (  0.2-  0.2)  ends at   20 ms
+  MethodHandles adapters generation                0.0 ms (  0.0-  0.0)  ends at   20 ms
+  Start VMThread                                   0.3 ms (  0.2-  0.3)  ends at   20 ms
+  Initialize java.lang classes                     5.4 ms (  5.3-  5.7)  ends at   26 ms
+  Initialize java.lang.invoke classes              1.7 ms (  0.7-  2.1)  ends at   29 ms
+  StubRoutines generation compiler stubs           0.9 ms (  0.6-  1.9)  ends at   30 ms
+  Initialize module system                         4.7 ms (  3.9-  5.0)  ends at   34 ms
+  Create VM                                       33.6 ms ( 32.9- 36.9)  ends at   35 ms
+--- Xshare_off (5 runs)
+  StubRoutines generation initial stubs            0.4 ms (  0.4-  0.5)  ends at    3 ms
+  Genesis                                          1.2 ms (  1.1-  1.3)  ends at    5 ms
+  StubRoutines generation continuation stubs       0.0 ms (  0.0-  0.0)  ends at    5 ms
+  Interpreter generation                           1.0 ms (  1.0-  1.1)  ends at   19 ms
+  StubRoutines generation final stubs              0.2 ms (  0.2-  0.2)  ends at   21 ms
+  MethodHandles adapters generation                0.0 ms (  0.0-  0.0)  ends at   21 ms
+  Start VMThread                                   0.3 ms (  0.3-  0.3)  ends at   22 ms
+  Initialize java.lang classes                    17.9 ms ( 17.0- 18.2)  ends at   40 ms
+  Initialize java.lang.invoke classes              2.5 ms (  1.8-  2.6)  ends at   43 ms
+  StubRoutines generation compiler stubs           2.8 ms (  2.1-  3.9)  ends at   44 ms
+  Initialize module system                        34.7 ms ( 34.2- 39.3)  ends at   79 ms
+  Create VM                                       78.5 ms ( 75.7- 84.1)  ends at   80 ms
+--- Xshare_off_Xint (5 runs)
+  StubRoutines generation initial stubs            0.4 ms (  0.4-  0.4)  ends at    3 ms
+  Genesis                                          1.2 ms (  1.1-  1.5)  ends at    4 ms
+  StubRoutines generation continuation stubs       0.0 ms (  0.0-  0.0)  ends at    4 ms
+  Interpreter generation                           0.8 ms (  0.8-  0.9)  ends at   19 ms
+  StubRoutines generation final stubs              0.2 ms (  0.2-  0.2)  ends at   21 ms
+  MethodHandles adapters generation                0.0 ms (  0.0-  0.0)  ends at   21 ms
+  Start VMThread                                   0.3 ms (  0.3-  0.3)  ends at   21 ms
+  Initialize java.lang classes                    17.7 ms ( 16.9- 19.2)  ends at   39 ms
+  Initialize java.lang.invoke classes              1.4 ms (  1.3-  1.4)  ends at   41 ms
+  Initialize module system                        22.9 ms ( 22.4- 24.8)  ends at   64 ms
+  Create VM                                       64.3 ms ( 62.8- 69.7)  ends at   65 ms
+--- reloc0 (5 runs)
+  StubRoutines generation initial stubs            0.4 ms (  0.4-  0.4)  ends at    3 ms
+  Genesis                                          2.9 ms (  2.9-  3.1)  ends at    6 ms
+  StubRoutines generation continuation stubs       0.0 ms (  0.0-  0.0)  ends at    6 ms
+  Interpreter generation                           1.0 ms (  1.0-  1.1)  ends at   10 ms
+  StubRoutines generation final stubs              0.2 ms (  0.2-  0.2)  ends at   11 ms
+  MethodHandles adapters generation                0.0 ms (  0.0-  0.0)  ends at   11 ms
+  Start VMThread                                   0.3 ms (  0.3-  0.3)  ends at   11 ms
+  Initialize java.lang classes                     6.5 ms (  6.1-  7.6)  ends at   18 ms
+  Initialize java.lang.invoke classes              1.5 ms (  1.5-  1.9)  ends at   20 ms
+  StubRoutines generation compiler stubs           1.9 ms (  1.9-  2.0)  ends at   21 ms
+  Initialize module system                         5.3 ms (  5.1-  5.8)  ends at   26 ms
+  Create VM                                       25.5 ms ( 24.7- 28.7)  ends at   27 ms
+=== when main's class is loaded and when the last class is loaded
+Xshare:on  run 1: Create VM ends 0.038s, Hello loaded 0.041s, last 0.042s
+Xshare:on  run 2: Create VM ends 0.037s, Hello loaded 0.040s, last 0.041s
+Xshare:on  run 3: Create VM ends 0.039s, Hello loaded 0.042s, last 0.043s
+Xshare:off run 1: Create VM ends 0.086s, Hello loaded 0.091s, last 0.094s
+Xshare:off run 2: Create VM ends 0.086s, Hello loaded 0.091s, last 0.094s
+Xshare:off run 3: Create VM ends 0.083s, Hello loaded 0.089s, last 0.091s
+[0.093s][info][class,load ] java.nio.CharBuffer source: jrt:/java.base
+[0.093s][info][class,load ] java.nio.HeapCharBuffer source: jrt:/java.base
+[0.093s][info][class,load ] java.nio.charset.CoderResult source: jrt:/java.base
+[0.094s][info][class,load ] java.lang.Shutdown source: jrt:/java.base
+[0.094s][info][class,load ] java.lang.Shutdown$Lock source: jrt:/java.base
+=== classes loaded during each phase (run 1; a class counts for the
+    first phase that ends after it is loaded)
+--- cl-on-1.txt
+  StubRoutines generation initial stubs            0
+  Genesis                                          0
+  StubRoutines generation continuation stubs       0
+  Interpreter generation                         217
+  StubRoutines generation final stubs              2
+  MethodHandles adapters generation                0
+  Start VMThread                                   0
+  Initialize java.lang classes                   108
+  Initialize java.lang.invoke classes              7
+  StubRoutines generation compiler stubs           5
+  Initialize module system                        45
+  after Create VM (main class, main, exit)        60
+--- cl-off-1.txt
+  StubRoutines generation initial stubs            0
+  Genesis                                          0
+  StubRoutines generation continuation stubs       0
+  Interpreter generation                         156
+  StubRoutines generation final stubs              2
+  MethodHandles adapters generation                0
+  Start VMThread                                   0
+  Initialize java.lang classes                   127
+  StubRoutines generation compiler stubs           4
+  Initialize java.lang.invoke classes              3
+  Initialize module system                       127
+  after Create VM (main class, main, exit)        60

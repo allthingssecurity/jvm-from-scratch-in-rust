@@ -1,0 +1,30 @@
+# Mac side, 2026-11-30 : ./free-vm.sh jvm-micro2 then ./setup-vm.sh jvm-micro2, each under /usr/bin/time -p (setup includes the wait for SSH and inside-hsdis-setup.sh)
+start 2026-11-30 14:39:23 UTC
+WARNING: You have selected a disk size of under [200GB]. This may result in poor I/O performance. For more information, see: https://developers.google.com/compute/docs/disks#performance.
+Created [https://www.googleapis.com/compute/v1/projects/my-project/zones/us-central1-a/instances/jvm-micro2].
+WARNING: Some requests generated warnings:
+ - Disk size: '30 GB' is larger than image size: '10 GB'. You might need to resize the root repartition manually if the operating system does not support automatic resizing. See https://cloud.google.com/compute/docs/disks/add-persistent-disk#resize_pd for details.
+
+NAME        ZONE           MACHINE_TYPE  PREEMPTIBLE  INTERNAL_IP    EXTERNAL_IP   STATUS
+jvm-micro2  us-central1-a  e2-micro                   10.128.15.202  35.192.9.209  RUNNING
+real 19.52
+user 1.06
+sys 0.28
+jvm-micro2 is up
+Using private SSH key [/Users/user/.ssh/google_compute_engine] to log in.
+kernel 7.0.0-1018-gcp
+rustc 1.97.1 (8bab26f4f 2026-07-14) (built from a source tarball)
+cargo 1.97.1 (c980f4866 2026-06-30) (built from a source tarball)
+rustfmt 1.9.0
+clippy 0.1.97
+openjdk version "21.0.13.1" 2026-11-17
+OpenJDK Runtime Environment (build 21.0.13.1+2-1-24.04.1-Ubuntu)
+OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-24.04.1-Ubuntu, mixed mode, sharing)
+javac 21.0.13.1
+perf version 7.0.14
+GNU gdb (Ubuntu 15.1-1ubuntu1~24.04.1) 15.1
+-rw-r--r-- 1 root root 16280 Nov 30 14:46 /usr/lib/jvm/java-21-openjdk-amd64/lib/server/hsdis-amd64.so
+real 400.47
+user 1.98
+sys 0.82
+end 2026-11-30 14:46:23 UTC

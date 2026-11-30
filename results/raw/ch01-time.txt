@@ -1,0 +1,34 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 14:44 UTC
+=== Empty
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `default` | 47.8 ± 1.5 | 45.9 | 52.1 | 1.06 ± 0.09 |
+| `Xshare:off` | 99.4 ± 4.0 | 94.8 | 111.9 | 2.21 ± 0.19 |
+| `Xint` | 45.1 ± 3.4 | 40.9 | 54.0 | 1.00 |
+| `Xshare:off Xint` | 80.9 ± 2.3 | 77.2 | 86.5 | 1.80 ± 0.15 |
+=== Hello
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `default` | 48.7 ± 1.8 | 46.4 | 53.9 | 1.17 ± 0.05 |
+| `Xshare:off` | 98.8 ± 2.8 | 94.5 | 105.0 | 2.38 ± 0.07 |
+| `Xint` | 41.5 ± 0.5 | 40.6 | 42.4 | 1.00 |
+| `Xshare:off Xint` | 81.9 ± 2.0 | 79.0 | 87.1 | 1.97 ± 0.05 |
+=== Concat
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `default` | 70.1 ± 3.9 | 65.8 | 79.0 | 1.27 ± 0.08 |
+| `Xshare:off` | 126.8 ± 3.7 | 121.6 | 135.8 | 2.30 ± 0.10 |
+| `Xint` | 55.1 ± 1.7 | 53.3 | 60.3 | 1.00 |
+| `Xshare:off Xint` | 104.3 ± 3.0 | 100.3 | 113.2 | 1.89 ± 0.08 |
+=== Lambda
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `default` | 54.4 ± 1.5 | 51.9 | 58.1 | 1.13 ± 0.06 |
+| `Xshare:off` | 112.3 ± 2.0 | 109.1 | 115.9 | 2.34 ± 0.11 |
+| `Xint` | 48.0 ± 2.0 | 46.4 | 55.7 | 1.00 |
+| `Xshare:off Xint` | 96.5 ± 3.1 | 92.1 | 103.0 | 2.01 ± 0.11 |
+=== Hello: the collector HotSpot starts with
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `UseSerialGC` | 49.6 ± 1.7 | 47.2 | 52.5 | 1.00 |
+| `UseG1GC` | 52.1 ± 1.2 | 50.4 | 55.0 | 1.05 ± 0.04 |

@@ -1,0 +1,25 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 14:53 UTC
+=== ArchiveRelocationMode=1: -Xlog:cds (lines about mapping)
+[0.020s][info][startuptime] Genesis, 0.0161998 secs
+[0.042s][info][startuptime] Create VM, 0.0400866 secs
+[0.005s][info][cds] ArchiveRelocationMode == 1: always map archive(s) at an alternative address
+[0.005s][info][cds] Try to map archive(s) at an alternative address
+[0.005s][info][cds] Mapped static  region #0 at base 0x00007015db000000 top 0x00007015db482000 (ReadWrite)
+[0.005s][info][cds] Mapped static  region #1 at base 0x00007015db482000 top 0x00007015dbc9e000 (ReadOnly)
+[0.005s][debug][cds,reloc] runtime archive relocation start
+[0.005s][info ][cds      ] Mapped static  region #2 at base 0x000070163a9c2000 top 0x000070163aa00000 (Bitmap)
+[0.018s][debug][cds,reloc] runtime archive relocation done
+[0.018s][info ][cds      ] Loaded heap    region #3 at base 0x00000000ad550000 top 0x00000000ad65c8f0 size 110
+[0.019s][info ][cds      ] full module graph: enabled
+=== ArchiveRelocationMode=0: -Xlog:cds (lines about mapping)
+[0.007s][info][startuptime] Genesis, 0.0032399 secs
+[0.030s][info][startuptime] Create VM, 0.0290541 secs
+[0.004s][info][cds] Mapped static  region #0 at base 0x0000000800000000 top 0x0000000800482000 (ReadWrite)
+[0.004s][info][cds] Mapped static  region #1 at base 0x0000000800482000 top 0x0000000800c9e000 (ReadOnly)
+[0.004s][info][cds] Mapped static  region #2 at base 0x00007a21c621e000 top 0x00007a21c625c000 (Bitmap)
+[0.005s][info][cds] Loaded heap    region #3 at base 0x00000000ad550000 top 0x00000000ad65c8f0 size 1100016 de
+[0.005s][info][cds] full module graph: enabled
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `ArchiveRelocationMode=1 (default)` | 50.7 ± 2.1 | 47.9 | 55.3 | 1.19 ± 0.09 |
+| `ArchiveRelocationMode=0` | 42.5 ± 2.7 | 39.0 | 47.4 | 1.00 |

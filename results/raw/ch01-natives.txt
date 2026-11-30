@@ -1,0 +1,82 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 14:48 UTC
+Empty  Xshare:on  registered 139, linked by name  56
+Empty  Xshare:off registered 139, linked by name  60
+Hello  Xshare:on  registered 139, linked by name  57
+Hello  Xshare:off registered 139, linked by name  61
+Concat Xshare:on  registered 139, linked by name  60
+Concat Xshare:off registered 139, linked by name  64
+Lambda Xshare:on  registered 139, linked by name  62
+Lambda Xshare:off registered 139, linked by name  65
+=== Hello, Xshare:off: registered in bulk, per class
+      5 java.lang.Object
+      3 java.lang.System
+     30 java.lang.Class
+      1 jdk.internal.misc.VM
+     18 java.lang.Thread
+     67 jdk.internal.misc.Unsafe
+      1 jdk.internal.misc.ScopedMemoryAccess
+     11 java.lang.invoke.MethodHandleNatives
+      2 java.lang.invoke.MethodHandle
+      1 java.lang.ClassLoader
+=== Hello, Xshare:off: linked by name, in the order of first call
+ 1 java.lang.System.registerNatives
+ 2 java.lang.Class.registerNatives
+ 3 jdk.internal.misc.VM.initialize
+ 4 java.lang.Thread.registerNatives
+ 5 java.security.AccessController.getStackAccessControlContext
+ 6 java.security.AccessController.getInheritedAccessControlContext
+ 7 jdk.internal.misc.CDS.isDumpingClassList0
+ 8 jdk.internal.misc.CDS.isDumpingArchive0
+ 9 jdk.internal.misc.CDS.isSharingEnabled0
+10 jdk.internal.misc.CDS.initializeFromArchive
+11 jdk.internal.misc.CDS.getRandomSeedForDumping
+12 java.lang.Class.getPrimitiveClass
+13 java.lang.Float.floatToRawIntBits
+14 java.lang.Double.doubleToRawLongBits
+15 java.lang.Double.longBitsToDouble
+16 jdk.internal.reflect.Reflection.getCallerClass
+17 java.lang.ref.Finalizer.isFinalizationEnabled
+18 jdk.internal.util.SystemProps$Raw.platformProperties
+19 java.lang.Object.getClass
+20 jdk.internal.util.SystemProps$Raw.vmProperties
+21 jdk.internal.misc.Unsafe.registerNatives
+22 java.lang.Runtime.maxMemory
+23 java.lang.Runtime.availableProcessors
+24 java.io.FileInputStream.initIDs
+25 java.io.FileDescriptor.initIDs
+26 java.io.FileDescriptor.getHandle
+27 java.io.FileDescriptor.getAppend
+28 java.io.FileOutputStream.initIDs
+29 java.lang.System.setIn0
+30 jdk.internal.misc.ScopedMemoryAccess.registerNatives
+31 java.lang.System.setOut0
+32 java.lang.System.setErr0
+33 jdk.internal.misc.Signal.findSignal0
+34 jdk.internal.misc.Signal.handle0
+35 java.lang.ref.Reference.waitForReferencePendingList
+36 java.lang.invoke.MethodHandleNatives.registerNatives
+37 java.lang.String.intern
+38 jdk.internal.reflect.Reflection.getClassAccessFlags
+39 java.io.UnixFileSystem.initIDs
+40 java.lang.System.identityHashCode
+41 jdk.internal.loader.BootLoader.setBootLoaderUnnamedModule0
+42 java.lang.ClassLoader.registerNatives
+43 java.lang.Class.isAssignableFrom
+44 java.lang.ref.Reference.refersTo0
+45 java.io.UnixFileSystem.canonicalize0
+46 java.io.UnixFileSystem.getBooleanAttributes0
+47 java.lang.Module.defineModule0
+48 java.lang.Module.addReads0
+49 java.lang.Module.addExportsToAll0
+50 java.lang.Module.addExports0
+51 java.lang.Class.forName0
+52 java.lang.ClassLoader.findLoadedClass0
+53 java.lang.ClassLoader.findBootstrapClass
+54 java.io.FileInputStream.open0
+55 java.io.UnixFileSystem.getLength0
+56 java.io.FileInputStream.readBytes
+57 java.lang.ref.Reference.clear0
+58 java.io.FileDescriptor.close0
+59 java.lang.ClassLoader.defineClass1
+60 jdk.internal.misc.PreviewFeatures.isPreviewEnabled
+61 java.io.FileOutputStream.writeBytes

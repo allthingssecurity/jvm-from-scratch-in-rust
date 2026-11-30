@@ -1,0 +1,115 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 15:06 UTC
+Empty  Xshare:on  loaded 440 (CDS 436, jrt   3, file 1, hidden 0), initialized 315
+Empty  Xshare:off loaded 475 (CDS   0, jrt 474, file 1, hidden 0), initialized 356
+Hello  Xshare:on  loaded 444 (CDS 440, jrt   3, file 1, hidden 0), initialized 318
+Hello  Xshare:off loaded 479 (CDS   0, jrt 478, file 1, hidden 0), initialized 359
+Concat Xshare:on  loaded 530 (CDS 520, jrt   3, file 1, hidden 6), initialized 406
+Concat Xshare:off loaded 565 (CDS   0, jrt 558, file 1, hidden 6), initialized 446
+Lambda Xshare:on  loaded 510 (CDS 504, jrt   4, file 1, hidden 1), initialized 385
+Lambda Xshare:off loaded 544 (CDS   0, jrt 542, file 1, hidden 1), initialized 425
+=== Hello, Xshare:off: the first 24 classes loaded
+java.lang.Object java.io.Serializable java.lang.Comparable 
+java.lang.CharSequence java.lang.constant.Constable 
+java.lang.constant.ConstantDesc java.lang.String 
+java.lang.reflect.AnnotatedElement java.lang.reflect.GenericDeclaration 
+java.lang.reflect.Type java.lang.invoke.TypeDescriptor 
+java.lang.invoke.TypeDescriptor$OfField java.lang.Class java.lang.Cloneable 
+java.lang.ClassLoader java.lang.System java.lang.Throwable java.lang.Error 
+java.lang.Exception java.lang.RuntimeException java.lang.SecurityManager 
+java.security.ProtectionDomain java.security.AccessControlContext 
+java.security.AccessController 
+=== Hello, Xshare:off: the last 6 classes loaded
+java.lang.Readable source: jrt:/java.base
+java.nio.CharBuffer source: jrt:/java.base
+java.nio.HeapCharBuffer source: jrt:/java.base
+java.nio.charset.CoderResult source: jrt:/java.base
+java.lang.Shutdown source: jrt:/java.base
+java.lang.Shutdown$Lock source: jrt:/java.base
+=== Hello, Xshare:off: classes loaded per package (top 12)
+     95 java.lang
+     63 java.util
+     34 java.lang.reflect
+     27 java.io
+     25 jdk.internal.module
+     21 java.security
+     20 java.lang.invoke
+     19 jdk.internal.loader
+     17 jdk.internal.reflect
+     16 java.lang.ref
+     15 jdk.internal.misc
+     13 java.util.concurrent
+=== Hello, Xshare:off: the first 12 classes initialized
+'java/lang/Object'(no method)
+'java/lang/CharSequence'(no method)
+'java/lang/String'
+'java/util/Comparator'(no method)
+'java/lang/String$CaseInsensitiveComparator'(no method)
+'java/lang/System'
+'java/lang/reflect/AnnotatedElement'(no method)
+'java/lang/reflect/Type'(no method)
+'java/lang/Class'
+'java/lang/ThreadGroup'
+'jdk/internal/misc/VM'
+'java/lang/Thread'
+=== classes Hello loads that Empty does not (Xshare:off)
+Hello
+java.lang.Readable
+java.nio.CharBuffer
+java.nio.HeapCharBuffer
+java.nio.charset.CoderResult
+=== classes Concat and Lambda load that Hello does not (Xshare:off)
+--- Concat: 87 more
+     46 java.lang.invoke
+     17 jdk.internal.org.objectweb.asm
+      6 java.lang.invoke.LambdaForm$MH/0x..
+      5 sun.invoke.util
+      5 jdk.internal.util
+      3 java.lang
+    hidden: java.lang.invoke.LambdaForm$MH/0x0000000100000400 java.lang.invoke.LambdaForm$MH/0x0000000100001000 java.lang.invoke.LambdaForm$MH/0x0000000100001400 java.lang.invoke.LambdaForm$MH/0x0000000100001800 java.lang.invoke.LambdaForm$MH/0x0000000100001c00 java.lang.invoke.LambdaForm$MH/0x0000000100002000 
+--- Lambda: 66 more
+     30 java.lang.invoke
+     18 jdk.internal.org.objectweb.asm
+      5 sun.invoke.util
+      5 jdk.internal.util
+      1 sun.security.action
+      1 sun.invoke.empty
+    hidden: Lambda$$Lambda/0x0000000100000a08 
+=== invokedynamic call sites resolved (-Xlog:methodhandles+indy)
+Hello: 0
+Concat: 1
+Lambda: 1
+=== Hello: classes loaded only without the archive, and only with it
+--- only with -Xshare:off: 41
+java.lang.ModuleLayer$Controller java.lang.module.ModuleDescriptor$Modifier 
+java.lang.reflect.AccessFlag java.lang.reflect.AccessFlag$1 
+java.lang.reflect.AccessFlag$10 java.lang.reflect.AccessFlag$11 
+java.lang.reflect.AccessFlag$12 java.lang.reflect.AccessFlag$13 
+java.lang.reflect.AccessFlag$14 java.lang.reflect.AccessFlag$15 
+java.lang.reflect.AccessFlag$16 java.lang.reflect.AccessFlag$17 
+java.lang.reflect.AccessFlag$18 java.lang.reflect.AccessFlag$2 
+java.lang.reflect.AccessFlag$3 java.lang.reflect.AccessFlag$4 
+java.lang.reflect.AccessFlag$5 java.lang.reflect.AccessFlag$6 
+java.lang.reflect.AccessFlag$7 java.lang.reflect.AccessFlag$8 
+java.lang.reflect.AccessFlag$9 java.lang.reflect.AccessFlag$Location 
+java.util.AbstractMap$1 java.util.AbstractMap$1$1 
+java.util.HashMap$KeyIterator java.util.HashMap$KeySet 
+java.util.ImmutableCollections$ListItr java.util.ImmutableCollections$Set12$1 
+java.util.ImmutableCollections$SetN$SetNIterator java.util.ListIterator 
+java.util.Optional jdk.internal.loader.AbstractClassLoaderValue$Memoizer 
+jdk.internal.module.Builder jdk.internal.module.ModuleHashes$Builder 
+jdk.internal.module.ModuleLoaderMap 
+jdk.internal.module.ModuleLoaderMap$Modules 
+jdk.internal.module.ModuleResolution jdk.internal.module.SystemModuleFinders 
+jdk.internal.module.SystemModules jdk.internal.module.SystemModules$default 
+jdk.internal.module.SystemModulesMap 
+--- only with the archive: 6
+java.lang.Byte$ByteCache java.lang.Long$LongCache java.lang.Short$ShortCache 
+java.util.jar.Attributes$Name jdk.internal.math.FDBigInteger 
+sun.util.locale.BaseLocale 
+=== Hello, Xshare:on: classes that still come from lib/modules
+sun.nio.cs.UTF_8$Encoder source: jrt:/java.base
+jdk.internal.loader.URLClassPath$FileLoader source: jrt:/java.base
+jdk.internal.loader.URLClassPath$FileLoader$1 source: jrt:/java.base
+=== the call sites javac wrote (javap -c)
+      10: invokedynamic #13,  0             // InvokeDynamic #0:makeConcatWithConstants:(I)Ljava/lang/String;
+       7: invokedynamic #7,  0              // InvokeDynamic #0:getAsInt:(I)Ljava/util/function/IntSupplier;
