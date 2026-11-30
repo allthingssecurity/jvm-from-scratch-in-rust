@@ -1,5 +1,6 @@
 //! Text the way Java prints it: Float.toString and Double.toString, and
-//! the escapes javap applies to strings and names.
+//! the escapes javap applies to strings and names. cjavap prints constants
+//! with it; the VM's printing stand-in (chapter 4) prints numbers with it.
 
 /// Double.toString (JDK 19 and later): the shortest decimal that reads
 /// back as `x`, but at least two digits; plain between 10^-3 and 10^7,

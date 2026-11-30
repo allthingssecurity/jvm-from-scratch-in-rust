@@ -1,9 +1,9 @@
 //! The class, its constant pool, fields and methods, printed as
 //! `javap -v -p` prints them (com.sun.tools.javap.ClassWriter and
 //! ConstantWriter in the JDK).
-use crate::jfmt;
 use crate::out::Out;
 use crate::signature::{self, Type};
+use classfile::jfmt;
 use classfile::{Attribute, ClassFile, Constant, Member, access, descriptor};
 
 pub struct Javap<'a> {

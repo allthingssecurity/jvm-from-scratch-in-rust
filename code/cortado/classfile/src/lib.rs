@@ -12,6 +12,7 @@ mod class;
 pub mod constant;
 pub mod descriptor;
 mod error;
+pub mod jfmt;
 pub mod mutf8;
 mod reader;
 pub mod stackmap;

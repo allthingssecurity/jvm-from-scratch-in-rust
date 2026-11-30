@@ -1,0 +1,10 @@
+[package]
+name = "cortado"
+description = "The cortado launcher: cortado -cp DIR Class"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+vm.workspace = true

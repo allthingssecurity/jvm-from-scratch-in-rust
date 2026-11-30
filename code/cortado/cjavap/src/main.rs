@@ -3,7 +3,6 @@
 //! `javap -v -p`, so the two outputs can be compared line by line.
 #![forbid(unsafe_code)]
 mod attrs;
-mod jfmt;
 mod out;
 mod print;
 mod sha256;

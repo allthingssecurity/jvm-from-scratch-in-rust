@@ -1,10 +1,10 @@
 //! Attributes, code and annotations, printed as `javap -v -p` prints them
 //! (com.sun.tools.javap.AttributeWriter, CodeWriter, AnnotationWriter).
-use crate::jfmt;
 use crate::print::{Javap, inner_modifiers};
 use classfile::annotation::{Annotation, ElementValue, Target, TypeAnnotation};
 use classfile::attribute::{Code, LocalVariable};
 use classfile::bytecode::{self, Operand};
+use classfile::jfmt;
 use classfile::stackmap::{Frame, FrameKind, VType};
 use classfile::{Attribute, Constant, Member, access, descriptor};
 

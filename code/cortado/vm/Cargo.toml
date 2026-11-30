@@ -1,0 +1,10 @@
+[package]
+name = "vm"
+description = "cortado's virtual machine: classes, the interpreter"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+classfile.workspace = true
