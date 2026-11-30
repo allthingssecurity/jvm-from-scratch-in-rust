@@ -1,0 +1,89 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 16:47 UTC
+== fib(30), HotSpot -Xint and cortado
+832040
+832040
+== the bytecode of Fib.fib (javap -c)
+  static int fib(int);
+    Code:
+       0: iload_0
+       1: iconst_2
+       2: if_icmpge     7
+       5: iload_0
+       6: ireturn
+       7: iload_0
+       8: iconst_1
+       9: isub
+      10: invokestatic  #7                  // Method fib:(I)I
+      13: iload_0
+      14: iconst_2
+      15: isub
+      16: invokestatic  #7                  // Method fib:(I)I
+      19: iadd
+      20: ireturn
+
+== every test program on both
+same      Fib: 1 lines, exit status 0
+same      IntMath: 32 lines, exit status 0
+same      FloatMath: 35 lines, exit status 0
+same      Switches: 17 lines, exit status 0
+same      Calls: 9 lines, exit status 0
+same      Collatz: 2 lines, exit status 0
+same      Mandel: 2 lines, exit status 0
+same: 7, different: 0
+== IntMath and FloatMath on cortado (the same on HotSpot)
+-2147483648 2147483647 -2 -2147483648 -9223372036854775808 3 -3 -2147483648 -1 1 0 -9223372036854775808 
+NaN false false false false false true -0.0 -Infinity Infinity 0 2147483647 -2147483648 -2 9223372036854775807 -9223372036854775808 2147483647 -9223372036854775808 0 
+== classes loaded for Fib
+HotSpot: 445 classes
+[class,load] Fib source: out/tests
+[class,load] Out source: out/standin
+832040
+== -Xtrace:call on Calls (first lines)
+[call] Calls.main([Ljava/lang/String;)V
+[call]   Calls.mix(IJFDC)J
+[call]   Out.println(J)V (native)
+8589935660
+[call]   Calls.half(D)D
+[call]   Out.println(D)V (native)
+3.5
+[call]   Calls.third(F)F
+[call]   Out.println(F)V (native)
+0.33333334
+[call]   Calls.odd(J)Z
+[call]   Out.println(Z)V (native)
+== division by zero
+3
+Exception in thread "main" java.lang.ArithmeticException: / by zero
+	at DivZero.divide(DivZero.java:4)
+	at DivZero.main(DivZero.java:9)
+exit status 1
+3
+cortado: java.lang.ArithmeticException: / by zero
+	at DivZero.divide(pc 2)
+	at DivZero.main(pc 12)
+cortado: stopped: exceptions arrive in chapter 7
+exit status 1
+== HotSpot's interpreter lets the CPU find the zero
+--- SIGFPE {si_signo=SIGFPE, si_code=FPE_INTDIV, si_addr=0x799d3080f8c7} ---
+== recursion with no end
+exit status 1
+Exception in thread "main" java.lang.StackOverflowError
+	at Deep.down(Deep.java:4)
+	at Deep.down(Deep.java:4)
+cortado: java.lang.StackOverflowError
+	at Deep.down(pc 3)
+	at Deep.down(pc 3)
+	at Deep.down(pc 3)
+	at Deep.down(pc 3)
+	at Deep.down(pc 3)
+	at Deep.down(pc 3)
+	at Deep.down(pc 3)
+	at Deep.down(pc 3)
+	... (1048574 frames in all)
+cortado: stopped: exceptions arrive in chapter 7
+exit status 1
+Command exited with non-zero status 1
+cortado: 51368 KB max RSS
+== how deep HotSpot gets (HowDeep counts until StackOverflowError)
+-Xint: 9838 frames
+default: 20028 frames

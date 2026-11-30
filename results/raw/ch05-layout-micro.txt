@@ -1,0 +1,228 @@
+# VM jvm-micro4, e2-micro, kernel 7.0.0-1018-gcp, 2026-11-30 17:12 UTC
+/home/user/jol/jol-cli-0.17-full.jar: OK
+== cortado -Xtrace:layout
+[layout] Layouts instance, 8 bytes:
+[layout]  OFF  SZ  TYPE              DESCRIPTION
+[layout]    0   4                    (header: mark)
+[layout]    4   4                    (header: class)
+[layout] [Ljava/lang/Object; array: length at 8, elements from 12, element size 4
+[layout] Point instance, 32 bytes:
+[layout]  OFF  SZ  TYPE              DESCRIPTION
+[layout]    0   4                    (header: mark)
+[layout]    4   4                    (header: class)
+[layout]    8   8  long              Point.id
+[layout]   16   4  int               Point.x
+[layout]   20   4  Point             Point.next
+[layout]   24   1  byte              Point.tag
+[layout]   25   1  boolean           Point.seen
+[layout]   26   6                    (padding)
+[layout] Shape instance, 16 bytes:
+[layout]  OFF  SZ  TYPE              DESCRIPTION
+[layout]    0   4                    (header: mark)
+[layout]    4   4                    (header: class)
+[layout]    8   4  int               Shape.x
+[layout]   12   4  int               Shape.y
+[layout] Square instance, 24 bytes:
+[layout]  OFF  SZ  TYPE              DESCRIPTION
+[layout]    0   4                    (header: mark)
+[layout]    4   4                    (header: class)
+[layout]    8   4  int               Shape.x
+[layout]   12   4  int               Shape.y
+[layout]   16   4  int               Square.side
+[layout]   20   4                    (padding)
+[layout] Labelled instance, 32 bytes:
+[layout]  OFF  SZ  TYPE              DESCRIPTION
+[layout]    0   4                    (header: mark)
+[layout]    4   4                    (header: class)
+[layout]    8   4  int               Shape.x
+[layout]   12   4  int               Shape.y
+[layout]   16   8  double            Labelled.weight
+[layout]   24   2  char              Labelled.label
+[layout]   26   6                    (padding)
+[layout] Trees instance, 16 bytes:
+[layout]  OFF  SZ  TYPE              DESCRIPTION
+[layout]    0   4                    (header: mark)
+[layout]    4   4                    (header: class)
+[layout]    8   4  Trees             Trees.left
+[layout]   12   4  Trees             Trees.right
+[layout] [I array: length at 8, elements from 12, element size 4
+[layout] [J array: length at 8, elements from 16, element size 8
+[layout] [B array: length at 8, elements from 12, element size 1
+[layout] [LPoint; array: length at 8, elements from 12, element size 4
+[layout] Out instance, 8 bytes:
+[layout]  OFF  SZ  TYPE              DESCRIPTION
+[layout]    0   4                    (header: mark)
+[layout]    4   4                    (header: class)
+8
+== HotSpot (JOL), default: compressed references and class pointers
+Point object internals:
+OFF  SZ      TYPE DESCRIPTION               VALUE
+  0   8           (object header: mark)     0x0000000000000009 (non-biasable; age: 1)
+  8   4           (object header: class)    0x01000a08
+ 12   4       int Point.x                   0
+ 16   8      long Point.id                  0
+ 24   1      byte Point.tag                 0
+ 25   1   boolean Point.seen                false
+ 26   2           (alignment/padding gap)   
+ 28   4     Point Point.next                null
+Instance size: 32 bytes
+Space losses: 2 bytes internal + 0 bytes external = 2 bytes total
+
+Square object internals:
+OFF  SZ   TYPE DESCRIPTION               VALUE
+  0   8        (object header: mark)     0x0000000000000009 (non-biasable; age: 1)
+  8   4        (object header: class)    0x01000400
+ 12   4    int Shape.x                   1
+ 16   4    int Shape.y                   2
+ 20   4    int Square.side               3
+Instance size: 24 bytes
+Space losses: 0 bytes internal + 0 bytes external = 0 bytes total
+
+Labelled object internals:
+OFF  SZ     TYPE DESCRIPTION               VALUE
+  0   8          (object header: mark)     0x0000000000000009 (non-biasable; age: 1)
+  8   4          (object header: class)    0x01001000
+ 12   4      int Shape.x                   1
+ 16   4      int Shape.y                   0
+ 20   2     char Labelled.label            a
+ 22   2          (alignment/padding gap)   
+ 24   8   double Labelled.weight           1.0
+Instance size: 32 bytes
+Space losses: 2 bytes internal + 0 bytes external = 2 bytes total
+
+Trees object internals:
+OFF  SZ    TYPE DESCRIPTION               VALUE
+  0   8         (object header: mark)     0x0000000000000009 (non-biasable; age: 1)
+  8   4         (object header: class)    0x01001208
+ 12   4   Trees Trees.left                null
+ 16   4   Trees Trees.right               null
+ 20   4         (object alignment gap)    
+Instance size: 24 bytes
+Space losses: 0 bytes internal + 4 bytes external = 4 bytes total
+
+[I object internals:
+OFF  SZ   TYPE DESCRIPTION               VALUE
+  0   8        (object header: mark)     0x0000000000000009 (non-biasable; age: 1)
+  8   4        (object header: class)    0x00002708
+ 12   4        (array length)            3
+ 16  12    int [I.<elements>             N/A
+ 28   4        (object alignment gap)    
+Instance size: 32 bytes
+Space losses: 0 bytes internal + 4 bytes external = 4 bytes total
+
+[J object internals:
+OFF  SZ   TYPE DESCRIPTION               VALUE
+  0   8        (object header: mark)     0x0000000000000009 (non-biasable; age: 1)
+  8   4        (object header: class)    0x00002af8
+ 12   4        (array length)            3
+ 16  24   long [J.<elements>             N/A
+Instance size: 40 bytes
+Space losses: 0 bytes internal + 0 bytes external = 0 bytes total
+
+[B object internals:
+OFF  SZ   TYPE DESCRIPTION               VALUE
+  0   8        (object header: mark)     0x0000000000000009 (non-biasable; age: 1)
+  8   4        (object header: class)    0x00002318
+ 12   4        (array length)            5
+ 16   5   byte [B.<elements>             N/A
+ 21   3        (object alignment gap)    
+Instance size: 24 bytes
+Space losses: 0 bytes internal + 3 bytes external = 3 bytes total
+
+[LPoint; object internals:
+OFF  SZ    TYPE DESCRIPTION               VALUE
+  0   8         (object header: mark)     0x0000000000000009 (non-biasable; age: 1)
+  8   4         (object header: class)    0x01000608
+ 12   4         (array length)            2
+ 16   8   Point [LPoint;.<elements>       N/A
+Instance size: 24 bytes
+Space losses: 0 bytes internal + 0 bytes external = 0 bytes total
+
+== HotSpot (JOL), -XX:-UseCompressedOops -XX:-UseCompressedClassPointers
+Point object internals:
+OFF  SZ      TYPE DESCRIPTION               VALUE
+  0   8           (object header: mark)     0x0000000000000009 (non-biasable; age: 1)
+  8   8           (object header: class)    0x0000744258500db8
+ 16   8      long Point.id                  0
+ 24   4       int Point.x                   0
+ 28   1      byte Point.tag                 0
+ 29   1   boolean Point.seen                false
+ 30   2           (alignment/padding gap)   
+ 32   8     Point Point.next                null
+Instance size: 40 bytes
+Space losses: 2 bytes internal + 0 bytes external = 2 bytes total
+
+Square object internals:
+OFF  SZ   TYPE DESCRIPTION               VALUE
+  0   8        (object header: mark)     0x0000000000000001 (non-biasable; age: 0)
+  8   8        (object header: class)    0x0000744258501788
+ 16   4    int Shape.x                   1
+ 20   4    int Shape.y                   2
+ 24   4    int Square.side               3
+ 28   4        (object alignment gap)    
+Instance size: 32 bytes
+Space losses: 0 bytes internal + 4 bytes external = 4 bytes total
+
+Labelled object internals:
+OFF  SZ     TYPE DESCRIPTION               VALUE
+  0   8          (object header: mark)     0x0000000000000001 (non-biasable; age: 0)
+  8   8          (object header: class)    0x0000744258501d10
+ 16   4      int Shape.x                   1
+ 20   4      int Shape.y                   0
+ 24   8   double Labelled.weight           1.0
+ 32   2     char Labelled.label            a
+ 34   6          (object alignment gap)    
+Instance size: 40 bytes
+Space losses: 0 bytes internal + 6 bytes external = 6 bytes total
+
+Trees object internals:
+OFF  SZ    TYPE DESCRIPTION               VALUE
+  0   8         (object header: mark)     0x0000000000000001 (non-biasable; age: 0)
+  8   8         (object header: class)    0x00007442585024f8
+ 16   8   Trees Trees.left                null
+ 24   8   Trees Trees.right               null
+Instance size: 32 bytes
+Space losses: 0 bytes internal + 0 bytes external = 0 bytes total
+
+[I object internals:
+OFF  SZ   TYPE DESCRIPTION               VALUE
+  0   8        (object header: mark)     0x0000000000000001 (non-biasable; age: 0)
+  8   8        (object header: class)    0x0000744258000dc8
+ 16   4        (array length)            3
+ 20   4        (alignment/padding gap)   
+ 24  12    int [I.<elements>             N/A
+ 36   4        (object alignment gap)    
+Instance size: 40 bytes
+Space losses: 4 bytes internal + 4 bytes external = 8 bytes total
+
+[J object internals:
+OFF  SZ   TYPE DESCRIPTION               VALUE
+  0   8        (object header: mark)     0x0000000000000001 (non-biasable; age: 0)
+  8   8        (object header: class)    0x0000744258000fc0
+ 16   4        (array length)            3
+ 20   4        (alignment/padding gap)   
+ 24  24   long [J.<elements>             N/A
+Instance size: 48 bytes
+Space losses: 4 bytes internal + 0 bytes external = 4 bytes total
+
+[B object internals:
+OFF  SZ   TYPE DESCRIPTION               VALUE
+  0   8        (object header: mark)     0x0000000000000001 (non-biasable; age: 0)
+  8   8        (object header: class)    0x00007442580009d8
+ 16   4        (array length)            5
+ 20   4        (alignment/padding gap)   
+ 24   5   byte [B.<elements>             N/A
+ 29   3        (object alignment gap)    
+Instance size: 32 bytes
+Space losses: 4 bytes internal + 3 bytes external = 7 bytes total
+
+[LPoint; object internals:
+OFF  SZ    TYPE DESCRIPTION               VALUE
+  0   8         (object header: mark)     0x0000000000000001 (non-biasable; age: 0)
+  8   8         (object header: class)    0x0000744258502850
+ 16   4         (array length)            2
+ 20   4         (alignment/padding gap)   
+ 24  16   Point [LPoint;.<elements>       N/A
+Instance size: 40 bytes
+Space losses: 4 bytes internal + 0 bytes external = 4 bytes total
+
