@@ -118,7 +118,7 @@ impl Asm {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("T.class"), self.bytes()).unwrap();
         let cp = ClassPath::parse(dir.to_str().unwrap());
-        Vm::new(cp, Trace::default())
+        Vm::new(cp, Trace::default(), 1 << 20)
     }
 }
 
@@ -225,10 +225,10 @@ fn wide_locals_and_iinc() {
 #[test]
 fn what_is_missing_names_its_chapter() {
     let mut a = Asm::new();
-    a.static_method("f", "()V", 1, 0, &[0xb2, 0, 2, 0xb1]); // getstatic
+    a.static_method("f", "()V", 1, 0, &[0x01, 0xbf]); // athrow null
     let mut vm = a.vm("missing");
     let e = vm.call("T", "f", "()V", &[]).unwrap_err();
-    assert_eq!(e.kind, Kind::Unsupported("getstatic".into(), 5));
+    assert_eq!(e.kind, Kind::Unsupported("athrow".into(), 7));
 }
 
 #[test]
@@ -243,4 +243,60 @@ fn a_native_with_no_implementation() {
         e.to_string(),
         "java.lang.UnsatisfiedLinkError: 'void T.nope()'\n\tat T.f(pc 0)"
     );
+}
+
+#[test]
+fn boolean_arrays_keep_one_bit() {
+    let mut a = Asm::new();
+    // boolean[] z = new boolean[2]; z[1] = 3 (bastore keeps 3 & 1);
+    // return z[1] + z.length;
+    let code = [
+        0x05, 0xbc, 4, 0x4b, 0x2a, 0x04, 0x06, 0x54, 0x2a, 0x04, 0x33, 0x2a,
+        0xbe, 0x60, 0xac,
+    ];
+    a.static_method("f", "()I", 3, 1, &code);
+    let mut vm = a.vm("bool");
+    assert_eq!(int(vm.call("T", "f", "()I", &[])), 3);
+}
+
+#[test]
+fn array_bounds_and_sizes() {
+    let mut a = Asm::new();
+    // int[] x = new int[2]; return x[2];
+    a.static_method(
+        "f",
+        "()I",
+        2,
+        1,
+        &[0x05, 0xbc, 10, 0x4b, 0x2a, 0x05, 0x2e, 0xac],
+    );
+    // new long[-1]
+    a.static_method("g", "()V", 1, 0, &[0x02, 0xbc, 11, 0x57, 0xb1]);
+    let mut vm = a.vm("bounds");
+    let e = vm.call("T", "f", "()I", &[]).unwrap_err();
+    let m = "Index 2 out of bounds for length 2".to_string();
+    let want = Kind::Exception("java.lang.ArrayIndexOutOfBoundsException", m);
+    assert_eq!(e.kind, want);
+    let e = vm.call("T", "g", "()V", &[]).unwrap_err();
+    let want =
+        Kind::Exception("java.lang.NegativeArraySizeException", "-1".into());
+    assert_eq!(e.kind, want);
+}
+
+#[test]
+fn a_full_heap_is_out_of_memory() {
+    let mut a = Asm::new();
+    // loop: new byte[1000]; pop; goto loop
+    a.static_method(
+        "f",
+        "()V",
+        1,
+        0,
+        &[0x11, 0x03, 0xe8, 0xbc, 8, 0x57, 0xa7, 0xff, 0xfa],
+    );
+    let mut vm = a.vm("oom");
+    let e = vm.call("T", "f", "()V", &[]).unwrap_err();
+    let want =
+        Kind::Exception("java.lang.OutOfMemoryError", "Java heap space".into());
+    assert_eq!(e.kind, want);
 }

@@ -6,9 +6,11 @@
 //! stack, and those slots become the first locals of the callee.
 use crate::abort::Abort;
 use crate::arith;
-use crate::class::{Class, Entry, Method};
+use crate::class::{Class, ClassId, Entry, FieldRef, Method};
+use crate::heap::Ref;
+use crate::object::{self, Kind};
 use crate::op;
-use crate::runtime::Vm;
+use crate::runtime::{Vm, out_of_memory};
 use classfile::Constant;
 use classfile::bytecode::mnemonic;
 use std::rc::Rc;
@@ -27,6 +29,9 @@ pub(crate) struct Frame {
     pub lp: usize,
     /// The first free slot of its operand stack.
     pub sp: usize,
+    /// A `<clinit>` the VM pushed in front of the instruction that needed
+    /// its class initialized; when it returns, that instruction runs again.
+    pub initializer: bool,
 }
 
 /// A Java thread: its slots and the frames over them, innermost last.
@@ -185,9 +190,10 @@ impl Vm {
                 };
             }
             macro_rules! fail {
-                ($e:expr) => {
-                    check!(Err::<(), Abort>($e))
-                };
+                ($e:expr) => {{
+                    t.frames.last_mut().expect("frame").pc = pc;
+                    return Err($e);
+                }};
             }
             // Return `v` (`n` slots) to the caller: it goes where the
             // caller's arguments were, the callee's first local.
@@ -198,11 +204,29 @@ impl Vm {
                     let Some(caller) = t.frames.last_mut() else {
                         return Ok(v);
                     };
+                    if done.initializer {
+                        continue 'frames;
+                    }
                     r.s[done.lp] = v;
                     caller.sp = done.lp + $n;
-                    caller.pc += 3; // past its invokestatic
+                    caller.pc += 3; // past its invoke, 3 bytes long
                     continue 'frames;
                 }};
+            }
+            // JVMS 5.5: before new, getstatic, putstatic or invokestatic
+            // uses class `id`, initialize it. If that pushes <clinit>
+            // frames, run them first; the instruction runs again after.
+            macro_rules! init {
+                ($id:expr) => {
+                    if !self.classes[$id].initialized.get() {
+                        let f = t.frames.last_mut().expect("frame");
+                        f.pc = pc;
+                        f.sp = r.sp;
+                        if check!(self.initialize(&mut t.frames, $id, r.sp)) {
+                            continue 'frames;
+                        }
+                    }
+                };
             }
             loop {
                 let opcode = code[pc];
@@ -242,7 +266,7 @@ impl Vm {
                         } else {
                             (u2(code, pc + 1), 3)
                         };
-                        match cls.file.pool.get(index) {
+                        match cls.pool().get(index) {
                             Some(Constant::Integer(v)) => r.push_i(*v),
                             Some(Constant::Float(v)) => r.push_f(*v),
                             Some(Constant::Long(v)) => r.push_l(*v),
@@ -693,9 +717,17 @@ impl Vm {
 
                     op::INVOKESTATIC => {
                         let index = u2(code, pc + 1);
-                        let callee = match cls.cache[usize::from(index)].get() {
+                        let slot = &cls.cache[usize::from(index)];
+                        let callee = match slot.get() {
                             Some(Entry::Method(m)) => m.clone(),
-                            None => check!(self.resolve_static(&cls, index)),
+                            // Cached only once its class is initialized.
+                            _ => {
+                                let m =
+                                    check!(self.resolve_static(&cls, index));
+                                init!(m.class);
+                                let _ = slot.set(Entry::Method(m.clone()));
+                                m
+                            }
                         };
                         if self.trace.call {
                             let indent = 2 * t.frames.len();
@@ -733,8 +765,240 @@ impl Vm {
                             sp: base + callee.max_locals,
                             method: callee,
                             class,
+                            initializer: false,
                         });
                         continue 'frames;
+                    }
+                    // Constructors only: chapter 6 does the rest.
+                    op::INVOKESPECIAL => {
+                        let index = u2(code, pc + 1);
+                        let callee = match cls.cache[usize::from(index)].get() {
+                            Some(e) => e.clone(),
+                            None => check!(self.resolve_special(&cls, index)),
+                        };
+                        let callee = match callee {
+                            Entry::Method(m) => m,
+                            _ => {
+                                // Object.<init>: pop `this`, nothing to do.
+                                if r.pop() == 0 {
+                                    fail!(npe(
+                                        "Cannot invoke \"Object.<init>()\""
+                                    ));
+                                }
+                                pc += 3;
+                                continue;
+                            }
+                        };
+                        let base = r.sp - callee.arg_slots;
+                        if r.s[base] == 0 {
+                            let m = format!(
+                                "Cannot invoke \"{}.<init>()\"",
+                                callee.class_name.replace('/', ".")
+                            );
+                            fail!(npe(&m));
+                        }
+                        let top = base + callee.max_locals + callee.max_stack;
+                        if top > r.s.len() {
+                            let e = "java.lang.StackOverflowError";
+                            fail!(Abort::exception(e, ""));
+                        }
+                        if self.trace.call {
+                            let indent = 2 * t.frames.len();
+                            eprintln!(
+                                "[call] {:indent$}{}",
+                                "",
+                                callee.full_name()
+                            );
+                        }
+                        t.frames.last_mut().expect("frame").pc = pc;
+                        let class = self.classes[callee.class].clone();
+                        t.frames.push(Frame {
+                            pc: 0,
+                            lp: base,
+                            sp: base + callee.max_locals,
+                            method: callee,
+                            class,
+                            initializer: false,
+                        });
+                        continue 'frames;
+                    }
+
+                    // Objects.
+                    op::NEW => {
+                        let index = u2(code, pc + 1);
+                        let id = match cls.cache[usize::from(index)].get() {
+                            Some(Entry::Class(id)) => *id,
+                            _ => check!(self.resolve_class(&cls, index)),
+                        };
+                        init!(id);
+                        let obj = check!(self.new_object(id));
+                        r.push(u64::from(obj));
+                        pc += 3;
+                    }
+                    op::GETFIELD | op::GETSTATIC => {
+                        let is_static = opcode == op::GETSTATIC;
+                        let index = u2(code, pc + 1);
+                        let f = match cls.cache[usize::from(index)].get() {
+                            Some(Entry::Field(f))
+                                if f.is_static == is_static =>
+                            {
+                                *f
+                            }
+                            _ => {
+                                let f = check!(
+                                    self.resolve_field(&cls, index, is_static)
+                                );
+                                if is_static {
+                                    init!(f.class);
+                                }
+                                let _ = cls.cache[usize::from(index)]
+                                    .set(Entry::Field(f));
+                                f
+                            }
+                        };
+                        let base = if is_static {
+                            self.classes[f.class].statics
+                        } else {
+                            r.pop() as Ref
+                        };
+                        if base == 0 {
+                            fail!(npe(&field_message("read", &cls, index)));
+                        }
+                        let v =
+                            object::load(&self.heap, base, f.offset, f.kind);
+                        if f.kind.slots() == 2 {
+                            r.push2(v);
+                        } else {
+                            r.push(v);
+                        }
+                        pc += 3;
+                    }
+                    op::PUTFIELD | op::PUTSTATIC => {
+                        let is_static = opcode == op::PUTSTATIC;
+                        let index = u2(code, pc + 1);
+                        let f: FieldRef = match cls.cache[usize::from(index)]
+                            .get()
+                        {
+                            Some(Entry::Field(f))
+                                if f.is_static == is_static =>
+                            {
+                                *f
+                            }
+                            _ => {
+                                let f = check!(
+                                    self.resolve_field(&cls, index, is_static)
+                                );
+                                if is_static {
+                                    init!(f.class);
+                                }
+                                let _ = cls.cache[usize::from(index)]
+                                    .set(Entry::Field(f));
+                                f
+                            }
+                        };
+                        let v = if f.kind.slots() == 2 {
+                            r.pop2()
+                        } else {
+                            r.pop()
+                        };
+                        let base = if is_static {
+                            self.classes[f.class].statics
+                        } else {
+                            r.pop() as Ref
+                        };
+                        if base == 0 {
+                            fail!(npe(&field_message("assign", &cls, index)));
+                        }
+                        object::store(
+                            &mut self.heap,
+                            base,
+                            f.offset,
+                            f.kind,
+                            v,
+                        );
+                        pc += 3;
+                    }
+
+                    // Arrays.
+                    op::NEWARRAY => {
+                        let Some(kind) = Kind::from_atype(code[pc + 1]) else {
+                            let e = format!("newarray type {}", code[pc + 1]);
+                            fail!(Abort::exception("java.lang.VerifyError", e))
+                        };
+                        let name = format!("[{}", kind.letter());
+                        let class = check!(self.array_class(&name));
+                        let len = r.pop_i();
+                        let a = check!(self.new_array(class, len));
+                        r.push(u64::from(a));
+                        pc += 2;
+                    }
+                    // The component may be java.lang.Object, which cortado
+                    // cannot load yet: go by name, not by resolved class.
+                    op::ANEWARRAY => {
+                        let index = u2(code, pc + 1);
+                        let c = cls.pool().class_name(index).unwrap_or("");
+                        let name = if c.starts_with('[') {
+                            format!("[{c}")
+                        } else {
+                            format!("[L{c};")
+                        };
+                        let class = check!(self.array_class(&name));
+                        let len = r.pop_i();
+                        let a = check!(self.new_array(class, len));
+                        r.push(u64::from(a));
+                        pc += 3;
+                    }
+                    op::MULTIANEWARRAY => {
+                        let index = u2(code, pc + 1);
+                        let dims = usize::from(code[pc + 3]);
+                        let id = match cls.cache[usize::from(index)].get() {
+                            Some(Entry::Class(id)) => *id,
+                            _ => check!(self.resolve_class(&cls, index)),
+                        };
+                        let mut counts = vec![0; dims];
+                        for c in counts.iter_mut().rev() {
+                            *c = r.pop_i();
+                        }
+                        let a = check!(self.multi_array(id, &counts));
+                        r.push(u64::from(a));
+                        pc += 4;
+                    }
+                    op::ARRAYLENGTH => {
+                        let a = r.pop() as Ref;
+                        if a == 0 {
+                            fail!(npe("Cannot read the array length"));
+                        }
+                        let n = self.heap.get::<i32>(a, object::LENGTH);
+                        r.push_i(n);
+                        pc += 1;
+                    }
+                    op::IALOAD..=op::SALOAD => {
+                        let i = r.pop_i();
+                        let a = r.pop() as Ref;
+                        let kind = check!(self.element_kind(a, opcode, true));
+                        let off = check!(self.element(a, i, kind));
+                        let v = object::load(&self.heap, a, off, kind);
+                        if kind.slots() == 2 {
+                            r.push2(v);
+                        } else {
+                            r.push(v);
+                        }
+                        pc += 1;
+                    }
+                    op::IASTORE..=op::SASTORE => {
+                        let v = match opcode {
+                            op::LASTORE | op::DASTORE => r.pop2(),
+                            _ => r.pop(),
+                        };
+                        let i = r.pop_i();
+                        let a = r.pop() as Ref;
+                        let kind = check!(self.element_kind(a, opcode, false));
+                        let off = check!(self.element(a, i, kind));
+                        if opcode == op::AASTORE {
+                            check!(self.store_check(a, v as Ref));
+                        }
+                        object::store(&mut self.heap, a, off, kind, v);
+                        pc += 1;
                     }
 
                     op::WIDE => {
@@ -773,6 +1037,204 @@ impl Vm {
         }
     }
 
+    /// JVMS 5.5, simplified: the class and its superclasses that are not
+    /// initialized yet are marked initialized, their ConstantValue statics
+    /// set (step 6), and their `<clinit>` methods pushed as frames,
+    /// superclass on top so that it runs first. Marking first means an
+    /// initializer that uses its own class goes ahead, as step 3 says for
+    /// the thread that is initializing it. Chapter 8 implements the whole
+    /// procedure: the lock, the erroneous state, other threads.
+    pub(crate) fn initialize(
+        &mut self,
+        frames: &mut Vec<Frame>,
+        id: ClassId,
+        sp: usize,
+    ) -> Result<bool, Abort> {
+        let mut todo = Vec::new();
+        let mut c = Some(id);
+        while let Some(k) = c {
+            let class = &self.classes[k];
+            if class.initialized.replace(true) {
+                break;
+            }
+            todo.push(k);
+            c = class.super_class;
+        }
+        let mut lp = sp;
+        let mut count = 0;
+        for k in todo {
+            let class = self.classes[k].clone();
+            self.set_constants(&class)?;
+            let Some(m) = class.method("<clinit>", "()V").cloned() else {
+                continue;
+            };
+            let top = lp + m.max_locals + m.max_stack;
+            if top > STACK_SLOTS {
+                let e = "java.lang.StackOverflowError";
+                return Err(Abort::exception(e, ""));
+            }
+            frames.push(Frame {
+                pc: 0,
+                lp,
+                sp: lp + m.max_locals,
+                method: m,
+                class,
+                initializer: true,
+            });
+            lp = top;
+            count += 1;
+        }
+        if self.trace.call {
+            // In the order they will run: superclass first.
+            for f in frames.iter().rev().take(count) {
+                eprintln!("[call] {} (initializer)", f.method.full_name());
+            }
+        }
+        Ok(count > 0)
+    }
+
+    /// JVMS 5.5 step 6: static final fields with a ConstantValue
+    /// attribute get their values before the initializer runs.
+    fn set_constants(&mut self, class: &Class) -> Result<(), Abort> {
+        for f in class.fields.iter().filter(|f| f.is_static()) {
+            let Some(index) = f.constant else { continue };
+            let v = match class.pool().get(index) {
+                Some(Constant::Integer(v)) => u64::from(*v as u32),
+                Some(Constant::Float(v)) => u64::from(v.to_bits()),
+                Some(Constant::Long(v)) => *v as u64,
+                Some(Constant::Double(v)) => v.to_bits(),
+                _ => {
+                    let e = "a static final String constant";
+                    return Err(Abort::unsupported(e, 10));
+                }
+            };
+            object::store(&mut self.heap, class.statics, f.offset, f.kind, v);
+        }
+        Ok(())
+    }
+
+    /// `new`: an instance of `id`, its fields zero, its header written.
+    fn new_object(&mut self, id: ClassId) -> Result<Ref, Abort> {
+        let c = &self.classes[id];
+        if c.array.is_some() || c.access() & ABSTRACT_OR_INTERFACE != 0 {
+            let e = "java.lang.InstantiationError";
+            return Err(Abort::exception(e, c.name.replace('/', ".")));
+        }
+        let r = self.heap.alloc(c.instance_size).ok_or_else(out_of_memory)?;
+        self.heap.put::<u32>(r, object::CLASS, id as u32);
+        Ok(r)
+    }
+
+    /// An array of class `class` with `len` elements, all zero.
+    pub(crate) fn new_array(
+        &mut self,
+        class: ClassId,
+        len: i32,
+    ) -> Result<Ref, Abort> {
+        if len < 0 {
+            let e = "java.lang.NegativeArraySizeException";
+            return Err(Abort::exception(e, len.to_string()));
+        }
+        let elem = self.classes[class].array.expect("an array class").elem;
+        let bytes = object::array_base(elem) + len as usize * elem.size();
+        let r = self.heap.alloc(bytes).ok_or_else(out_of_memory)?;
+        self.heap.put::<u32>(r, object::CLASS, class as u32);
+        self.heap.put::<i32>(r, object::LENGTH, len);
+        Ok(r)
+    }
+
+    /// multianewarray: an array of arrays, `counts[0]` by `counts[1]` by
+    /// ...; any negative count throws before anything is allocated.
+    fn multi_array(
+        &mut self,
+        class: ClassId,
+        counts: &[i32],
+    ) -> Result<Ref, Abort> {
+        if let Some(n) = counts.iter().find(|&&n| n < 0) {
+            let e = "java.lang.NegativeArraySizeException";
+            return Err(Abort::exception(e, n.to_string()));
+        }
+        let a = self.new_array(class, counts[0])?;
+        if counts.len() > 1 {
+            let inner = self.classes[class].array.and_then(|a| a.component);
+            let inner = inner.expect("an array of arrays");
+            let base = object::array_base(Kind::Ref);
+            for i in 0..counts[0] as usize {
+                let sub = self.multi_array(inner, &counts[1..])?;
+                self.heap.put::<u32>(a, base + 4 * i, sub);
+            }
+        }
+        Ok(a)
+    }
+
+    /// The element kind an array load or store moves. baload and bastore
+    /// serve byte and boolean arrays both, so they ask the array.
+    fn element_kind(
+        &self,
+        a: Ref,
+        opcode: u8,
+        load: bool,
+    ) -> Result<Kind, Abort> {
+        let i = if load {
+            opcode - op::IALOAD
+        } else {
+            opcode - op::IASTORE
+        };
+        let kind = [
+            Kind::Int,
+            Kind::Long,
+            Kind::Float,
+            Kind::Double,
+            Kind::Ref,
+            Kind::Byte,
+            Kind::Char,
+            Kind::Short,
+        ][usize::from(i)];
+        if a == 0 {
+            let what = match kind {
+                Kind::Ref => "object",
+                Kind::Byte => "byte/boolean",
+                k => type_name(k),
+            };
+            let verb = if load { "load from" } else { "store to" };
+            return Err(npe(&format!("Cannot {verb} {what} array")));
+        }
+        if kind == Kind::Byte {
+            let class = self.heap.get::<u32>(a, object::CLASS) as usize;
+            return Ok(self.classes[class].array.map_or(kind, |a| a.elem));
+        }
+        Ok(kind)
+    }
+
+    /// The offset of element `i` of array `a`, after the bounds check.
+    fn element(&self, a: Ref, i: i32, kind: Kind) -> Result<usize, Abort> {
+        let len = self.heap.get::<i32>(a, object::LENGTH);
+        if i < 0 || i >= len {
+            let e = "java.lang.ArrayIndexOutOfBoundsException";
+            let msg = format!("Index {i} out of bounds for length {len}");
+            return Err(Abort::exception(e, msg));
+        }
+        Ok(object::array_base(kind) + i as usize * kind.size())
+    }
+
+    /// JVMS 6.5 aastore: the value must fit the array's component type.
+    fn store_check(&self, a: Ref, v: Ref) -> Result<(), Abort> {
+        if v == 0 {
+            return Ok(());
+        }
+        let array = self.heap.get::<u32>(a, object::CLASS) as usize;
+        let to = self.classes[array].array.and_then(|a| a.component);
+        let from = self.heap.get::<u32>(v, object::CLASS) as usize;
+        if self.assignable(from, to)? {
+            return Ok(());
+        }
+        let e = "java.lang.ArrayStoreException";
+        Err(Abort::exception(
+            e,
+            self.classes[from].name.replace('/', "."),
+        ))
+    }
+
     fn call_native(&mut self, m: &Method, args: &[u64]) -> Result<u64, Abort> {
         // JVMS 5.6: a native method with no implementation to bind to
         // throws UnsatisfiedLinkError when it is called.
@@ -784,13 +1246,39 @@ impl Vm {
     }
 }
 
-/// The chapter that implements an instruction chapter 4 leaves out.
+const ABSTRACT_OR_INTERFACE: u16 = 0x0400 | 0x0200;
+
+/// A NullPointerException with the first half of the message JEP 358
+/// gives it; chapter 7 adds the second ("because ... is null").
+fn npe(msg: &str) -> Abort {
+    Abort::exception("java.lang.NullPointerException", msg)
+}
+
+/// `Cannot read field "x"`, for getfield on null.
+fn field_message(verb: &str, cls: &Class, index: u16) -> String {
+    let name = cls.member_ref(index).map_or("?", |(_, n, _)| n);
+    format!("Cannot {verb} field \"{name}\"")
+}
+
+/// Java's name for a primitive type, for messages.
+fn type_name(k: Kind) -> &'static str {
+    match k {
+        Kind::Boolean => "boolean",
+        Kind::Byte => "byte",
+        Kind::Char => "char",
+        Kind::Short => "short",
+        Kind::Int => "int",
+        Kind::Float => "float",
+        Kind::Long => "long",
+        Kind::Double => "double",
+        Kind::Ref => "object",
+    }
+}
+
+/// The chapter that implements an instruction cortado leaves out.
 fn chapter_of(opcode: u8) -> u32 {
     match opcode {
-        op::IALOAD..=op::SALOAD | op::IASTORE..=op::SASTORE => 5,
-        op::GETSTATIC..=op::PUTFIELD | op::NEW..=op::ARRAYLENGTH => 5,
-        op::MULTIANEWARRAY => 5,
-        op::INVOKEVIRTUAL | op::INVOKESPECIAL | op::INVOKEINTERFACE => 6,
+        op::INVOKEVIRTUAL | op::INVOKEINTERFACE => 6,
         op::CHECKCAST | op::INSTANCEOF => 6,
         op::ATHROW => 7,
         op::INVOKEDYNAMIC => 11,
