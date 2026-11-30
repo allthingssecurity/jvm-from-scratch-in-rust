@@ -1,0 +1,29 @@
+# VM jvmv-micro, e2-micro, kernel 7.0.0-1018-gcp, 2026-11-30 20:08 UTC
+   Compiling classfile v0.1.0 (/home/user/code/cortado/classfile)
+   Compiling cjavap v0.1.0 (/home/user/code/cortado/cjavap)
+    Finished `release` profile [optimized] target(s) in 9.10s
+   Compiling cjavap v0.1.0 (/home/user/code/cortado/cjavap)
+   Compiling classfile v0.1.0 (/home/user/code/cortado/classfile)
+    Finished `release` profile [optimized] target(s) in 0.50s
+     Running unittests src/main.rs (target/release/deps/cjavap-38770651f6e7160f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/release/deps/classfile-9c90e1ed23f48ec8)
+
+running 3 tests
+test tests::reads_a_java_21_header ... ok
+test tests::release_names ... ok
+test tests::short_or_foreign_files_are_errors ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests classfile
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+10.45 s wall, 185516 KB max RSS

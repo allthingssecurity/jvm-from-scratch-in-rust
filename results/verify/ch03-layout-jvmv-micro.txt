@@ -1,0 +1,12 @@
+# VM jvmv-micro, e2-micro, kernel 7.0.0-1018-gcp, 2026-11-30 20:15 UTC
+offset   size  part
+    0      4  magic
+    4      4  minor_version, major_version
+    8      2  constant_pool_count = 34
+   10    361  constant_pool[1..33]
+  371      6  access_flags, this_class, super_class
+  377      2  interfaces (0)
+  379      2  fields (0)
+  381    143  methods (2)
+  524     10  attributes
+  534         end of file (534 bytes)

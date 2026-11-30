@@ -1,0 +1,20 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 20:48 UTC
+148933
+== source lines
+    18.56%  vm/src/interp.rs:0
+    13.67%  vm/src/interp.rs:233
+     6.23%  vm/src/interp.rs:232
+     4.36%  vm/src/interp.rs:117
+     4.23%  std: core/src/option.rs:1226
+     3.05%  vm/src/interp.rs:75
+     2.45%  vm/src/interp.rs:298
+     2.26%  vm/src/interp.rs:121
+     2.12%  std: core/src/num/f32.rs:0
+     2.01%  vm/src/interp.rs:247
+     1.98%  vm/src/heap.rs:103
+     1.97%  vm/src/interp.rs:76
+     1.71%  vm/src/interp.rs:239
+     1.47%  vm/src/interp.rs:71
+     1.32%  vm/src/heap.rs:111
+     1.29%  vm/src/interp.rs:306
+ALLDONE

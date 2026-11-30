@@ -1,0 +1,92 @@
+# VM jvmv-micro, e2-micro, kernel 7.0.0-1018-gcp, 2026-11-30 20:41 UTC
+   Compiling classfile v0.1.0 (/home/user/code/cortado/classfile)
+   Compiling vm v0.1.0 (/home/user/code/cortado/vm)
+   Compiling cjavap v0.1.0 (/home/user/code/cortado/cjavap)
+   Compiling cortado v0.1.0 (/home/user/code/cortado/cortado)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 24s
+     Running unittests src/main.rs (target/debug/deps/cjavap-265acc23f5ed444e)
+
+running 2 tests
+test tests::dates ... ok
+test sha256::tests::known_digests ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/classfile-0224513d0afe94b4)
+
+running 23 tests
+test bytecode::tests::bad_code_is_an_error ... ok
+test bytecode::tests::hello_main ... ok
+test bytecode::tests::switches_and_wide ... ok
+test descriptor::tests::fields ... ok
+test descriptor::tests::methods ... ok
+test jfmt::tests::doubles_like_java ... ok
+test jfmt::tests::names ... ok
+test jfmt::tests::floats_like_java ... ok
+test mutf8::tests::ascii_and_the_two_byte_zero ... ok
+test mutf8::tests::malformed_bytes_are_located ... ok
+test mutf8::tests::supplementary_characters_are_surrogate_pairs ... ok
+test tests::a_minimal_class_parses ... ok
+test tests::attribute_lengths_are_enforced ... ok
+test tests::bad_constant_pool_indexes ... ok
+test tests::bad_descriptor ... ok
+test tests::bad_modified_utf8 ... ok
+test tests::bad_tags_and_wide_constants ... ok
+test tests::bytes_after_the_end_are_an_error ... ok
+test tests::deep_nesting_is_an_error_not_a_stack_overflow ... ok
+test tests::every_truncation_is_an_error ... ok
+test tests::invokedynamic_needs_a_bootstrap_method ... ok
+test tests::magic_and_version ... ok
+test tests::every_single_byte_change_is_handled ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/main.rs (target/debug/deps/cortado-73c3b3fbc274352f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/vm-40227a149c69e474)
+
+running 25 tests
+test arith::tests::float_compares_and_nan ... ok
+test arith::tests::float_to_int_saturates_and_nan_is_zero ... ok
+test arith::tests::idiv_rounds_toward_zero_and_overflows_quietly ... ok
+test arith::tests::irem_takes_the_sign_of_the_dividend ... ok
+test arith::tests::narrowing_int_conversions ... ok
+test arith::tests::shift_counts_are_masked ... ok
+test heap::tests::a_full_heap_says_so ... ok
+test arith::tests::zero_divisors_are_arithmetic_exceptions ... ok
+test heap::tests::bump_allocation_is_aligned_and_zeroed ... ok
+test heap::tests::reading_past_the_allocated_part_panics - should panic ... ok
+test heap::tests::reading_through_null_panics - should panic ... ok
+test object::tests::booleans_keep_one_bit_and_bytes_sign_extend ... ok
+test object::tests::largest_fields_first_each_aligned ... ok
+test tests::a_native_with_no_implementation ... ok
+test tests::arithmetic ... ok
+test tests::a_full_heap_is_out_of_memory ... ok
+test tests::boolean_arrays_keep_one_bit ... ok
+test tests::array_bounds_and_sizes ... ok
+test tests::division_by_zero_stops_with_the_stack ... ok
+test tests::longs_take_two_slots ... ok
+test tests::lookupswitch ... ok
+test tests::tableswitch ... ok
+test tests::what_is_missing_names_its_chapter ... ok
+test tests::wide_locals_and_iinc ... ok
+test tests::recursion_through_invokestatic ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+   Doc-tests classfile
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vm
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

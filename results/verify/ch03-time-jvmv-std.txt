@@ -1,0 +1,9 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 20:25 UTC
+classes: 7633
+javap run 1: 96.52 s wall, 164.93 s user, 147616 KB max RSS
+cjavap run 1: 5.38 s wall, 4.67 s user, 5292 KB max RSS
+javap run 2: 79.24 s wall, 147.73 s user, 139480 KB max RSS
+cjavap run 2: 5.07 s wall, 4.87 s user, 5332 KB max RSS
+javap run 3: 78.32 s wall, 146.44 s user, 145932 KB max RSS
+cjavap run 3: 4.80 s wall, 4.64 s user, 5308 KB max RSS
+ALLDONE

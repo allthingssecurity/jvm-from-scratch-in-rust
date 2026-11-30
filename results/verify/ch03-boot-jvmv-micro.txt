@@ -1,0 +1,21 @@
+# VM jvmv-micro, e2-micro, kernel 7.0.0-1018-gcp, 2026-11-30 20:14 UTC
+-- truncated, application class loader
+Error: LinkageError occurred while loading main class Hello
+	java.lang.ClassFormatError: Truncated class file
+-- truncated, boot class loader
+Error: LinkageError occurred while loading main class Hello
+	java.lang.ClassFormatError: Truncated class file
+-- badindex, application class loader
+Error: LinkageError occurred while loading main class Hello
+	java.lang.ClassFormatError: Invalid constant pool index 99 in class file Hello
+-- badindex, boot class loader
+Hello
+-- badutf8, application class loader
+Error: LinkageError occurred while loading main class Hello
+	java.lang.ClassFormatError: Illegal UTF8 string in constant pool in class file Hello
+-- badutf8, boot class loader
+Error: Could not find or load main class Hello
+Caused by: java.lang.NoClassDefFoundError: Hello (wrong name: ð
+-- badindex, boot loader, with -XX:+BytecodeVerificationLocal
+Error: LinkageError occurred while loading main class Hello
+	java.lang.ClassFormatError: Invalid constant pool index 99 in class file Hello

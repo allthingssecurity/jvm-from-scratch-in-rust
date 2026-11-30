@@ -1,0 +1,158 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 20:55 UTC
+== the calls in Interfaces.main (javap -c)
+       1: invokespecial #1                  // Method java/lang/Object."<init>":()V
+      11: invokespecial #11                 // Method Sq."<init>":(I)V
+      23: invokespecial #16                 // Method Rect."<init>":(II)V
+      34: invokespecial #21                 // Method Tri."<init>":(I)V
+      53: invokeinterface #22,  1           // InterfaceMethod Shape.area:()I
+      63: invokeinterface #26,  1           // InterfaceMethod Shape.sides:()I
+      81: invokestatic  #34                 // InterfaceMethod Shape.unit:()I
+      98: invokespecial #11                 // Method Sq."<init>":(I)V
+     103: invokeinterface #41,  1           // InterfaceMethod Named.id:()I
+     112: invokeinterface #46,  1           // InterfaceMethod Named.area:()I
+     124: invokespecial #49                 // Method Both."<init>":()V
+     131: invokevirtual #50                 // Method Both.side:()I
+     139: invokevirtual #53                 // Method Both.both:()I
+     151: invokeinterface #56,  1           // InterfaceMethod Left.side:()I
+== every test program on both
+same      Virtual: 14 lines, exit status 0
+same      Interfaces: 11 lines, exit status 0
+same      Casts: 16 lines, exit status 0
+same      InitOrder: 7 lines, exit status 0
+same      Packages: 5 lines, exit status 0
+same      CallStatic: 1 lines, exit status 0
+same      CallVirtual: 1 lines, exit status 0
+same      CallInterface: 1 lines, exit status 0
+same      CallFifth: 1 lines, exit status 0
+same: 9, different: 0
+== -Xtrace:vtable: Puppy, p1.Mid, Sq and Both
+[vtable] Puppy: 4 entries
+[vtable]    0 sound()C -> Dog.sound
+[vtable]    1 legs()I -> Animal.legs
+[vtable]    2 describe()I -> Puppy.describe
+[vtable]    3 tag()I -> Dog.tag
+[vtable] p1/Mid: 4 entries
+[vtable]    0 m()I -> p1/Mid.m
+[vtable]    1 callM()I -> p1/Base.callM
+[vtable]    2 m()I -> p2/Sub.m
+[vtable]    3 callOwn()I -> p2/Sub.callOwn
+[vtable] Sq: 3 entries
+[vtable]    0 area()I -> Sq.area
+[vtable]    1 sides()I -> Shape.sides
+[vtable]    2 id()I -> Named.id
+[itable] Sq: interface Shape
+[itable]    0 area()I -> Sq.area
+[itable]    1 sides()I -> Shape.sides
+[itable] Sq: interface Named
+[itable]    0 id()I -> Named.id
+[vtable] Both: 3 entries
+[vtable]    0 both()I -> Both.both
+[vtable]    1 side()I -> Right.side
+[vtable]    2 up()I -> Up.up
+[itable] Both: interface Left
+[itable]    0 side()I -> Right.side
+[itable] Both: interface Right
+[itable]    0 side()I -> Right.side
+[itable] Both: interface Up
+[itable]    0 up()I -> Up.up
+== Virtual compiled for Java 10 and for Java 21
+       8: invokespecial #11                 // Method bark:()I
+  private int bark();
+       1: invokespecial #11                 // Method bark:()I
+       1: invokestatic  #13                 // Method Virtual.access$000:(LVirtual;)I
+  static int access$100(Virtual$Spy);
+       8: invokevirtual #11                 // Method bark:()I
+  private int bark();
+       1: invokevirtual #11                 // Method bark:()I
+       1: invokevirtual #7                  // Method Virtual.peek:()I
+same output, Java 10 classes
+== errors
+== CallGone
+HotSpot: java.lang.NoSuchMethodError: 'int Lib.gone()'
+cortado: java.lang.NoSuchMethodError: 'int Lib.gone()'
+-> same
+== CallCount
+HotSpot: java.lang.IncompatibleClassChangeError: Expecting non-static method 'int Lib.count()'
+cortado: java.lang.IncompatibleClassChangeError: Expecting non-static method 'int Lib.count()'
+-> same
+== CallSecret
+HotSpot: java.lang.IllegalAccessError: class CallSecret tried to access private method 'int Lib.secret()' (CallSecret and Lib are in unnamed module of loader 'app')
+cortado: java.lang.IllegalAccessError: class CallSecret tried to access private method 'int Lib.secret()'
+-> same, but for HotSpot's class loader and module text
+== CallThing
+HotSpot: java.lang.IncompatibleClassChangeError: Method 'int Thing.make()' must be InterfaceMethodref constant
+cortado: java.lang.IncompatibleClassChangeError: Method 'int Thing.make()' must be InterfaceMethodref constant
+-> same
+== CallPlain
+HotSpot: java.lang.IncompatibleClassChangeError: Class Plain does not implement the requested interface Counter
+cortado: java.lang.IncompatibleClassChangeError: Class Plain does not implement the requested interface Counter
+-> same
+== CallTwice
+HotSpot: java.lang.AbstractMethodError: Receiver class Impl does not define or inherit an implementation of the resolved method 'abstract int twice()' of interface Counter.
+cortado: java.lang.AbstractMethodError: Receiver class Impl does not define or inherit an implementation of the resolved method 'abstract int twice()' of interface Counter.
+-> same
+== CallSize
+HotSpot: java.lang.AbstractMethodError: Receiver class Sub does not define or inherit an implementation of the resolved method 'abstract int size()' of abstract class Base.
+cortado: java.lang.AbstractMethodError: Receiver class Sub does not define or inherit an implementation of the resolved method 'abstract int size()' of abstract class Base.
+-> same
+== CallSide
+HotSpot: java.lang.AbstractMethodError: Receiver class Both does not define or inherit an implementation of the resolved method 'int side()' of interface Left.
+cortado: java.lang.IncompatibleClassChangeError: Conflicting default methods: Left.side Right.side
+-> DIFFERENT
+== CallSideV
+HotSpot: java.lang.IncompatibleClassChangeError: Conflicting default methods: Left.side Right.side
+cortado: java.lang.IncompatibleClassChangeError: Conflicting default methods: Left.side Right.side
+-> same
+== CallInner
+HotSpot: java.lang.IllegalAccessError: class Outer$Inner tried to access private method 'int Outer.priv()' (Outer$Inner and Outer are in unnamed module of loader 'app'), (Type Outer$Inner (loader: 'app') is not a nest member of type Outer (loader: 'app'): current type is not listed as a nest member)
+cortado: java.lang.IllegalAccessError: class Outer$Inner tried to access private method 'int Outer.priv()', (Type Outer$Inner is not a nest member of type Outer: current type is not listed as a nest member)
+-> same, but for HotSpot's class loader and module text
+== NullCall
+HotSpot: java.lang.NullPointerException: Cannot invoke "Animal.sound()" because "<local1>[<local2>]" is null
+cortado: java.lang.NullPointerException: Cannot invoke "Animal.sound()"
+-> same exception, different message
+== CastFail
+HotSpot: java.lang.ClassCastException: class Cat cannot be cast to class Dog (Cat and Dog are in unnamed module of loader 'app')
+cortado: java.lang.ClassCastException: class Cat cannot be cast to class Dog
+-> same, but for HotSpot's class loader and module text
+== ShapeStore
+HotSpot: java.lang.ArrayStoreException: Tri
+cortado: java.lang.ArrayStoreException: Tri
+-> same
+== nest hosts: HotSpot -Xlog:class+nestmates=trace and cortado
+Resolving nest-host of Outer$Inner using cp entry for Outer
+Checked nest membership of Outer$Inner in non-nest-host class Outer
+Type Outer$Inner (loader: 'app') is not a nest member of type Outer (loader: 'app'): current type is not listed as a nest member
+Type Outer is not part of a nest: setting nest-host to self
+Class Outer$Inner does NOT have nestmate access to Outer
+[class,nestmates] Type Outer$Inner is not a nest member of type Outer: current type is not listed as a nest member
+[class,nestmates] Type Outer is not part of a nest: setting nest-host to self
+[class,nestmates] Resolved nest-host of Virtual$Spy to Virtual
+[class,nestmates] Type Virtual is not part of a nest: setting nest-host to self
+== the conflict: HotSpot -Xlog:defaultmethods=debug and cortado
+Class Both requires default method processing
+Both
+  java/lang/Object
+  Left
+  Right
+Slots that need filling:
+  side()I
+  Looking for default methods for slot side()I
+'Conflicting default methods: Left.side Right.side'
+Creating defaults and overpasses...
+for slot: side()I
+  java/lang/IncompatibleClassChangeError: Conflicting default methods: Left.side Right.side
+Created 1 overpass methods
+Created 0 default  methods
+Default method processing complete
+[vtable] Both: 1 entries
+[vtable]    0 side()I -> (conflict)
+[itable] Both: interface Left
+[itable]    0 side()I -> (conflict)
+[itable] Both: interface Right
+[itable]    0 side()I -> (conflict)
+cortado: java.lang.IncompatibleClassChangeError: Conflicting default methods: Left.side Right.side
+	at CallSide.main(pc 9)
+cortado: stopped: exceptions arrive in chapter 7
+== CallSide on HotSpot with its JIT compilers
+Exception in thread "main" java.lang.AbstractMethodError: Receiver class Both does not define or inherit an implementation of the resolved method 'int side()' of interface Left.

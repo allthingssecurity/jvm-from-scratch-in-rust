@@ -1,0 +1,525 @@
+# VM jvmv-micro, e2-micro, kernel 7.0.0-1018-gcp, 2026-11-30 20:02 UTC
+##### time.sh
+=== Empty
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `default` | 49.5 ± 9.2 | 45.1 | 82.0 | 1.21 ± 0.23 |
+| `Xshare:off` | 95.4 ± 3.3 | 91.4 | 103.5 | 2.33 ± 0.11 |
+| `Xint` | 40.9 ± 1.3 | 39.4 | 43.2 | 1.00 |
+| `Xshare:off Xint` | 80.2 ± 3.4 | 76.3 | 88.6 | 1.96 ± 0.10 |
+=== Hello
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `default` | 48.2 ± 2.8 | 45.7 | 57.8 | 1.13 ± 0.08 |
+| `Xshare:off` | 99.1 ± 3.9 | 93.9 | 108.7 | 2.33 ± 0.12 |
+| `Xint` | 42.5 ± 1.5 | 40.7 | 46.4 | 1.00 |
+| `Xshare:off Xint` | 79.4 ± 2.0 | 76.5 | 84.6 | 1.87 ± 0.08 |
+=== Concat
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `default` | 65.6 ± 1.6 | 63.4 | 69.8 | 1.23 ± 0.06 |
+| `Xshare:off` | 124.9 ± 2.8 | 120.5 | 130.6 | 2.34 ± 0.11 |
+| `Xint` | 53.3 ± 2.1 | 51.4 | 59.4 | 1.00 |
+| `Xshare:off Xint` | 105.2 ± 4.2 | 98.9 | 116.3 | 1.97 ± 0.11 |
+=== Lambda
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `default` | 54.0 ± 0.9 | 52.4 | 56.1 | 1.16 ± 0.05 |
+| `Xshare:off` | 112.4 ± 4.9 | 105.6 | 127.1 | 2.40 ± 0.15 |
+| `Xint` | 46.7 ± 2.1 | 44.5 | 52.9 | 1.00 |
+| `Xshare:off Xint` | 91.1 ± 2.1 | 88.2 | 96.8 | 1.95 ± 0.10 |
+=== Hello: the collector HotSpot starts with
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `UseSerialGC` | 46.5 ± 1.2 | 44.7 | 49.3 | 1.00 |
+| `UseG1GC` | 373.5 ± 138.9 | 49.7 | 490.7 | 8.03 ± 2.99 |
+##### phases.sh
+=== java -XX:+UseSerialGC  -Xlog:startuptime -cp . Hello (run 1 of 5)
+  [0.213s][info][startuptime] StubRoutines generation initial stubs, 0.0005374 secs
+  [0.227s][info][startuptime] Genesis, 0.0139951 secs
+  [0.227s][info][startuptime] StubRoutines generation continuation stubs, 0.0000389 secs
+  [0.230s][info][startuptime] Interpreter generation, 0.0010463 secs
+  [0.231s][info][startuptime] StubRoutines generation final stubs, 0.0001924 secs
+  [0.231s][info][startuptime] MethodHandles adapters generation, 0.0000212 secs
+  [0.231s][info][startuptime] Start VMThread, 0.0002717 secs
+  [0.237s][info][startuptime] Initialize java.lang classes, 0.0055441 secs
+  [0.239s][info][startuptime] Initialize java.lang.invoke classes, 0.0005740 secs
+  [0.240s][info][startuptime] StubRoutines generation compiler stubs, 0.0018126 secs
+  [0.463s][info][startuptime] Initialize module system, 0.2241439 secs
+  [0.464s][info][startuptime] Create VM, 0.4628512 secs
+=== java -XX:+UseSerialGC -Xshare:off -Xlog:startuptime -cp . Hello (run 1 of 5)
+  [0.221s][info][startuptime] StubRoutines generation initial stubs, 0.2180372 secs
+  [0.222s][info][startuptime] Genesis, 0.0010258 secs
+  [0.222s][info][startuptime] StubRoutines generation continuation stubs, 0.0000341 secs
+  [0.242s][info][startuptime] Interpreter generation, 0.0011091 secs
+  [0.243s][info][startuptime] StubRoutines generation final stubs, 0.0001866 secs
+  [0.243s][info][startuptime] MethodHandles adapters generation, 0.0000213 secs
+  [0.244s][info][startuptime] Start VMThread, 0.0003623 secs
+  [0.482s][info][startuptime] Initialize java.lang classes, 0.2379821 secs
+  [0.486s][info][startuptime] StubRoutines generation compiler stubs, 0.0025493 secs
+  [0.487s][info][startuptime] Initialize java.lang.invoke classes, 0.0024935 secs
+  [0.744s][info][startuptime] Initialize module system, 0.2568710 secs
+  [0.745s][info][startuptime] Create VM, 0.7437271 secs
+=== java -XX:+UseSerialGC -Xshare:off -Xint -Xlog:startuptime -cp . Hello (run 1 of 5)
+  [0.003s][info][startuptime] StubRoutines generation initial stubs, 0.0003631 secs
+  [0.222s][info][startuptime] Genesis, 0.2192318 secs
+  [0.223s][info][startuptime] StubRoutines generation continuation stubs, 0.0000453 secs
+  [0.238s][info][startuptime] Interpreter generation, 0.0011129 secs
+  [0.240s][info][startuptime] StubRoutines generation final stubs, 0.0001913 secs
+  [0.240s][info][startuptime] MethodHandles adapters generation, 0.0000217 secs
+  [0.241s][info][startuptime] Start VMThread, 0.0003012 secs
+  [0.477s][info][startuptime] Initialize java.lang classes, 0.2361750 secs
+  [0.479s][info][startuptime] Initialize java.lang.invoke classes, 0.0013379 secs
+  [0.502s][info][startuptime] Initialize module system, 0.0230383 secs
+  [0.722s][info][startuptime] Create VM, 0.7209662 secs
+=== java -XX:+UseSerialGC -XX:+UnlockDiagnosticVMOptions -XX:ArchiveRelocationMode=0 -Xlog:startuptime -cp . Hello (run 1 of 5)
+  [0.003s][info][startuptime] StubRoutines generation initial stubs, 0.0003738 secs
+  [0.006s][info][startuptime] Genesis, 0.0028547 secs
+  [0.006s][info][startuptime] StubRoutines generation continuation stubs, 0.0000353 secs
+  [0.010s][info][startuptime] Interpreter generation, 0.0010878 secs
+  [0.011s][info][startuptime] StubRoutines generation final stubs, 0.0001846 secs
+  [0.011s][info][startuptime] MethodHandles adapters generation, 0.0000205 secs
+  [0.011s][info][startuptime] Start VMThread, 0.0002397 secs
+  [0.238s][info][startuptime] Initialize java.lang classes, 0.2264911 secs
+  [0.240s][info][startuptime] Initialize java.lang.invoke classes, 0.0007486 secs
+  [0.242s][info][startuptime] StubRoutines generation compiler stubs, 0.0019006 secs
+  [0.246s][info][startuptime] Initialize module system, 0.0063994 secs
+  [0.247s][info][startuptime] Create VM, 0.2458905 secs
+=== median of 5 runs: phase, ms, (min-max), log time at the end
+--- default (5 runs)
+  StubRoutines generation initial stubs            0.4 ms (  0.4-  0.5)  ends at    3 ms
+  Genesis                                         14.0 ms ( 13.5-231.7)  ends at  227 ms
+  StubRoutines generation continuation stubs       0.0 ms (  0.0-  0.0)  ends at  227 ms
+  Interpreter generation                           1.0 ms (  1.0-  1.0)  ends at  230 ms
+  StubRoutines generation final stubs              0.2 ms (  0.2-  0.2)  ends at  231 ms
+  MethodHandles adapters generation                0.0 ms (  0.0-  0.0)  ends at  231 ms
+  Start VMThread                                   0.3 ms (  0.2-  0.3)  ends at  231 ms
+  Initialize java.lang classes                     5.4 ms (  5.2-  5.5)  ends at  237 ms
+  Initialize java.lang.invoke classes              1.3 ms (  0.6-  1.8)  ends at  239 ms
+  StubRoutines generation compiler stubs           1.8 ms (  0.6-221.8)  ends at  247 ms
+  Initialize module system                       224.0 ms (  3.8-224.1)  ends at  251 ms
+  Create VM                                      251.8 ms (250.6-462.9)  ends at  253 ms
+--- Xshare_off (5 runs)
+  StubRoutines generation initial stubs            0.4 ms (  0.4-218.0)  ends at    3 ms
+  Genesis                                          1.0 ms (  0.9-  1.1)  ends at    4 ms
+  StubRoutines generation continuation stubs       0.0 ms (  0.0-  0.0)  ends at    4 ms
+  Interpreter generation                           1.0 ms (  1.0-219.0)  ends at  238 ms
+  StubRoutines generation final stubs              0.2 ms (  0.2-  0.2)  ends at  240 ms
+  MethodHandles adapters generation                0.0 ms (  0.0-  0.0)  ends at  240 ms
+  Start VMThread                                   0.3 ms (  0.3-  0.4)  ends at  240 ms
+  Initialize java.lang classes                    17.7 ms ( 17.2-238.0)  ends at  257 ms
+  StubRoutines generation compiler stubs           1.9 ms (  1.8-  2.5)  ends at  261 ms
+  Initialize java.lang.invoke classes              3.4 ms (  2.5-  3.9)  ends at  263 ms
+  Initialize module system                       254.7 ms (252.5-472.5)  ends at  517 ms
+  Create VM                                      516.5 ms (513.3-743.7)  ends at  518 ms
+--- Xshare_off_Xint (5 runs)
+  StubRoutines generation initial stubs            0.4 ms (  0.4-  0.4)  ends at    3 ms
+  Genesis                                          1.0 ms (  0.9-219.2)  ends at    4 ms
+  StubRoutines generation continuation stubs       0.0 ms (  0.0-  0.1)  ends at    4 ms
+  Interpreter generation                           0.8 ms (  0.8-  1.1)  ends at  238 ms
+  StubRoutines generation final stubs              0.2 ms (  0.2-  0.2)  ends at  240 ms
+  MethodHandles adapters generation                0.0 ms (  0.0-  0.0)  ends at  240 ms
+  Start VMThread                                   0.3 ms (  0.3-  0.5)  ends at  240 ms
+  Initialize java.lang classes                   236.2 ms ( 18.1-238.4)  ends at  260 ms
+  Initialize java.lang.invoke classes              1.3 ms (  1.3-  1.3)  ends at  262 ms
+  Initialize module system                       242.1 ms ( 23.0-243.7)  ends at  504 ms
+  Create VM                                      503.9 ms (502.6-724.6)  ends at  505 ms
+--- reloc0 (5 runs)
+  StubRoutines generation initial stubs            0.4 ms (  0.4-  0.4)  ends at    3 ms
+  Genesis                                          2.8 ms (  2.7-  2.9)  ends at    6 ms
+  StubRoutines generation continuation stubs       0.0 ms (  0.0-  0.0)  ends at    6 ms
+  Interpreter generation                           1.1 ms (  1.0-218.6)  ends at  227 ms
+  StubRoutines generation final stubs              0.2 ms (  0.2-  0.2)  ends at  228 ms
+  MethodHandles adapters generation                0.0 ms (  0.0-  0.0)  ends at  228 ms
+  Start VMThread                                   0.3 ms (  0.2-  0.4)  ends at  229 ms
+  Initialize java.lang classes                     6.7 ms (  6.3-226.5)  ends at  236 ms
+  Initialize java.lang.invoke classes              1.7 ms (  0.7-  1.9)  ends at  239 ms
+  StubRoutines generation compiler stubs           1.9 ms (  0.9-219.2)  ends at  241 ms
+  Initialize module system                         5.3 ms (  4.3-  9.6)  ends at  245 ms
+  Create VM                                      244.8 ms ( 26.3-249.1)  ends at  246 ms
+=== when main's class is loaded and when the last class is loaded
+Xshare:on  run 1: Create VM ends 0.251s, Hello loaded 0.474s, last 0.475s
+Xshare:on  run 2: Create VM ends 0.236s, Hello loaded 0.459s, last 0.462s
+Xshare:on  run 3: Create VM ends 0.474s, Hello loaded 0.477s, last 0.479s
+Xshare:off run 1: Create VM ends 0.744s, Hello loaded 0.750s, last 0.753s
+Xshare:off run 2: Create VM ends 0.744s, Hello loaded 0.749s, last 0.751s
+Xshare:off run 3: Create VM ends 0.521s, Hello loaded 0.746s, last 0.748s
+[0.752s][info][class,load ] java.nio.CharBuffer source: jrt:/java.base
+[0.752s][info][class,load ] java.nio.HeapCharBuffer source: jrt:/java.base
+[0.752s][info][class,load ] java.nio.charset.CoderResult source: jrt:/java.base
+[0.753s][info][class,load ] java.lang.Shutdown source: jrt:/java.base
+[0.753s][info][class,load ] java.lang.Shutdown$Lock source: jrt:/java.base
+=== classes loaded during each phase (run 1; a class counts for the
+    first phase that ends after it is loaded)
+--- cl-on-1.txt
+  StubRoutines generation initial stubs            0
+  Genesis                                          0
+  StubRoutines generation continuation stubs       0
+  Interpreter generation                         217
+  StubRoutines generation final stubs              2
+  MethodHandles adapters generation                0
+  Start VMThread                                   0
+  Initialize java.lang classes                   109
+  Initialize java.lang.invoke classes              6
+  StubRoutines generation compiler stubs           2
+  Initialize module system                        48
+  after Create VM (main class, main, exit)        60
+--- cl-off-1.txt
+  StubRoutines generation initial stubs            0
+  Genesis                                          0
+  StubRoutines generation continuation stubs       0
+  Interpreter generation                         156
+  StubRoutines generation final stubs              2
+  MethodHandles adapters generation                0
+  Start VMThread                                   0
+  Initialize java.lang classes                   127
+  StubRoutines generation compiler stubs           4
+  Initialize java.lang.invoke classes              3
+  Initialize module system                       127
+  after Create VM (main class, main, exit)        60
+##### cds.sh
+=== ArchiveRelocationMode=1: -Xlog:cds (lines about mapping)
+[0.232s][info][startuptime] Genesis, 0.2283168 secs
+[0.250s][info][startuptime] Create VM, 0.2485690 secs
+[0.004s][info][cds] ArchiveRelocationMode == 1: always map archive(s) at an alternative address
+[0.004s][info][cds] Try to map archive(s) at an alternative address
+[0.004s][info][cds] Mapped static  region #0 at base 0x00007d643b000000 top 0x00007d643b482000 (ReadWrite)
+[0.004s][info][cds] Mapped static  region #1 at base 0x00007d643b482000 top 0x00007d643bc9e000 (ReadOnly)
+[0.004s][debug][cds,reloc] runtime archive relocation start
+[0.004s][info ][cds      ] Mapped static  region #2 at base 0x00007d64981ec000 top 0x00007d649822a000 (Bitmap)
+[0.229s][debug][cds,reloc] runtime archive relocation done
+[0.230s][info ][cds      ] Loaded heap    region #3 at base 0x00000000f6000000 top 0x00000000f610c8f0 size 110
+[0.230s][info ][cds      ] full module graph: enabled
+=== ArchiveRelocationMode=0: -Xlog:cds (lines about mapping)
+[0.007s][info][startuptime] Genesis, 0.0028897 secs
+[0.247s][info][startuptime] Create VM, 0.2457657 secs
+[0.004s][info][cds] Mapped static  region #0 at base 0x0000000800000000 top 0x0000000800482000 (ReadWrite)
+[0.004s][info][cds] Mapped static  region #1 at base 0x0000000800482000 top 0x0000000800c9e000 (ReadOnly)
+[0.004s][info][cds] Mapped static  region #2 at base 0x000071da44ac2000 top 0x000071da44b00000 (Bitmap)
+[0.005s][info][cds] Loaded heap    region #3 at base 0x00000000f6000000 top 0x00000000f610c8f0 size 1100016 de
+[0.005s][info][cds] full module graph: enabled
+ 
+  Warning: The first benchmarking run for this command was significantly slower than the rest (478.5 ms). This could be caused by (filesystem) caches that were not filled until after the first run. You are already using the '--warmup' option which helps to fill these caches before the actual benchmark. You can either try to increase the warmup count further or re-run this benchmark on a quiet system in case it was a random outlier. Alternatively, consider using the '--prepare' option to clear the caches before each timing run.
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `ArchiveRelocationMode=1 (default)` | 375.0 ± 113.1 | 263.8 | 486.6 | 1.16 ± 0.51 |
+| `ArchiveRelocationMode=0` | 324.5 ± 103.1 | 254.2 | 479.2 | 1.00 |
+##### classes.sh
+Empty  Xshare:on  loaded 440 (CDS 436, jrt   3, file 1, hidden 0), initialized 315
+Empty  Xshare:off loaded 475 (CDS   0, jrt 474, file 1, hidden 0), initialized 356
+Hello  Xshare:on  loaded 444 (CDS 440, jrt   3, file 1, hidden 0), initialized 318
+Hello  Xshare:off loaded 479 (CDS   0, jrt 478, file 1, hidden 0), initialized 359
+Concat Xshare:on  loaded 530 (CDS 520, jrt   3, file 1, hidden 6), initialized 406
+Concat Xshare:off loaded 565 (CDS   0, jrt 558, file 1, hidden 6), initialized 446
+Lambda Xshare:on  loaded 510 (CDS 504, jrt   4, file 1, hidden 1), initialized 385
+Lambda Xshare:off loaded 544 (CDS   0, jrt 542, file 1, hidden 1), initialized 425
+=== Hello, Xshare:off: the first 24 classes loaded
+java.lang.Object java.io.Serializable java.lang.Comparable 
+java.lang.CharSequence java.lang.constant.Constable 
+java.lang.constant.ConstantDesc java.lang.String 
+java.lang.reflect.AnnotatedElement java.lang.reflect.GenericDeclaration 
+java.lang.reflect.Type java.lang.invoke.TypeDescriptor 
+java.lang.invoke.TypeDescriptor$OfField java.lang.Class java.lang.Cloneable 
+java.lang.ClassLoader java.lang.System java.lang.Throwable java.lang.Error 
+java.lang.Exception java.lang.RuntimeException java.lang.SecurityManager 
+java.security.ProtectionDomain java.security.AccessControlContext 
+java.security.AccessController 
+=== Hello, Xshare:off: the last 6 classes loaded
+java.lang.Readable source: jrt:/java.base
+java.nio.CharBuffer source: jrt:/java.base
+java.nio.HeapCharBuffer source: jrt:/java.base
+java.nio.charset.CoderResult source: jrt:/java.base
+java.lang.Shutdown source: jrt:/java.base
+java.lang.Shutdown$Lock source: jrt:/java.base
+=== Hello, Xshare:off: classes loaded per package (top 12)
+     95 java.lang
+     63 java.util
+     34 java.lang.reflect
+     27 java.io
+     25 jdk.internal.module
+     21 java.security
+     20 java.lang.invoke
+     19 jdk.internal.loader
+     17 jdk.internal.reflect
+     16 java.lang.ref
+     15 jdk.internal.misc
+     13 java.util.concurrent
+=== Hello, Xshare:off: the first 12 classes initialized
+'java/lang/Object'(no method)
+'java/lang/CharSequence'(no method)
+'java/lang/String'
+'java/util/Comparator'(no method)
+'java/lang/String$CaseInsensitiveComparator'(no method)
+'java/lang/System'
+'java/lang/reflect/AnnotatedElement'(no method)
+'java/lang/reflect/Type'(no method)
+'java/lang/Class'
+'java/lang/ThreadGroup'
+'jdk/internal/misc/VM'
+'java/lang/Thread'
+=== classes Hello loads that Empty does not (Xshare:off)
+Hello
+java.lang.Readable
+java.nio.CharBuffer
+java.nio.HeapCharBuffer
+java.nio.charset.CoderResult
+=== classes Concat and Lambda load that Hello does not (Xshare:off)
+--- Concat: 87 more
+     46 java.lang.invoke
+     17 jdk.internal.org.objectweb.asm
+      6 java.lang.invoke.LambdaForm$MH/0x..
+      5 sun.invoke.util
+      5 jdk.internal.util
+      3 java.lang
+    hidden: java.lang.invoke.LambdaForm$MH/0x0000000100000400 java.lang.invoke.LambdaForm$MH/0x0000000100001000 java.lang.invoke.LambdaForm$MH/0x0000000100001400 java.lang.invoke.LambdaForm$MH/0x0000000100001800 java.lang.invoke.LambdaForm$MH/0x0000000100001c00 java.lang.invoke.LambdaForm$MH/0x0000000100002000 
+--- Lambda: 66 more
+     30 java.lang.invoke
+     18 jdk.internal.org.objectweb.asm
+      5 sun.invoke.util
+      5 jdk.internal.util
+      1 sun.security.action
+      1 sun.invoke.empty
+    hidden: Lambda$$Lambda/0x0000000100000a08 
+=== invokedynamic call sites resolved (-Xlog:methodhandles+indy)
+Hello: 0
+Concat: 1
+Lambda: 1
+=== Hello: classes loaded only without the archive, and only with it
+--- only with -Xshare:off: 41
+java.lang.ModuleLayer$Controller java.lang.module.ModuleDescriptor$Modifier 
+java.lang.reflect.AccessFlag java.lang.reflect.AccessFlag$1 
+java.lang.reflect.AccessFlag$10 java.lang.reflect.AccessFlag$11 
+java.lang.reflect.AccessFlag$12 java.lang.reflect.AccessFlag$13 
+java.lang.reflect.AccessFlag$14 java.lang.reflect.AccessFlag$15 
+java.lang.reflect.AccessFlag$16 java.lang.reflect.AccessFlag$17 
+java.lang.reflect.AccessFlag$18 java.lang.reflect.AccessFlag$2 
+java.lang.reflect.AccessFlag$3 java.lang.reflect.AccessFlag$4 
+java.lang.reflect.AccessFlag$5 java.lang.reflect.AccessFlag$6 
+java.lang.reflect.AccessFlag$7 java.lang.reflect.AccessFlag$8 
+java.lang.reflect.AccessFlag$9 java.lang.reflect.AccessFlag$Location 
+java.util.AbstractMap$1 java.util.AbstractMap$1$1 
+java.util.HashMap$KeyIterator java.util.HashMap$KeySet 
+java.util.ImmutableCollections$ListItr java.util.ImmutableCollections$Set12$1 
+java.util.ImmutableCollections$SetN$SetNIterator java.util.ListIterator 
+java.util.Optional jdk.internal.loader.AbstractClassLoaderValue$Memoizer 
+jdk.internal.module.Builder jdk.internal.module.ModuleHashes$Builder 
+jdk.internal.module.ModuleLoaderMap 
+jdk.internal.module.ModuleLoaderMap$Modules 
+jdk.internal.module.ModuleResolution jdk.internal.module.SystemModuleFinders 
+jdk.internal.module.SystemModules jdk.internal.module.SystemModules$default 
+jdk.internal.module.SystemModulesMap 
+--- only with the archive: 6
+java.lang.Byte$ByteCache java.lang.Long$LongCache java.lang.Short$ShortCache 
+java.util.jar.Attributes$Name jdk.internal.math.FDBigInteger 
+sun.util.locale.BaseLocale 
+=== Hello, Xshare:on: classes that still come from lib/modules
+sun.nio.cs.UTF_8$Encoder source: jrt:/java.base
+jdk.internal.loader.URLClassPath$FileLoader source: jrt:/java.base
+jdk.internal.loader.URLClassPath$FileLoader$1 source: jrt:/java.base
+=== the call sites javac wrote (javap -c)
+      10: invokedynamic #13,  0             // InvokeDynamic #0:makeConcatWithConstants:(I)Ljava/lang/String;
+       7: invokedynamic #7,  0              // InvokeDynamic #0:getAsInt:(I)Ljava/util/function/IntSupplier;
+##### natives.sh
+Empty  Xshare:on  registered 139, linked by name  56
+Empty  Xshare:off registered 139, linked by name  60
+Hello  Xshare:on  registered 139, linked by name  57
+Hello  Xshare:off registered 139, linked by name  61
+Concat Xshare:on  registered 139, linked by name  60
+Concat Xshare:off registered 139, linked by name  64
+Lambda Xshare:on  registered 139, linked by name  62
+Lambda Xshare:off registered 139, linked by name  65
+=== Hello, Xshare:off: registered in bulk, per class
+      5 java.lang.Object
+      3 java.lang.System
+     30 java.lang.Class
+      1 jdk.internal.misc.VM
+     18 java.lang.Thread
+     67 jdk.internal.misc.Unsafe
+      1 jdk.internal.misc.ScopedMemoryAccess
+     11 java.lang.invoke.MethodHandleNatives
+      2 java.lang.invoke.MethodHandle
+      1 java.lang.ClassLoader
+=== Hello, Xshare:off: linked by name, in the order of first call
+ 1 java.lang.System.registerNatives
+ 2 java.lang.Class.registerNatives
+ 3 jdk.internal.misc.VM.initialize
+ 4 java.lang.Thread.registerNatives
+ 5 java.security.AccessController.getStackAccessControlContext
+ 6 java.security.AccessController.getInheritedAccessControlContext
+ 7 jdk.internal.misc.CDS.isDumpingClassList0
+ 8 jdk.internal.misc.CDS.isDumpingArchive0
+ 9 jdk.internal.misc.CDS.isSharingEnabled0
+10 jdk.internal.misc.CDS.initializeFromArchive
+11 jdk.internal.misc.CDS.getRandomSeedForDumping
+12 java.lang.Class.getPrimitiveClass
+13 java.lang.Float.floatToRawIntBits
+14 java.lang.Double.doubleToRawLongBits
+15 java.lang.Double.longBitsToDouble
+16 jdk.internal.reflect.Reflection.getCallerClass
+17 java.lang.ref.Finalizer.isFinalizationEnabled
+18 jdk.internal.util.SystemProps$Raw.platformProperties
+19 java.lang.Object.getClass
+20 jdk.internal.util.SystemProps$Raw.vmProperties
+21 jdk.internal.misc.Unsafe.registerNatives
+22 java.lang.Runtime.maxMemory
+23 java.lang.Runtime.availableProcessors
+24 java.io.FileInputStream.initIDs
+25 java.io.FileDescriptor.initIDs
+26 java.io.FileDescriptor.getHandle
+27 java.io.FileDescriptor.getAppend
+28 java.io.FileOutputStream.initIDs
+29 java.lang.System.setIn0
+30 jdk.internal.misc.ScopedMemoryAccess.registerNatives
+31 java.lang.System.setOut0
+32 java.lang.System.setErr0
+33 jdk.internal.misc.Signal.findSignal0
+34 jdk.internal.misc.Signal.handle0
+35 java.lang.ref.Reference.waitForReferencePendingList
+36 java.lang.invoke.MethodHandleNatives.registerNatives
+37 java.lang.String.intern
+38 jdk.internal.reflect.Reflection.getClassAccessFlags
+39 java.io.UnixFileSystem.initIDs
+40 java.lang.System.identityHashCode
+41 jdk.internal.loader.BootLoader.setBootLoaderUnnamedModule0
+42 java.lang.ClassLoader.registerNatives
+43 java.lang.Class.isAssignableFrom
+44 java.lang.ref.Reference.refersTo0
+45 java.io.UnixFileSystem.canonicalize0
+46 java.io.UnixFileSystem.getBooleanAttributes0
+47 java.lang.Module.defineModule0
+48 java.lang.Module.addReads0
+49 java.lang.Module.addExportsToAll0
+50 java.lang.Module.addExports0
+51 java.lang.Class.forName0
+52 java.lang.ClassLoader.findLoadedClass0
+53 java.lang.ClassLoader.findBootstrapClass
+54 java.io.FileInputStream.open0
+55 java.io.UnixFileSystem.getLength0
+56 java.io.FileInputStream.readBytes
+57 java.lang.ref.Reference.clear0
+58 java.io.FileDescriptor.close0
+59 java.lang.ClassLoader.defineClass1
+60 jdk.internal.misc.PreviewFeatures.isPreviewEnabled
+61 java.io.FileOutputStream.writeBytes
+##### beforemain.sh
+=== threads of a JVM that sleeps in main (jcmd Thread.print)
+"main"
+"Reference Handler" daemon
+"Finalizer" daemon
+"Signal Dispatcher" daemon
+"Service Thread" daemon
+"Monitor Deflation Thread" daemon
+"C2 CompilerThread0" daemon
+"C1 CompilerThread0" daemon
+"Notification Thread" daemon
+"Common-Cleaner" daemon
+"Attach Listener" daemon
+"VM Thread"
+"VM Periodic Task Thread"
+=== threads started by Empty (-Xlog:os+thread)
+11 started
+=== methods compiled while Empty runs (-XX:+PrintCompilation)
+38    1     n 0       jdk.internal.misc.Unsafe::getReferenceVolatile (native)   
+39    2       3       java.lang.Object::<init> (1 bytes)
+42    3       3       java.lang.String::coder (15 bytes)
+=== system calls of Empty (strace -f -c, top 10 by count)
+% time     seconds  usecs/call     calls    errors syscall
+------ ----------- ----------- --------- --------- ------------------
+ 88.84    0.083113         486       171        25 futex
+  1.78    0.001669          12       139           mmap
+  1.19    0.001109           9       123           mprotect
+  0.89    0.000828           7       104        33 openat
+  0.64    0.000595           7        85           rt_sigprocmask
+  0.29    0.000267           3        73           fstat
+  0.55    0.000517           7        72           close
+  1.51    0.001415          23        60           read
+  0.21    0.000199           6        32           sched_getaffinity
+  0.25    0.000234           9        25         7 newfstatat
+100.00    0.093553          84      1105        88 total
+=== files Empty opens successfully (strace -e openat)
+55 distinct files; those of the JDK:
+/tmp/ch01/Empty.class
+/usr/lib/jvm/java-21-openjdk-amd64/bin/../lib/libjli.so
+/usr/lib/jvm/java-21-openjdk-amd64/lib/jvm.cfg
+/usr/lib/jvm/java-21-openjdk-amd64/lib/libjava.so
+/usr/lib/jvm/java-21-openjdk-amd64/lib/libjimage.so
+/usr/lib/jvm/java-21-openjdk-amd64/lib/libjsvml.so
+/usr/lib/jvm/java-21-openjdk-amd64/lib/modules
+/usr/lib/jvm/java-21-openjdk-amd64/lib/server/classes.jsa
+/usr/lib/jvm/java-21-openjdk-amd64/lib/server/libjvm.so
+=== SIGSEGVs during Empty (strace -e signal=SIGSEGV)
+--- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=NULL} ---
+=== where it comes from (gdb)
+Thread 2 "java" received signal SIGSEGV, Segmentation fault.
+=> 0x7fffdfd38620:	mov    (%rsi),%eax
+   0x7fffdfd38622:	lea    0x30(%rbp),%rsi
+rsi            0x0                 0
+#0  0x00007fffdfd38620 in ?? ()
+#1  0x0000000000000202 in ?? ()
+#2  0x00007fffdfd38714 in ?? ()
+#3  0x00007ffff7b11148 in ?? () from /usr/lib/jvm/java-21-openjdk-amd64/lib/server/libjvm.so
+#4  0x00007ffff65fc460 in ?? ()
+#5  0x00007ffff763d7ce in VM_Version::get_processor_features() () from /usr/lib/jvm/java-21-openjdk-amd64/lib/server/libjvm.so
+=== CPU time against wall time (perf stat, 10 runs)
+            421.40 msec task-clock                                                              ( +- 13.51% )
+                71      context-switches                                                        ( +-  3.41% )
+              4550      page-faults                                                             ( +-  0.07% )
+       0.396650785 +- 0.035328296 seconds time elapsed  ( +-  8.91% )
+##### jit.sh
+=== java -XX:+UseSerialGC -XX:+PrintCompilation -cp . Hot 20000 
+239    1     n 0       jdk.internal.misc.Unsafe::getReferenceVolatile (native)   
+240    2       3       java.lang.Object::<init> (1 bytes)
+243    3       3       java.lang.String::coder (15 bytes)
+245    4       3       java.lang.String::hashCode (60 bytes)
+246    5 %     3       Hot::sum @ 4 (24 bytes)
+248    6       3       Hot::sum (24 bytes)
+248    7 %     4       Hot::sum @ 4 (24 bytes)
+253    5 %     3       Hot::sum @ 4 (24 bytes)   made not entrant
+253    8       4       Hot::sum (24 bytes)
+478    6       3       Hot::sum (24 bytes)   made not entrant
+9990000000
+8 compilations, 2 made not entrant; per tier:
+      1   tier 0
+      5   tier 3
+      2   tier 4
+=== Hot.sum in bytecode (javap -c)
+  static int sum(int[]);
+    Code:
+       0: iconst_0
+       1: istore_1
+       2: iconst_0
+       3: istore_2
+       4: iload_2
+       5: aload_0
+       6: arraylength
+       7: if_icmpge     22
+      10: iload_1
+      11: aload_0
+      12: iload_2
+      13: iaload
+      14: iadd
+      15: istore_1
+      16: iinc          2, 1
+      19: goto          4
+      22: iload_1
+      23: ireturn
+
+=== Hot 20000: interpreter, C1 only, C2 only, tiered (default)
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+ 
+  Warning: The first benchmarking run for this command was significantly slower than the rest (723.1 ms). This could be caused by (filesystem) caches that were not filled until after the first run. You are already using the '--warmup' option which helps to fill these caches before the actual benchmark. You can either try to increase the warmup count further or re-run this benchmark on a quiet system in case it was a random outlier. Alternatively, consider using the '--prepare' option to clear the caches before each timing run.
+| Command | Mean [s] | Min [s] | Max [s] | Relative |
+|:---|---:|---:|---:|---:|
+| `Xint` | 2.451 ± 0.092 | 2.276 | 2.500 | 5.16 ± 0.78 |
+| `C1 only` | 0.475 ± 0.069 | 0.278 | 0.498 | 1.00 |
+| `C2 only` | 0.525 ± 0.066 | 0.502 | 0.713 | 1.10 ± 0.21 |
+| `tiered` | 0.547 ± 0.092 | 0.498 | 0.723 | 1.15 ± 0.26 |

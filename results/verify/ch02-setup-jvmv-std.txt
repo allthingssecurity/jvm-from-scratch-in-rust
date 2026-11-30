@@ -1,0 +1,15 @@
+# Mac side: ./free-vm.sh jvmv-std e2-standard-2 (19.6 s) then ./setup-vm.sh jvmv-std under zsh time
+jvmv-std is up
+kernel 7.0.0-1018-gcp
+rustc 1.97.1 (8bab26f4f 2026-07-14) (built from a source tarball)
+cargo 1.97.1 (c980f4866 2026-06-30) (built from a source tarball)
+rustfmt 1.9.0
+clippy 0.1.97
+openjdk version "21.0.13.1" 2026-11-17
+OpenJDK Runtime Environment (build 21.0.13.1+2-1-24.04.1-Ubuntu)
+OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-24.04.1-Ubuntu, mixed mode, sharing)
+javac 21.0.13.1
+perf version 7.0.14
+GNU gdb (Ubuntu 15.1-1ubuntu1~24.04.1) 15.1
+-rw-r--r-- 1 root root 16280 Nov 30 19:59 /usr/lib/jvm/java-21-openjdk-amd64/lib/server/hsdis-amd64.so
+./setup-vm.sh jvmv-std  1.87s user 0.74s system 2% cpu 1:55.70 total

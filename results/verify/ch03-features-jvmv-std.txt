@@ -1,0 +1,40 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 20:25 UTC
+constant Utf8                          607762
+constant Integer                        10773
+constant Float                            102
+constant Long                            4337
+constant Double                          1427
+constant MethodHandle                    2572
+constant MethodType                      1823
+constant Dynamic                            0
+constant InvokeDynamic                   2058
+StackMapTable                           24592
+Exception table                          4823
+LineNumberTable                         62601
+LocalVariableTable                      59692
+LocalVariableTypeTable                  12282
+Signature                               14872
+Exceptions                               9086
+InnerClasses                             5623
+EnclosingMethod                           918
+NestHost                                 4118
+NestMembers                              1005
+PermittedSubclasses                       379
+Record                                    138
+BootstrapMethods                          641
+MethodParameters                         2999
+RuntimeVisibleAnnotations                3697
+RuntimeInvisibleAnnotations                81
+RuntimeVisibleParameterAnnotations          0
+RuntimeInvisibleParameterAnnotations        0
+RuntimeVisibleTypeAnnotations               0
+RuntimeInvisibleTypeAnnotations             0
+AnnotationDefault                          13
+Deprecated                                347
+Synthetic                                   0
+SourceDebugExtension                        0
+frame_type = 255 (full frame)           11020
+instruction tableswitch                   675
+instruction lookupswitch                  501
+instruction invokedynamic                2216
+wide instructions                          34

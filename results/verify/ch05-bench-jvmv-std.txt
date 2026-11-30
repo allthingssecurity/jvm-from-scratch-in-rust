@@ -1,0 +1,15 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 20:48 UTC
+=== Sieve
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+| Command | Mean [s] | Min [s] | Max [s] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado` | 10.984 ± 0.032 | 10.933 | 11.034 | 33.09 ± 0.32 |
+| `java -Xint` | 2.343 ± 0.104 | 2.302 | 2.639 | 7.06 ± 0.32 |
+| `java` | 0.332 ± 0.003 | 0.327 | 0.336 | 1.00 |
+=== Trees
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado` | 955.3 ± 8.1 | 946.3 | 974.3 | 8.91 ± 0.22 |
+| `java -Xint` | 447.7 ± 12.3 | 439.9 | 481.7 | 4.17 ± 0.15 |
+| `java` | 107.3 ± 2.5 | 105.3 | 114.0 | 1.00 |

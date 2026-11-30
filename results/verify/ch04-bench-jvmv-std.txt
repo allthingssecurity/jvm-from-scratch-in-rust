@@ -1,0 +1,27 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 20:40 UTC
+=== Empty
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado` | 1.5 ± 0.2 | 1.3 | 2.1 | 1.00 |
+| `java -Xint` | 48.6 ± 3.8 | 44.2 | 54.9 | 31.95 ± 5.39 |
+| `java` | 53.5 ± 4.9 | 47.9 | 61.6 | 35.14 ± 6.18 |
+=== Fib
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado` | 228.9 ± 14.0 | 213.7 | 249.7 | 3.44 ± 0.69 |
+| `java -Xint` | 128.8 ± 14.3 | 117.4 | 162.8 | 1.94 ± 0.43 |
+| `java` | 66.4 ± 12.6 | 54.4 | 92.0 | 1.00 |
+=== Collatz
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+| Command | Mean [s] | Min [s] | Max [s] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado` | 10.468 ± 0.184 | 10.280 | 10.831 | 18.30 ± 1.27 |
+| `java -Xint` | 3.723 ± 0.013 | 3.712 | 3.756 | 6.51 ± 0.44 |
+| `java` | 0.572 ± 0.038 | 0.545 | 0.664 | 1.00 |
+=== Mandel
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado` | 850.6 ± 2.5 | 846.7 | 854.1 | 10.07 ± 0.18 |
+| `java -Xint` | 296.8 ± 1.8 | 293.6 | 298.8 | 3.51 ± 0.07 |
+| `java` | 84.5 ± 1.5 | 82.5 | 86.8 | 1.00 |

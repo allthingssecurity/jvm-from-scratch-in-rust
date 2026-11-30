@@ -1,0 +1,13 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 20:25 UTC
+classes: 7633
+== javap -v -p, 500 classes per process
+82.58 s wall, 134432 KB max RSS
+== cjavap, 500 classes per process
+5.06 s wall, 5204 KB max RSS
+  4708646 /tmp/ch03-diff/javap.txt
+  4708646 /tmp/ch03-diff/cjavap.txt
+  9417292 total
+== compare, class by class
+javap printed 7633 classes, cjavap 7633
+identical: 7633
+different: 0

@@ -1,0 +1,14 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 21:00 UTC
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+program    JVM           mean s  stddev    min    max  ns/throw
+ThrowNone  cortado        0.079   0.000  0.078  0.079          
+ThrowNone  java -Xint     0.072   0.001  0.071  0.073          
+ThrowNew   cortado        0.745   0.017  0.734  0.776       667
+ThrowNew   java -Xint     1.460   0.011  1.444  1.476      1389
+ThrowSame  cortado        0.129   0.001  0.129  0.131        50
+ThrowSame  java -Xint     0.291   0.002  0.288  0.293       219
+DeepNone   cortado        0.733   0.004  0.729  0.739          
+DeepNone   java -Xint     0.338   0.003  0.335  0.342          
+ThrowDeep  cortado        0.727   0.040  0.705  0.799        -6
+ThrowDeep  java -Xint     1.389   0.008  1.379  1.400      1051

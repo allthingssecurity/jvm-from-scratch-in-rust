@@ -1,0 +1,21 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 21:01 UTC
+== HotSpot -Xint, ThrowDeep
+    22.77%  libjvm.so             [.] InterpreterRuntime::exception_handler_for_exception(JavaThread
+    11.00%  libjvm.so             [.] SafepointMechanism::update_poll_values(JavaThread*)           
+     6.61%  libjvm.so             [.] CodeHeap::find_blob(void*) const                              
+     6.44%  libjvm.so             [.] Method::fast_exception_handler_bci_for(methodHandle const&, Kl
+     4.21%  libjvm.so             [.] constantPoolHandle::~constantPoolHandle()                     
+     3.82%  libjvm.so             [.] JavaThread::pd_last_frame()                                   
+     3.71%  libjvm.so             [.] SharedRuntime::raw_exception_handler_for_return_address(JavaTh
+     2.37%  libjvm.so             [.] CodeCache::find_blob(void*)                                   
+     2.19%  libjvm.so             [.] frame::interpreter_frame_bci() const                          
+     1.84%  libjvm.so             [.] methodHandle::~methodHandle()                                 
+     1.80%  libjvm.so             [.] SharedRuntime::exception_handler_for_return_address(JavaThread
+     1.73%  libjvm.so             [.] frame::interpreter_frame_method() const                       
+== cortado, ThrowDeep
+    77.41%  cortado           [.] <vm::runtime::Vm>::run         -      -            
+    22.24%  cortado           [.] <vm::runtime::Vm>::throw       -      -            
+     0.21%  cortado           [.] <vm::runtime::Vm>::is_subtype  -      -            
+     0.07%  [unknown]         [k] 0xffffffff8f566c3e             -      -            
+     0.07%  [unknown]         [k] 0xffffffff908cf017             -      -            
+ALLDONE

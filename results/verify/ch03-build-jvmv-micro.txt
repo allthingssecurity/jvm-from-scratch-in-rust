@@ -1,0 +1,51 @@
+# VM jvmv-micro, e2-micro, kernel 7.0.0-1018-gcp, 2026-11-30 20:11 UTC
+   Compiling classfile v0.1.0 (/home/user/code/cortado/classfile)
+   Compiling cjavap v0.1.0 (/home/user/code/cortado/cjavap)
+    Finished `release` profile [optimized] target(s) in 11.85s
+   Compiling cjavap v0.1.0 (/home/user/code/cortado/cjavap)
+   Compiling classfile v0.1.0 (/home/user/code/cortado/classfile)
+    Finished `release` profile [optimized] target(s) in 6.83s
+     Running unittests src/main.rs (target/release/deps/cjavap-38770651f6e7160f)
+
+running 5 tests
+test jfmt::tests::floats_like_java ... ok
+test jfmt::tests::doubles_like_java ... ok
+test jfmt::tests::names ... ok
+test sha256::tests::known_digests ... ok
+test tests::dates ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/release/deps/classfile-9c90e1ed23f48ec8)
+
+running 20 tests
+test bytecode::tests::bad_code_is_an_error ... ok
+test bytecode::tests::hello_main ... ok
+test bytecode::tests::switches_and_wide ... ok
+test descriptor::tests::methods ... ok
+test descriptor::tests::fields ... ok
+test mutf8::tests::ascii_and_the_two_byte_zero ... ok
+test mutf8::tests::malformed_bytes_are_located ... ok
+test mutf8::tests::supplementary_characters_are_surrogate_pairs ... ok
+test tests::a_minimal_class_parses ... ok
+test tests::attribute_lengths_are_enforced ... ok
+test tests::bad_constant_pool_indexes ... ok
+test tests::bad_descriptor ... ok
+test tests::bad_modified_utf8 ... ok
+test tests::bad_tags_and_wide_constants ... ok
+test tests::bytes_after_the_end_are_an_error ... ok
+test tests::deep_nesting_is_an_error_not_a_stack_overflow ... ok
+test tests::every_single_byte_change_is_handled ... ok
+test tests::invokedynamic_needs_a_bootstrap_method ... ok
+test tests::every_truncation_is_an_error ... ok
+test tests::magic_and_version ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests classfile
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+18.84 s wall, 237460 KB max RSS

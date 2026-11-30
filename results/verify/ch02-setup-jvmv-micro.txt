@@ -1,0 +1,15 @@
+# Mac side, 2026-11-30: ./free-vm.sh jvmv-micro (23.4 s, zsh time) then ./setup-vm.sh jvmv-micro under zsh time (includes waiting for SSH and inside-hsdis-setup.sh)
+jvmv-micro is up
+kernel 7.0.0-1018-gcp
+rustc 1.97.1 (8bab26f4f 2026-07-14) (built from a source tarball)
+cargo 1.97.1 (c980f4866 2026-06-30) (built from a source tarball)
+rustfmt 1.9.0
+clippy 0.1.97
+openjdk version "21.0.13.1" 2026-11-17
+OpenJDK Runtime Environment (build 21.0.13.1+2-1-24.04.1-Ubuntu)
+OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-24.04.1-Ubuntu, mixed mode, sharing)
+javac 21.0.13.1
+perf version 7.0.14
+GNU gdb (Ubuntu 15.1-1ubuntu1~24.04.1) 15.1
+-rw-r--r-- 1 root root 16280 Nov 30 19:57 /usr/lib/jvm/java-21-openjdk-amd64/lib/server/hsdis-amd64.so
+./setup-vm.sh jvmv-micro  1.84s user 0.68s system 0% cpu 9:43.85 total

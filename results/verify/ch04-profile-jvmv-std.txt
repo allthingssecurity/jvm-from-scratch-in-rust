@@ -1,0 +1,41 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 20:40 UTC
+== calls fib(30) makes
+2692537
+832040
+== functions
+    99.34%  [.] <vm::runtime::Vm>::run        -      -            
+     0.09%  [k] 0xffffffff8f560f10            -      -            
+     0.04%  [.] _dl_check_map_versions        -      -            
+     0.04%  [.] _dl_map_object                -      -            
+== source lines
+    15.16%  vm/src/interp.rs:0
+    11.04%  std: core/src/intrinsics/mod.rs:459
+    10.90%  vm/src/interp.rs:209
+     8.47%  std: core/src/ptr/mod.rs:1933
+     7.27%  vm/src/interp.rs:208
+     5.01%  std: alloc/src/rc.rs:2493
+     3.81%  std: core/src/mem/mod.rs:931
+     3.50%  vm/src/interp.rs:215
+     2.22%  vm/src/interp.rs:202
+     2.08%  vm/src/interp.rs:112
+     2.04%  vm/src/interp.rs:65
+     1.64%  vm/src/interp.rs:274
+     1.60%  std: core/src/ptr/non_null.rs:441
+     1.46%  vm/src/interp.rs:223
+     1.29%  vm/src/interp.rs:216
+     1.24%  vm/src/interp.rs:66
+== the dispatch: the instructions before the hottest indirect jump
+    0.80 :   26166:        movq    %rdx, %rbx
+    1.74 :   26169:        movq    %rbx, %rdx
+    0.09 :   2616c:        movq    0x18(%rsp), %r10
+    0.36 :   26171:        cmpq    %r10, %r13
+    0.00 :   26174:        jae     0x29056 <<vm::runtime::Vm>::run+0x2fd6>
+    0.85 :   2617a:        movq    0x28(%rsp), %rax
+    2.59 :   2617f:        movzbl  (%rax,%r13), %edi
+    3.88 :   26184:        cmpq    $0xc8, %rdi
+    0.00 :   2618b:        ja      0x2716f <<vm::runtime::Vm>::run+0x10ef>
+    1.52 :   26191:        leaq    -0x18810(%rip), %rcx  # 0xd988
+    0.85 :   26198:        movslq  (%rcx,%rdi,4), %rax
+    8.12 :   2619c:        addq    %rcx, %rax
+    2.01 :   2619f:        jmpq    *%rax
+ALLDONE

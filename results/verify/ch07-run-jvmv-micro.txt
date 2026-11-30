@@ -1,0 +1,175 @@
+# VM jvmv-micro, e2-micro, kernel 7.0.0-1018-gcp, 2026-11-30 20:58 UTC
+== every test program on both
+same      Catch: 11 lines, exit status 0
+same      Finally: 6 lines, exit status 0
+same      Resources: 17 lines, exit status 1
+same      Unwind: 1 lines, exit status 0
+same      Messages: 27 lines, exit status 0 (without HotSpot's loader text)
+same      Npe: 41 lines, exit status 0
+same      Uncaught: 7 lines, exit status 1
+DIFFERENT Overflow: exit status 1 (HotSpot) and 1 (cortado)
+2c2
+< 	at Overflow.down(Overflow.java:4)
+---
+> 	at Overflow.down(Overflow.java:5)
+same      ThrowNone: 1 lines, exit status 0
+same      ThrowNew: 1 lines, exit status 0
+same      ThrowSame: 1 lines, exit status 0
+same      ThrowDeep: 1 lines, exit status 0
+same      DeepNone: 1 lines, exit status 0
+same: 12, different: 1
+== chapter 6's errors and the null call, thrown now
+same      CallGone: 2 lines, exit status 1
+same      CallCount: 2 lines, exit status 1
+same      CallSecret: 2 lines, exit status 1 (without HotSpot's loader text)
+same      CallThing: 2 lines, exit status 1
+same      CallPlain: 2 lines, exit status 1
+same      CallTwice: 2 lines, exit status 1
+same      CallSize: 2 lines, exit status 1
+DIFFERENT CallSide: exit status 1 (HotSpot) and 1 (cortado)
+1c1
+< Exception in thread "main" java.lang.AbstractMethodError: Receiver class Both does not define or inherit an implementation of the resolved method 'int side()' of interface Left.
+---
+> Exception in thread "main" java.lang.IncompatibleClassChangeError: Conflicting default methods: Left.side Right.side
+DIFFERENT CallSideV: exit status 1 (HotSpot) and 1 (cortado)
+2d1
+< 	at Both.side(Both.java)
+same      CallInner: 3 lines, exit status 1 (without HotSpot's loader text)
+same      NullCall: 3 lines, exit status 1
+same      CastFail: 3 lines, exit status 1 (without HotSpot's loader text)
+same      ShapeStore: 3 lines, exit status 1
+same: 11, different: 2
+== Resources on cortado (the end)
+6
+Exception in thread "main" Problem
+	at Resources.main(Resources.java:17)
+	Suppressed: Problem
+		at Res.close(Resources.java:34)
+		at Resources.main(Resources.java:16)
+== Uncaught on cortado
+Exception in thread "main" Wrapped: Problem
+	at Uncaught.middle(Uncaught.java:11)
+	at Uncaught.main(Uncaught.java:16)
+Caused by: Problem
+	at Uncaught.inner(Uncaught.java:4)
+	at Uncaught.middle(Uncaught.java:9)
+	... 1 more
+== Npe on cortado (first cases)
+java.lang.NullPointerException: Cannot read the array length because "<parameter1>" is null
+java.lang.NullPointerException: Cannot read field "x" because "this.next" is null
+java.lang.NullPointerException: Cannot read field "x" because "<local0>" is null
+java.lang.NullPointerException: Cannot read field "x" because the return value of "Npe.make()" is null
+java.lang.NullPointerException: Cannot read field "x" because "Npe.nothing" is null
+java.lang.NullPointerException: Cannot read field "x" because "<parameter1>[<parameter2>]" is null
+java.lang.NullPointerException: Cannot read field "x" because "<local0>.next.next" is null
+java.lang.NullPointerException: Cannot assign field "x" because "<local0>" is null
+java.lang.NullPointerException: Cannot load from int array because "<local0>.arr" is null
+java.lang.NullPointerException: Cannot store to long array because "<parameter1>" is null
+java.lang.NullPointerException: Cannot invoke "Npe.viaThis()" because "<local0>" is null
+java.lang.NullPointerException: Cannot throw exception because "<local0>" is null
+java.lang.NullPointerException: Cannot read field "next" because "<parameter1>.next" is null
+java.lang.NullPointerException: Cannot assign field "x" because "<array>[0]" is null
+== how javac compiles finally: Finally.f (javap -c)
+  static int f(int);
+    Code:
+       0: bipush        10
+       2: iload_0
+       3: idiv
+       4: istore_1
+       5: iload_0
+       6: invokestatic  #7                  // Method Out.println:(I)V
+       9: iload_1
+      10: ireturn
+      11: astore_1
+      12: iconst_m1
+      13: istore_2
+      14: iload_0
+      15: invokestatic  #7                  // Method Out.println:(I)V
+      18: iload_2
+      19: ireturn
+      20: astore_3
+      21: iload_0
+      22: invokestatic  #7                  // Method Out.println:(I)V
+      25: aload_3
+      26: athrow
+    Exception table:
+       from    to  target type
+           0     5    11   Class java/lang/ArithmeticException
+           0     5    20   any
+          11    14    20   any
+
+== the same method's exception table (cjavap)
+      Exception table:
+         from    to  target type
+             0     5    11   Class java/lang/ArithmeticException
+             0     5    20   any
+            11    14    20   any
+      LineNumberTable:
+== try-with-resources: the first try of Resources.main (javap -c)
+  public static void main(java.lang.String[]) throws java.lang.Exception;
+    Code:
+       0: new           #7                  // class Res
+       3: dup
+       4: iconst_1
+       5: invokespecial #9                  // Method Res."<init>":(I)V
+       8: astore_1
+       9: new           #7                  // class Res
+      12: dup
+      13: iconst_2
+      14: invokespecial #9                  // Method Res."<init>":(I)V
+      17: astore_2
+      18: iconst_3
+      19: invokestatic  #12                 // Method Out.println:(I)V
+      22: aload_2
+      23: invokevirtual #17                 // Method Res.close:()V
+      26: goto          47
+      29: astore_3
+      30: aload_2
+      31: invokevirtual #17                 // Method Res.close:()V
+      34: goto          45
+      37: astore        4
+      39: aload_3
+      40: aload         4
+      42: invokevirtual #22                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+      45: aload_3
+      46: athrow
+      47: aload_1
+    Exception table:
+       from    to  target type
+          18    22    29   Class java/lang/Throwable
+          30    34    37   Class java/lang/Throwable
+           9    47    54   Class java/lang/Throwable
+          55    59    62   Class java/lang/Throwable
+== Unwind.main's exception table (javap -c)
+    Exception table:
+       from    to  target type
+           0     7    10   Class java/lang/ArithmeticException
+}
+== unwinding: HotSpot -Xlog:exceptions and cortado -Xtrace:exceptions
+Exception <a 'java/lang/ArithmeticException': / by zero>
+ thrown in interpreter method <{method}  'c' '(I)I' in 'Unwind'>
+ at bci 3 for thread (main)
+Exception <a 'java/lang/ArithmeticException': / by zero>
+ thrown in interpreter method <{method}  'b' '(I)I' in 'Unwind'>
+ at bci 1 for thread (main)
+Exception <a 'java/lang/ArithmeticException': / by zero>
+ thrown in interpreter method <{method}  'a' '(I)I' in 'Unwind'>
+ at bci 1 for thread (main)
+Exception <a 'java/lang/ArithmeticException': / by zero>
+ thrown in interpreter method <{method}  'main' '([Ljava/lang/String;)V' in 'Unwind'>
+ at bci 1 for thread (main)
+Found matching handler for exception of type "java.lang.ArithmeticException" in method "main" at BCI: 10
+[exceptions] Exception <a 'java/lang/ArithmeticException': / by zero> thrown in method 'c' '(I)I' in 'Unwind' at bci 3
+[exceptions] Exception <a 'java/lang/ArithmeticException': / by zero> thrown in method 'b' '(I)I' in 'Unwind' at bci 1
+[exceptions] Exception <a 'java/lang/ArithmeticException': / by zero> thrown in method 'a' '(I)I' in 'Unwind' at bci 1
+[exceptions] Exception <a 'java/lang/ArithmeticException': / by zero> thrown in method 'main' '([Ljava/lang/String;)V' in 'Unwind' at bci 1
+[exceptions] Found matching handler for exception of type "java.lang.ArithmeticException" in method "main" at BCI: 10
+== a stack overflow: the first lines of the trace
+Exception in thread "main" java.lang.StackOverflowError
+	at Overflow.down(Overflow.java:4)
+	at Overflow.down(Overflow.java:5)
+Exception in thread "main" java.lang.StackOverflowError
+	at Overflow.down(Overflow.java:5)
+	at Overflow.down(Overflow.java:5)
+HotSpot: 1024 frames shown, cortado: 1024
+ALLDONE

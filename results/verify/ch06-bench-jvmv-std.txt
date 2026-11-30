@@ -1,0 +1,16 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 20:55 UTC
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+program        JVM           mean s  stddev    min    max  ns/call
+CallNone       cortado        0.774   0.004  0.770  0.781         
+CallNone       java -Xint     0.293   0.003  0.291  0.298         
+CallStatic     cortado        1.449   0.007  1.441  1.458     33.8
+CallStatic     java -Xint     0.602   0.002  0.600  0.605     15.4
+CallVirtual    cortado        1.902   0.010  1.893  1.916     56.4
+CallVirtual    java -Xint     0.651   0.017  0.643  0.682     17.9
+CallInterface  cortado        1.930   0.010  1.920  1.943     57.8
+CallInterface  java -Xint     0.731   0.001  0.729  0.733     21.9
+CallFifth      cortado        1.939   0.003  1.935  1.942     58.3
+CallFifth      java -Xint     0.748   0.009  0.739  0.757     22.7
