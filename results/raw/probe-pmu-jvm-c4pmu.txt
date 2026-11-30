@@ -1,0 +1,30 @@
+# VM jvm-c4pmu, c4-standard-4, kernel 7.0.0-1018-gcp, 2026-11-30 13:53 UTC
+perf_event_paranoid=4
+Model name:                              INTEL(R) XEON(R) PLATINUM 8581C CPU @ 2.30GHz
+Hypervisor vendor:                       KVM
+[    0.648511] Performance Events: Sapphire Rapids events, full-width counters, Intel PMU driver.
+[    5.177814] RAPL PMU: API unit is 2^-32 Joules, 1 fixed counters, 10737418240 ms ovfl timer
+[    5.177819] RAPL PMU: hw unit of domain psys 2^-0 Joules
+breakpoint
+cpu
+kprobe
+msr
+power
+software
+tracepoint
+uprobe
+--- perf stat as a normal user
+Consider adjusting /proc/sys/kernel/perf_event_paranoid setting to open
+perf_event_paranoid setting is 4:
+To make the adjusted perf_event_paranoid setting permanent preserve it
+in /etc/sysctl.conf (e.g. kernel.perf_event_paranoid = <setting>)
+--- sudo perf stat (2 s of a busy loop)
+        6183209285      cycles                                                                
+       29483026044      instructions                                                          
+        5160326487      branches                                                              
+             61511      branch-misses                                                         
+   <not supported>      cache-misses                                                          
+           2000.65 msec task-clock                                                            
+       2.002949186 seconds time elapsed
+       2.000009000 seconds user
+       0.001464000 seconds sys

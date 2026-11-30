@@ -1,0 +1,200 @@
+1: java.lang.Object.hashCode
+2: java.lang.Object.wait0
+3: java.lang.Object.notify
+4: java.lang.Object.notifyAll
+5: java.lang.Object.clone
+6: java.lang.System.registerNatives ... JNI
+7: java.lang.System.currentTimeMillis
+8: java.lang.System.nanoTime
+9: java.lang.System.arraycopy
+10: java.lang.Class.registerNatives ... JNI
+11: java.lang.Class.initClassName
+12: java.lang.Class.getSuperclass
+13: java.lang.Class.getInterfaces0
+14: java.lang.Class.isInterface
+15: java.lang.Class.getSigners
+16: java.lang.Class.setSigners
+17: java.lang.Class.isArray
+18: java.lang.Class.isHidden
+19: java.lang.Class.isPrimitive
+20: java.lang.Class.getModifiers
+21: java.lang.Class.getDeclaredFields0
+22: java.lang.Class.getDeclaredMethods0
+23: java.lang.Class.getDeclaredConstructors0
+24: java.lang.Class.getProtectionDomain0
+25: java.lang.Class.getDeclaredClasses0
+26: java.lang.Class.getDeclaringClass0
+27: java.lang.Class.getSimpleBinaryName0
+28: java.lang.Class.getGenericSignature0
+29: java.lang.Class.getRawAnnotations
+30: java.lang.Class.getConstantPool
+31: java.lang.Class.desiredAssertionStatus0
+32: java.lang.Class.getEnclosingMethod0
+33: java.lang.Class.getRawTypeAnnotations
+34: java.lang.Class.getNestHost0
+35: java.lang.Class.getNestMembers0
+36: java.lang.Class.getRecordComponents0
+37: java.lang.Class.isRecord0
+38: java.lang.Class.getPermittedSubclasses0
+39: java.lang.Class.getClassFileVersion0
+40: java.lang.Class.getClassAccessFlagsRaw0
+41: jdk.internal.misc.VM.initialize ... JNI
+42: jdk.internal.misc.VM.getNanoTimeAdjustment
+43: java.lang.Thread.registerNatives ... JNI
+44: java.lang.Thread.start0
+45: java.lang.Thread.setPriority0
+46: java.lang.Thread.yield0
+47: java.lang.Thread.sleep0
+48: java.lang.Thread.currentCarrierThread
+49: java.lang.Thread.currentThread
+50: java.lang.Thread.setCurrentThread
+51: java.lang.Thread.interrupt0
+52: java.lang.Thread.holdsLock
+53: java.lang.Thread.getThreads
+54: java.lang.Thread.dumpThreads
+55: java.lang.Thread.getStackTrace0
+56: java.lang.Thread.setNativeName
+57: java.lang.Thread.scopedValueCache
+58: java.lang.Thread.setScopedValueCache
+59: java.lang.Thread.getNextThreadIdOffset
+60: java.lang.Thread.findScopedValueBindings
+61: java.lang.Thread.ensureMaterializedForStackWalk
+62: java.security.AccessController.getStackAccessControlContext ... JNI
+63: java.security.AccessController.getInheritedAccessControlContext ... JNI
+64: jdk.internal.misc.CDS.isDumpingClassList0 ... JNI
+65: jdk.internal.misc.CDS.isDumpingArchive0 ... JNI
+66: jdk.internal.misc.CDS.isSharingEnabled0 ... JNI
+67: jdk.internal.misc.CDS.initializeFromArchive ... JNI
+68: jdk.internal.misc.CDS.getRandomSeedForDumping ... JNI
+69: java.lang.Class.getPrimitiveClass ... JNI
+70: java.lang.Float.floatToRawIntBits ... JNI
+71: java.lang.Double.doubleToRawLongBits ... JNI
+72: java.lang.Double.longBitsToDouble ... JNI
+73: jdk.internal.reflect.Reflection.getCallerClass ... JNI
+74: java.lang.ref.Finalizer.isFinalizationEnabled ... JNI
+75: jdk.internal.util.SystemProps$Raw.platformProperties ... JNI
+76: java.lang.Object.getClass ... JNI
+77: jdk.internal.util.SystemProps$Raw.vmProperties ... JNI
+78: jdk.internal.misc.Unsafe.registerNatives ... JNI
+79: jdk.internal.misc.Unsafe.getReference
+80: jdk.internal.misc.Unsafe.putReference
+81: jdk.internal.misc.Unsafe.getReferenceVolatile
+82: jdk.internal.misc.Unsafe.putReferenceVolatile
+83: jdk.internal.misc.Unsafe.getUncompressedObject
+84: jdk.internal.misc.Unsafe.getBoolean
+85: jdk.internal.misc.Unsafe.putBoolean
+86: jdk.internal.misc.Unsafe.getBooleanVolatile
+87: jdk.internal.misc.Unsafe.putBooleanVolatile
+88: jdk.internal.misc.Unsafe.getByte
+89: jdk.internal.misc.Unsafe.putByte
+90: jdk.internal.misc.Unsafe.getByteVolatile
+91: jdk.internal.misc.Unsafe.putByteVolatile
+92: jdk.internal.misc.Unsafe.getShort
+93: jdk.internal.misc.Unsafe.putShort
+94: jdk.internal.misc.Unsafe.getShortVolatile
+95: jdk.internal.misc.Unsafe.putShortVolatile
+96: jdk.internal.misc.Unsafe.getChar
+97: jdk.internal.misc.Unsafe.putChar
+98: jdk.internal.misc.Unsafe.getCharVolatile
+99: jdk.internal.misc.Unsafe.putCharVolatile
+100: jdk.internal.misc.Unsafe.getInt
+101: jdk.internal.misc.Unsafe.putInt
+102: jdk.internal.misc.Unsafe.getIntVolatile
+103: jdk.internal.misc.Unsafe.putIntVolatile
+104: jdk.internal.misc.Unsafe.getLong
+105: jdk.internal.misc.Unsafe.putLong
+106: jdk.internal.misc.Unsafe.getLongVolatile
+107: jdk.internal.misc.Unsafe.putLongVolatile
+108: jdk.internal.misc.Unsafe.getFloat
+109: jdk.internal.misc.Unsafe.putFloat
+110: jdk.internal.misc.Unsafe.getFloatVolatile
+111: jdk.internal.misc.Unsafe.putFloatVolatile
+112: jdk.internal.misc.Unsafe.getDouble
+113: jdk.internal.misc.Unsafe.putDouble
+114: jdk.internal.misc.Unsafe.getDoubleVolatile
+115: jdk.internal.misc.Unsafe.putDoubleVolatile
+116: jdk.internal.misc.Unsafe.allocateMemory0
+117: jdk.internal.misc.Unsafe.reallocateMemory0
+118: jdk.internal.misc.Unsafe.freeMemory0
+119: jdk.internal.misc.Unsafe.objectFieldOffset0
+120: jdk.internal.misc.Unsafe.objectFieldOffset1
+121: jdk.internal.misc.Unsafe.staticFieldOffset0
+122: jdk.internal.misc.Unsafe.staticFieldBase0
+123: jdk.internal.misc.Unsafe.ensureClassInitialized0
+124: jdk.internal.misc.Unsafe.arrayBaseOffset0
+125: jdk.internal.misc.Unsafe.arrayIndexScale0
+126: jdk.internal.misc.Unsafe.defineClass0
+127: jdk.internal.misc.Unsafe.allocateInstance
+128: jdk.internal.misc.Unsafe.throwException
+129: jdk.internal.misc.Unsafe.compareAndSetReference
+130: jdk.internal.misc.Unsafe.compareAndSetInt
+131: jdk.internal.misc.Unsafe.compareAndSetLong
+132: jdk.internal.misc.Unsafe.compareAndExchangeReference
+133: jdk.internal.misc.Unsafe.compareAndExchangeInt
+134: jdk.internal.misc.Unsafe.compareAndExchangeLong
+135: jdk.internal.misc.Unsafe.park
+136: jdk.internal.misc.Unsafe.unpark
+137: jdk.internal.misc.Unsafe.getLoadAverage0
+138: jdk.internal.misc.Unsafe.copyMemory0
+139: jdk.internal.misc.Unsafe.copySwapMemory0
+140: jdk.internal.misc.Unsafe.writeback0
+141: jdk.internal.misc.Unsafe.writebackPreSync0
+142: jdk.internal.misc.Unsafe.writebackPostSync0
+143: jdk.internal.misc.Unsafe.setMemory0
+144: jdk.internal.misc.Unsafe.shouldBeInitialized0
+145: jdk.internal.misc.Unsafe.fullFence
+146: java.lang.Runtime.maxMemory ... JNI
+147: java.lang.Runtime.availableProcessors ... JNI
+148: java.io.FileInputStream.initIDs ... JNI
+149: java.io.FileDescriptor.initIDs ... JNI
+150: java.io.FileDescriptor.getHandle ... JNI
+151: java.io.FileDescriptor.getAppend ... JNI
+152: java.io.FileOutputStream.initIDs ... JNI
+153: java.lang.System.setIn0 ... JNI
+154: jdk.internal.misc.ScopedMemoryAccess.registerNatives ... JNI
+155: jdk.internal.misc.ScopedMemoryAccess.closeScope0
+156: java.lang.System.setOut0 ... JNI
+157: java.lang.System.setErr0 ... JNI
+158: jdk.internal.misc.Signal.findSignal0 ... JNI
+159: jdk.internal.misc.Signal.handle0 ... JNI
+160: java.lang.ref.Reference.waitForReferencePendingList ... JNI
+161: java.lang.invoke.MethodHandleNatives.registerNatives ... JNI
+162: java.lang.invoke.MethodHandleNatives.init
+163: java.lang.invoke.MethodHandleNatives.expand
+164: java.lang.invoke.MethodHandleNatives.resolve
+165: java.lang.invoke.MethodHandleNatives.getNamedCon
+166: java.lang.invoke.MethodHandleNatives.objectFieldOffset
+167: java.lang.invoke.MethodHandleNatives.setCallSiteTargetNormal
+168: java.lang.invoke.MethodHandleNatives.setCallSiteTargetVolatile
+169: java.lang.invoke.MethodHandleNatives.copyOutBootstrapArguments
+170: java.lang.invoke.MethodHandleNatives.staticFieldOffset
+171: java.lang.invoke.MethodHandleNatives.staticFieldBase
+172: java.lang.invoke.MethodHandleNatives.getMemberVMInfo
+173: java.lang.invoke.MethodHandle.invoke
+174: java.lang.invoke.MethodHandle.invokeExact
+175: java.lang.String.intern ... JNI
+176: jdk.internal.reflect.Reflection.getClassAccessFlags ... JNI
+177: java.io.UnixFileSystem.initIDs ... JNI
+178: java.lang.System.identityHashCode ... JNI
+179: jdk.internal.loader.BootLoader.setBootLoaderUnnamedModule0 ... JNI
+180: java.lang.ClassLoader.registerNatives ... JNI
+181: java.lang.ClassLoader.retrieveDirectives
+182: java.lang.Class.isAssignableFrom ... JNI
+183: java.lang.ref.Reference.refersTo0 ... JNI
+184: java.io.UnixFileSystem.canonicalize0 ... JNI
+185: java.io.UnixFileSystem.getBooleanAttributes0 ... JNI
+186: java.lang.Module.defineModule0 ... JNI
+187: java.lang.Module.addReads0 ... JNI
+188: java.lang.Module.addExportsToAll0 ... JNI
+189: java.lang.Module.addExports0 ... JNI
+190: java.lang.Class.forName0 ... JNI
+191: java.lang.ClassLoader.findLoadedClass0 ... JNI
+192: java.lang.ClassLoader.findBootstrapClass ... JNI
+193: java.io.FileInputStream.open0 ... JNI
+194: java.io.UnixFileSystem.getLength0 ... JNI
+195: java.io.FileInputStream.readBytes ... JNI
+196: java.lang.ref.Reference.clear0 ... JNI
+197: java.io.FileDescriptor.close0 ... JNI
+198: java.lang.ClassLoader.defineClass1 ... JNI
+199: jdk.internal.misc.PreviewFeatures.isPreviewEnabled ... JNI
+200: java.io.FileOutputStream.writeBytes ... JNI

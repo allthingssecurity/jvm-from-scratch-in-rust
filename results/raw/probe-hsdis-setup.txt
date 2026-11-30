@@ -1,0 +1,32 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 13:40 UTC
+6c32276d05a53ba3a331eaa78e6c5d3b  /home/user/hsdis-src/hsdis-capstone.c
+-rw-r--r-- 1 root root 16280 Nov 30 13:40 /usr/lib/jvm/java-21-openjdk-amd64/lib/server/hsdis-amd64.so
+inside-hsdis-setup.sh: 2.89 s
+6c32276d05a53ba3a331eaa78e6c5d3b  /home/user/hsdis-src/hsdis-capstone.c
+292
+
+--------------------------------------------------------------------------------
+
+[Verified Entry Point]
+  # {method} {0x00007bd6d4400300} 'sum' '([I)I' in 'Hot'
+  0x00007bd7388923a0:   call		0x7bd74b91a190      ;   {runtime_call os::breakpoint()}
+  0x00007bd7388923a5:   nop		word ptr [rax + rax]
+  0x00007bd7388923b0:   mov		dword ptr [rsp - 0x14000], eax
+  0x00007bd7388923b7:   push		rbp
+  0x00007bd7388923b8:   sub		rsp, 0x30
+  0x00007bd7388923bc:   cmp		dword ptr [r15 + 0x20], 1
+  0x00007bd7388923c4:   jne		0x7bd73889254a
+  0x00007bd7388923ca:   mov		r13, qword ptr [rsi + 0x10]
+  0x00007bd7388923ce:   mov		ebx, dword ptr [rsi + 8]
+  0x00007bd7388923d1:   mov		ebp, dword ptr [rsi]
+  0x00007bd7388923d3:   mov		rdi, rsi
+  0x00007bd7388923d6:   movabs		r10, 0x7bd74b9d23a0
+  0x00007bd7388923e0:   call		r10
+  0x00007bd7388923e3:   nop		dword ptr [rax + rax];   {other}
+  0x00007bd7388923eb:   mov		r10d, dword ptr [r13 + 8]; implicit exception: dispatches to 0x00007bd73889251c
+  0x00007bd7388923ef:   cmp		r10d, 0x2708        ;   {metadata({type array int})}
+  0x00007bd7388923f6:   jne		0x7bd738892500
+  0x00007bd7388923fc:   mov		r10d, dword ptr [r13 + 0xc]
+  0x00007bd738892400:   cmp		ebp, r10d
+  0x00007bd738892403:   jge		0x7bd7388924c9
+  0x00007bd738892409:   mov		r8d, ebp

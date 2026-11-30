@@ -1,0 +1,9 @@
+$ ./free-vm.sh jvm-c3x c3-standard-4  --performance-monitoring-unit=standard --provisioning-model=SPOT --instance-termination-action=DELETE
+ERROR: (gcloud.compute.instances.create) Could not fetch resource:
+ - Invalid value for field 'resource.advancedMachineFeatures.performanceMonitoringUnit': 'STANDARD'. PerformanceMonitoringUnit is not supported for c3-standard-4 on API version v1
+
+$ ./free-vm.sh jvm-n2x n2-standard-4  --performance-monitoring-unit=standard --provisioning-model=SPOT --instance-termination-action=DELETE
+WARNING: You have selected a disk size of under [200GB]. This may result in poor I/O performance. For more information, see: https://developers.google.com/compute/docs/disks#performance.
+ERROR: (gcloud.compute.instances.create) Could not fetch resource:
+ - Invalid value for field 'resource.advancedMachineFeatures.performanceMonitoringUnit': 'STANDARD'. PerformanceMonitoringUnit is not supported for n2-standard-4 on API version v1
+

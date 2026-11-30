@@ -1,0 +1,44 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 14:02 UTC
+--- jcmd Compiler.perfmap on a running JVM
+21313:
+Command executed successfully
+-rw-rw-r-- 1 user user 18230 Nov 30 14:02 /tmp/perf-21313.map
+311
+--- perf record -g with -XX:+DumpPerfMapAtExit
+14985000000000
+    98.62%  [.] void Hot.main(java.lang.String[])                                                                                                                                                         -      -            
+     0.42%  [.] int Hot.sum(int[])                                                                                                                                                                        -      -            
+     0.08%  [.] int Hot.sum(int[])                                                                                                                                                                        -      -            
+     0.05%  [.] Interpreter                                                                                                                                                                               -      -            
+     0.04%  [k] kernel_init_pages                                                                                                                                                                         -      -            
+     0.04%  [k] do_user_addr_fault                                                                                                                                                                        -      -            
+     0.03%  [.] FileMapInfo::relocate_pointers_in_core_regions(long)                                                                                                                                      -      -            
+     0.02%  [k] finish_task_switch.isra.0                                                                                                                                                                 -      -            
+     0.02%  [.] flush_icache_stub                                                                                                                                                                         -      -            
+     0.01%  [k] _raw_spin_unlock_irqrestore                                                                                                                                                               -      -            
+     0.01%  [.] PhaseIdealLoop::build_loop_late_post_work(Node*, bool)                                                                                                                                    -      -            
+     0.01%  [.] Mutex::lock_without_safepoint_check()                                                                                                                                                     -      -            
+--- sample event
+task-clock:ppp
+--- perf stat on Hot: interpreter vs C1 vs C2 (counters if the VM has a PMU)
+java -Xint Hot 20000
+            345.58 msec task-clock                                                            
+   <not supported>      cycles                                                                
+   <not supported>      instructions                                                          
+   <not supported>      branch-misses                                                         
+   <not supported>      L1-dcache-load-misses                                                 
+       0.349554712 seconds time elapsed
+java -XX:TieredStopAtLevel=1 Hot 20000
+             64.55 msec task-clock                                                            
+   <not supported>      cycles                                                                
+   <not supported>      instructions                                                          
+   <not supported>      branch-misses                                                         
+   <not supported>      L1-dcache-load-misses                                                 
+       0.066005314 seconds time elapsed
+java -XX:-TieredCompilation Hot 20000
+             92.78 msec task-clock                                                            
+   <not supported>      cycles                                                                
+   <not supported>      instructions                                                          
+   <not supported>      branch-misses                                                         
+   <not supported>      L1-dcache-load-misses                                                 
+       0.084886402 seconds time elapsed

@@ -1,0 +1,92 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 13:44 UTC
+-rw-r--r-- 1 root root 141121397 Nov 18 05:03 /usr/lib/jvm/java-21-openjdk-amd64/lib/modules
+--- first 32 bytes
+00000000: dada feca 0000 0100 0000 0000 5c78 0000  ............\x..
+00000010: 5c78 0000 79b5 0900 0167 0a00 0000 0000  \x..y....g......
+--- jimage info
+ Major Version:  1
+ Minor Version:  0
+ Flags:          0
+ Resource Count: 30812
+ Table Length:   30812
+ Offsets Size:   123248
+ Redirects Size: 123248
+ Locations Size: 636281
+ Strings Size:   681729
+ Index Size:     1564534
+--- jimage list (head)
+jimage: /usr/lib/jvm/java-21-openjdk-amd64/lib/modules
+
+Module: java.base
+    META-INF/services/java.nio.file.spi.FileSystemProvider
+    com/sun/crypto/provider/AESCipher$AES128_CBC_NoPadding.class
+    com/sun/crypto/provider/AESCipher$AES128_CFB_NoPadding.class
+    com/sun/crypto/provider/AESCipher$AES128_ECB_NoPadding.class
+    com/sun/crypto/provider/AESCipher$AES128_OFB_NoPadding.class
+java.base classes per jimage list: 7634
+--- jimage list --verbose (Object, module-info)
+Offset       Size       Compressed Entry
+      580141       2487          0 java/lang/Object.class
+     8662359        788          0 java/lang/invoke/MethodType$OffsetHolder.class
+    11083763       2066          0 java/time/Clock$OffsetClock.class
+    11121363        736          0 java/time/OffsetDateTime$1.class
+--- python reader
+file size        141121397
+byte order       little
+magic            0xcafedada
+version          1.0
+flags            0
+resources        30812
+table length     30812
+locations size   636281
+strings size     681729
+index size       1564534
+modules          69 (plus 2283 entries under /packages, /modules)
+compressed       0 of 30812 resources
+java.base .class 7634
+bytes of content 139556855
+/java.base/java/lang/Object.class: {'MODULE': 7, 'PARENT': 1579, 'BASE': 2564, 'EXTENSION': 1, 'OFFSET': 580141, 'UNCOMPRESSED': 2487}
+first bytes      ca fe ba be 00 00 00 41
+wrote 2487 bytes to /tmp/probe-jimage/Object-py.class
+0.17user 0.35system 0:00.52elapsed 99%CPU (0avgtext+0avgdata 150848maxresident)k
+0inputs+8outputs (0major+36200minor)pagefaults 0swaps
+/java.base/module-info.class: {'MODULE': 7, 'BASE': 17, 'EXTENSION': 1, 'UNCOMPRESSED': 12545}
+first bytes      ca fe ba be 00 00 00 41
+wrote 12545 bytes to /tmp/probe-jimage/module-info-py.class
+--- jimage extract
+java.base
+java.compiler
+java.datatransfer
+... 69 module folders
+java.base .class files extracted: 7634
+Object.class: identical (2487 bytes)
+module-info.class: identical (12545 bytes)
+10cc90d16479279e1d6ee258fdaea4c5640ac6125acb5a7100a7b0a20237a9f2  /tmp/probe-jimage/Object-py.class
+10cc90d16479279e1d6ee258fdaea4c5640ac6125acb5a7100a7b0a20237a9f2  /tmp/probe-jimage/x/java.base/java/lang/Object.class
+Classfile /tmp/probe-jimage/Object-py.class
+  Last modified Nov 30, 2026; size 2487 bytes
+  SHA-256 checksum 10cc90d16479279e1d6ee258fdaea4c5640ac6125acb5a7100a7b0a20237a9f2
+  Compiled from "Object.java"
+public class java.lang.Object
+  minor version: 0
+  major version: 65
+  flags: (0x0021) ACC_PUBLIC, ACC_SUPER
+  this_class: #8                          // java/lang/Object
+  super_class: #0
+  interfaces: 0, fields: 0, methods: 13, attributes: 1
+Constant pool:
+--- module-info of java.base (javap)
+Compiled from "module-info.java"
+module java.base@21.0.13.1 {
+  exports java.io;
+  exports java.lang;
+  exports java.lang.annotation;
+  exports java.lang.constant;
+  exports java.lang.foreign;
+  exports java.lang.invoke;
+  exports java.lang.module;
+  exports java.lang.ref;
+  exports java.lang.reflect;
+  exports java.lang.runtime;
+48M	/tmp/probe-jimage/x/java.base
+159M	/tmp/probe-jimage/x

@@ -1,0 +1,129 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 13:42 UTC
+=== Hello
+Hello Xshare:on  classes  444  from CDS archive  440  from jrt    3  hidden  0 (LambdaForm$  0, $$Lambda 0, Species 0)
+Hello Xshare:on  natives: 139 registered (RegisterNatives),  57 linked by name (Dynamic-linking)
+Hello Xshare:off classes  479  from CDS archive    0  from jrt  478  hidden  0 (LambdaForm$  0, $$Lambda 0, Species 0)
+Hello Xshare:off natives: 139 registered (RegisterNatives),  61 linked by name (Dynamic-linking)
+=== Concat
+Concat Xshare:on  classes  530  from CDS archive  520  from jrt    3  hidden  6 (LambdaForm$  6, $$Lambda 0, Species 5)
+Concat Xshare:on  natives: 139 registered (RegisterNatives),  60 linked by name (Dynamic-linking)
+Concat Xshare:off classes  565  from CDS archive    0  from jrt  558  hidden  6 (LambdaForm$  6, $$Lambda 0, Species 5)
+Concat Xshare:off natives: 139 registered (RegisterNatives),  64 linked by name (Dynamic-linking)
+java.lang.invoke.LambdaForm$MH/0x0000000100000400 source: __JVM_LookupDefineClass__
+java.lang.invoke.LambdaForm$MH/0x0000000100001000 source: __JVM_LookupDefineClass__
+java.lang.invoke.LambdaForm$MH/0x0000000100001400 source: __JVM_LookupDefineClass__
+java.lang.invoke.LambdaForm$MH/0x0000000100001800 source: __JVM_LookupDefineClass__
+java.lang.invoke.LambdaForm$MH/0x0000000100001c00 source: __JVM_LookupDefineClass__
+java.lang.invoke.LambdaForm$MH/0x0000000100002000 source: __JVM_LookupDefineClass__
+=== Lambda
+Lambda Xshare:on  classes  510  from CDS archive  504  from jrt    4  hidden  1 (LambdaForm$  0, $$Lambda 1, Species 0)
+Lambda Xshare:on  natives: 139 registered (RegisterNatives),  62 linked by name (Dynamic-linking)
+Lambda Xshare:off classes  544  from CDS archive    0  from jrt  542  hidden  1 (LambdaForm$  0, $$Lambda 1, Species 0)
+Lambda Xshare:off natives: 139 registered (RegisterNatives),  65 linked by name (Dynamic-linking)
+Lambda$$Lambda/0x0000000100000a08 source: Lambda
+=== natives linked by name during Hello's boot, Xshare:off, in order
+200
+java.lang.System.registerNatives
+java.lang.Class.registerNatives
+jdk.internal.misc.VM.initialize
+java.lang.Thread.registerNatives
+java.security.AccessController.getStackAccessControlContext
+java.security.AccessController.getInheritedAccessControlContext
+jdk.internal.misc.CDS.isDumpingClassList0
+jdk.internal.misc.CDS.isDumpingArchive0
+jdk.internal.misc.CDS.isSharingEnabled0
+jdk.internal.misc.CDS.initializeFromArchive
+jdk.internal.misc.CDS.getRandomSeedForDumping
+java.lang.Class.getPrimitiveClass
+java.lang.Float.floatToRawIntBits
+java.lang.Double.doubleToRawLongBits
+java.lang.Double.longBitsToDouble
+jdk.internal.reflect.Reflection.getCallerClass
+java.lang.ref.Finalizer.isFinalizationEnabled
+jdk.internal.util.SystemProps$Raw.platformProperties
+java.lang.Object.getClass
+jdk.internal.util.SystemProps$Raw.vmProperties
+jdk.internal.misc.Unsafe.registerNatives
+java.lang.Runtime.maxMemory
+java.lang.Runtime.availableProcessors
+java.io.FileInputStream.initIDs
+java.io.FileDescriptor.initIDs
+java.io.FileDescriptor.getHandle
+java.io.FileDescriptor.getAppend
+java.io.FileOutputStream.initIDs
+java.lang.System.setIn0
+jdk.internal.misc.ScopedMemoryAccess.registerNatives
+java.lang.System.setOut0
+java.lang.System.setErr0
+jdk.internal.misc.Signal.findSignal0
+jdk.internal.misc.Signal.handle0
+java.lang.ref.Reference.waitForReferencePendingList
+java.lang.invoke.MethodHandleNatives.registerNatives
+java.lang.String.intern
+jdk.internal.reflect.Reflection.getClassAccessFlags
+java.io.UnixFileSystem.initIDs
+java.lang.System.identityHashCode
+jdk.internal.loader.BootLoader.setBootLoaderUnnamedModule0
+java.lang.ClassLoader.registerNatives
+java.lang.Class.isAssignableFrom
+java.lang.ref.Reference.refersTo0
+java.io.UnixFileSystem.canonicalize0
+java.io.UnixFileSystem.getBooleanAttributes0
+java.lang.Module.defineModule0
+java.lang.Module.addReads0
+java.lang.Module.addExportsToAll0
+java.lang.Module.addExports0
+java.lang.Class.forName0
+java.lang.ClassLoader.findLoadedClass0
+java.lang.ClassLoader.findBootstrapClass
+java.io.FileInputStream.open0
+java.io.UnixFileSystem.getLength0
+java.io.FileInputStream.readBytes
+java.lang.ref.Reference.clear0
+java.io.FileDescriptor.close0
+java.lang.ClassLoader.defineClass1
+jdk.internal.misc.PreviewFeatures.isPreviewEnabled
+=== java.lang classes HotSpot initializes before main (first 25 loaded)
+java.lang.Object java.io.Serializable java.lang.Comparable java.lang.CharSequence java.lang.constant.Constable java.lang.constant.ConstantDesc java.lang.String java.lang.reflect.AnnotatedElement java.lang.reflect.GenericDeclaration java.lang.reflect.Type java.lang.invoke.TypeDescriptor java.lang.invoke.TypeDescriptor$OfField java.lang.Class java.lang.Cloneable java.lang.ClassLoader java.lang.System java.lang.Throwable java.lang.Error java.lang.Exception java.lang.RuntimeException java.lang.SecurityManager java.security.ProtectionDomain java.security.AccessControlContext java.security.AccessController java.security.SecureClassLoader 
+=== -Xlog:startuptime (Hello, Xshare:off)
+[0.003s][info][startuptime] StubRoutines generation initial stubs, 0.0004195 secs
+[0.007s][info][startuptime] Genesis, 0.0037340 secs
+[0.007s][info][startuptime] StubRoutines generation continuation stubs, 0.0000571 secs
+[0.023s][info][startuptime] Interpreter generation, 0.0011172 secs
+[0.025s][info][startuptime] StubRoutines generation final stubs, 0.0002110 secs
+[0.025s][info][startuptime] MethodHandles adapters generation, 0.0000326 secs
+[0.025s][info][startuptime] Start VMThread, 0.0002886 secs
+[0.044s][info][startuptime] Initialize java.lang classes, 0.0182426 secs
+[0.048s][info][startuptime] Initialize java.lang.invoke classes, 0.0029023 secs
+[0.048s][info][startuptime] StubRoutines generation compiler stubs, 0.0026811 secs
+[0.084s][info][startuptime] Initialize module system, 0.0359861 secs
+[0.084s][info][startuptime] Create VM, 0.0833232 secs
+Hello
+=== -Xlog:startuptime (Hello, default)
+[0.003s][info][startuptime] StubRoutines generation initial stubs, 0.0004343 secs
+[0.019s][info][startuptime] Genesis, 0.0152937 secs
+[0.019s][info][startuptime] StubRoutines generation continuation stubs, 0.0000503 secs
+[0.022s][info][startuptime] Interpreter generation, 0.0011667 secs
+[0.023s][info][startuptime] StubRoutines generation final stubs, 0.0002464 secs
+[0.023s][info][startuptime] MethodHandles adapters generation, 0.0000258 secs
+[0.023s][info][startuptime] Start VMThread, 0.0002681 secs
+[0.029s][info][startuptime] Initialize java.lang classes, 0.0060079 secs
+[0.031s][info][startuptime] Initialize java.lang.invoke classes, 0.0006389 secs
+[0.033s][info][startuptime] StubRoutines generation compiler stubs, 0.0020516 secs
+[0.037s][info][startuptime] Initialize module system, 0.0056464 secs
+[0.038s][info][startuptime] Create VM, 0.0367913 secs
+Hello
+=== indy call sites resolved (Concat, Lambda; -Xlog:methodhandles+indy)
+Hello: 0 resolve_invokedynamic lines, 1 lines in all
+Concat: 1 resolve_invokedynamic lines, 398 lines in all
+Lambda: 1 resolve_invokedynamic lines, 151 lines in all
+[0.127s][debug][methodhandles,indy] resolve_invokedynamic Bootstrap in Concat indy#0@CP[13] makeConcatWithConstants:(I)Ljava/lang/String;(resolved) BSMS[0] BSM@
+=== GC and heap HotSpot picks on this machine
+     intx CICompilerCount                          = 2                                         {product} {ergonomic}
+   size_t InitialHeapSize                          = 130023424                                 {product} {ergonomic}
+   size_t MaxHeapSize                              = 2080374784                                {product} {ergonomic}
+     bool TieredCompilation                        = true                                   {pd product} {default}
+     bool UseCompressedClassPointers               = true                           {product lp64_product} {default}
+     bool UseCompressedOops                        = true                           {product lp64_product} {ergonomic}
+     bool UseG1GC                                  = true                                      {product} {ergonomic}
+     bool UseSerialGC                              = false                                     {product} {default}

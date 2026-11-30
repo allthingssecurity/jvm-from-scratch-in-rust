@@ -1,0 +1,7 @@
+# Mac side, 2026-11-30 14:31 UTC, end of probe
+$ gcloud compute instances list
+NAME  ZONE           MACHINE_TYPE   PREEMPTIBLE  INTERNAL_IP    EXTERNAL_IP   STATUS
+jvm1  us-central1-a  e2-standard-2               10.128.15.196  34.69.70.116  RUNNING
+$ gcloud compute disks list
+NAME  LOCATION       LOCATION_SCOPE  SIZE_GB  TYPE         STATUS
+jvm1  us-central1-a  zone            30       pd-standard  READY

@@ -1,0 +1,14 @@
+# VM jvm-micro, e2-micro, kernel 7.0.0-1018-gcp, 2026-11-30 13:48 UTC
+               total        used        free      shared  buff/cache   available
+Mem:             953         368          97           0         600         585
+Swap:           2047          10        2037
+java                            max RSS 38772 KB
+java -Xshare:off                max RSS 32776 KB
+java -Xint                      max RSS 36236 KB
+java -Xshare:off -Xint          max RSS 29424 KB
+java -XX:+UseSerialGC -Xmx64m   max RSS 38744 KB
+javac Hello.java      max RSS 75324 KB, wall 0:00.99
+     intx CICompilerCount                          = 2                                         {product} {ergonomic}
+   size_t MaxHeapSize                              = 251658240                                 {product} {ergonomic}
+     bool UseG1GC                                  = false                                     {product} {default}
+     bool UseSerialGC                              = true                                      {product} {ergonomic}

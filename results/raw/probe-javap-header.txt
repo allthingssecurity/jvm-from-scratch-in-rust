@@ -1,0 +1,11 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 14:03 UTC
+Classfile jrt:/java.base/java/lang/Object.class
+  Last modified Nov 18, 2026; size 2487 bytes
+  SHA-256 checksum 10cc90d16479279e1d6ee258fdaea4c5640ac6125acb5a7100a7b0a20237a9f2
+  Compiled from "Object.java"
+...
+Classfile /tmp/probe-jimage/x/java.base/java/lang/Object.class
+  Last modified Nov 30, 2026; size 2487 bytes
+  SHA-256 checksum 10cc90d16479279e1d6ee258fdaea4c5640ac6125acb5a7100a7b0a20237a9f2
+  Compiled from "Object.java"
+dpkg-query: no packages found matching libhsdis0-fcml

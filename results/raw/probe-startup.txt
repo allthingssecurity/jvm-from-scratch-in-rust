@@ -1,0 +1,63 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 13:43 UTC
+--- javap -c Concat.main / Lambda.main (the call sites)
+      10: invokedynamic #13,  0             // InvokeDynamic #0:makeConcatWithConstants:(I)Ljava/lang/String;
+      15: invokevirtual #17                 // Method java/io/PrintStream.println:(Ljava/lang/String;)V
+       7: invokedynamic #7,  0              // InvokeDynamic #0:getAsInt:(I)Ljava/util/function/IntSupplier;
+      17: invokeinterface #17,  1           // InterfaceMethod java/util/function/IntSupplier.getAsInt:()I
+=== Hello
+Benchmark 1: default
+  Time (mean ± σ):      51.7 ms ±   1.6 ms    [User: 36.9 ms, System: 23.4 ms]
+  Range (min … max):    49.9 ms …  55.4 ms    20 runs
+Benchmark 2: Xshare:off
+  Time (mean ± σ):     102.1 ms ±   4.1 ms    [User: 108.5 ms, System: 23.9 ms]
+  Range (min … max):    97.7 ms … 111.7 ms    20 runs
+Benchmark 3: Xint
+  Time (mean ± σ):      45.9 ms ±   1.5 ms    [User: 25.9 ms, System: 19.9 ms]
+  Range (min … max):    43.3 ms …  48.1 ms    20 runs
+Benchmark 4: Xshare:off Xint
+  Time (mean ± σ):      86.5 ms ±   3.7 ms    [User: 67.4 ms, System: 19.9 ms]
+  Range (min … max):    81.2 ms …  94.2 ms    20 runs
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `default` | 51.7 ± 1.6 | 49.9 | 55.4 | 1.13 ± 0.05 |
+| `Xshare:off` | 102.1 ± 4.1 | 97.7 | 111.7 | 2.23 ± 0.12 |
+| `Xint` | 45.9 ± 1.5 | 43.3 | 48.1 | 1.00 |
+| `Xshare:off Xint` | 86.5 ± 3.7 | 81.2 | 94.2 | 1.89 ± 0.10 |
+=== Concat
+Benchmark 1: default
+  Time (mean ± σ):      71.5 ms ±   2.2 ms    [User: 65.7 ms, System: 25.4 ms]
+  Range (min … max):    68.3 ms …  77.1 ms    20 runs
+Benchmark 2: Xshare:off
+  Time (mean ± σ):     135.2 ms ±   4.7 ms    [User: 147.0 ms, System: 29.6 ms]
+  Range (min … max):   128.2 ms … 145.3 ms    20 runs
+Benchmark 3: Xint
+  Time (mean ± σ):      58.8 ms ±   1.6 ms    [User: 36.0 ms, System: 22.7 ms]
+  Range (min … max):    55.9 ms …  62.0 ms    20 runs
+Benchmark 4: Xshare:off Xint
+  Time (mean ± σ):     109.7 ms ±   4.0 ms    [User: 87.3 ms, System: 23.1 ms]
+  Range (min … max):   104.9 ms … 122.5 ms    20 runs
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `default` | 71.5 ± 2.2 | 68.3 | 77.1 | 1.22 ± 0.05 |
+| `Xshare:off` | 135.2 ± 4.7 | 128.2 | 145.3 | 2.30 ± 0.10 |
+| `Xint` | 58.8 ± 1.6 | 55.9 | 62.0 | 1.00 |
+| `Xshare:off Xint` | 109.7 ± 4.0 | 104.9 | 122.5 | 1.87 ± 0.09 |
+=== Lambda
+Benchmark 1: default
+  Time (mean ± σ):      58.1 ms ±   0.8 ms    [User: 43.9 ms, System: 23.8 ms]
+  Range (min … max):    56.8 ms …  59.7 ms    20 runs
+Benchmark 2: Xshare:off
+  Time (mean ± σ):     120.0 ms ±   5.8 ms    [User: 126.5 ms, System: 24.8 ms]
+  Range (min … max):   112.1 ms … 132.7 ms    20 runs
+Benchmark 3: Xint
+  Time (mean ± σ):      55.4 ms ±   2.5 ms    [User: 30.7 ms, System: 24.6 ms]
+  Range (min … max):    51.8 ms …  61.6 ms    20 runs
+Benchmark 4: Xshare:off Xint
+  Time (mean ± σ):     101.4 ms ±   3.8 ms    [User: 80.4 ms, System: 21.6 ms]
+  Range (min … max):    95.5 ms … 110.0 ms    20 runs
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `default` | 58.1 ± 0.8 | 56.8 | 59.7 | 1.05 ± 0.05 |
+| `Xshare:off` | 120.0 ± 5.8 | 112.1 | 132.7 | 2.17 ± 0.14 |
+| `Xint` | 55.4 ± 2.5 | 51.8 | 61.6 | 1.00 |
+| `Xshare:off Xint` | 101.4 ± 3.8 | 95.5 | 110.0 | 1.83 ± 0.11 |

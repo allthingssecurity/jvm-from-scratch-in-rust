@@ -1,0 +1,16 @@
+# VM jvm-micro, e2-micro, kernel 7.0.0-1018-gcp, 2026-11-30 13:47 UTC
+cargo fetch (empty registry): 0.75 s
+    Finished `release` profile [optimized] target(s) in 5.46s
+cargo build --release (clean): 5.52 s wall, 251848 KB max RSS
+cargo build (debug, clean): 4.50 s wall
+rwx mmap: allowed
+generated code returned 42
+load(&7) = 7
+load(null) = -1
+faults handled: 100001, 4024 ns per fault
+non-null loads: sum 700000, 3 ns per call
+cargo clippy -D warnings: 2.75 s
+cargo fmt --check: clean
+name = "libc"
+version = "0.2.191"
+-rwxrwxr-x 2 user user 458688 Nov 30 13:47 target/release/jit-smoke

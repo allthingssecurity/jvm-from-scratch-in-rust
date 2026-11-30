@@ -1,0 +1,15 @@
+# VM jvm-micro, e2-micro, kernel 7.0.0-1018-gcp, 2026-11-30 13:59 UTC
+-rw-r--r-- 1 root root 16280 Nov 30 13:59 /usr/lib/jvm/java-21-openjdk-amd64/lib/server/hsdis-amd64.so
+inside-hsdis-setup.sh: 42.15 s
+277
+Compiled method (c1) 77    4 %     3       Hot::sum @ 4 (24 bytes)
+Compiled method (c2) 204    5       4       Hot::sum (24 bytes)
+[Verified Entry Point]
+  # {method} {0x00007d3b4c400300} 'sum' '([I)I' in 'Hot'
+  0x00007d3b98800840:   mov		dword ptr [rsp - 0x14000], eax
+  0x00007d3b98800847:   push		rbp
+  0x00007d3b98800848:   sub		rsp, 0x40
+  0x00007d3b9880084c:   cmp		dword ptr [r15 + 0x20], 1
+  0x00007d3b98800854:   je		0x7d3b9880085b
+  0x00007d3b98800856:   call		0x7d3b9fd6ffe0      ;   {runtime_call StubRoutines (final stubs)}
+  0x00007d3b9880085b:   movabs		rdi, 0x7d3b4c4005e0 ;   {metadata(method data for {method} {0x00007d3b4c400300} 'sum' '([I)I' in 'Hot')}

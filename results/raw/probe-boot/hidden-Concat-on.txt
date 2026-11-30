@@ -1,0 +1,6 @@
+java.lang.invoke.LambdaForm$MH/0x000078de48000400 source: __JVM_LookupDefineClass__
+java.lang.invoke.LambdaForm$MH/0x000078de48001000 source: __JVM_LookupDefineClass__
+java.lang.invoke.LambdaForm$MH/0x000078de48001400 source: __JVM_LookupDefineClass__
+java.lang.invoke.LambdaForm$MH/0x000078de48001800 source: __JVM_LookupDefineClass__
+java.lang.invoke.LambdaForm$MH/0x000078de48001c00 source: __JVM_LookupDefineClass__
+java.lang.invoke.LambdaForm$MH/0x000078de48002000 source: __JVM_LookupDefineClass__

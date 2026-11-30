@@ -1,0 +1,50 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 13:39 UTC
+-rwxrwxr-x 1 user user 16280 Nov 30 13:39 hsdis-amd64.so
+0000000000001310 T decode_instructions_virtual
+282
+[Verified Entry Point]
+  # {method} {0x0000774860400300} 'sum' '([I)I' in 'Hot'
+  0x00007748c48937a0:   callq		0x7748d771a190      ;   {runtime_call os::breakpoint()}
+  0x00007748c48937a5:   nopw		(%rax, %rax)
+  0x00007748c48937b0:   movl		%eax, -0x14000(%rsp)
+  0x00007748c48937b7:   pushq		%rbp
+  0x00007748c48937b8:   subq		$0x30, %rsp
+  0x00007748c48937bc:   cmpl		$1, 0x20(%r15)
+  0x00007748c48937c4:   jne		0x7748c489394a
+  0x00007748c48937ca:   movq		0x10(%rsi), %r13
+  0x00007748c48937ce:   movl		8(%rsi), %ebx
+  0x00007748c48937d1:   movl		(%rsi), %ebp
+  0x00007748c48937d3:   movq		%rsi, %rdi
+  0x00007748c48937d6:   movabsq		$0x7748d77d23a0, %r10
+  0x00007748c48937e0:   callq		*%r10
+  0x00007748c48937e3:   nopl		(%rax, %rax)        ;   {other}
+  0x00007748c48937eb:   movl		8(%r13), %r10d      ; implicit exception: dispatches to 0x00007748c489391c
+  0x00007748c48937ef:   cmpl		$0x2708, %r10d      ;   {metadata({type array int})}
+  0x00007748c48937f6:   jne		0x7748c4893900
+  0x00007748c48937fc:   movl		0xc(%r13), %r10d
+  0x00007748c4893800:   cmpl		%r10d, %ebp
+  0x00007748c4893803:   jge		0x7748c48938c9
+  0x00007748c4893809:   movl		%ebp, %r8d
+  0x00007748c489380c:   incl		%r8d
+  0x00007748c489380f:   movslq		%r8d, %r11
+  0x00007748c4893812:   xorl		%r9d, %r9d
+  0x00007748c4893815:   testl		%r8d, %r8d
+  0x00007748c4893818:   cmovlq		%r9, %r11
+  0x00007748c489381c:   movl		%r11d, %r8d
+  0x00007748c489381f:   cmpl		%r10d, %r8d
+  0x00007748c4893822:   cmovgl		%r10d, %r8d
+  0x00007748c4893826:   cmpl		%r10d, %ebp
+  0x00007748c4893829:   jae		0x7748c48938de
+  0x00007748c489382f:   addl		0x10(%r13, %rbp, 4), %ebx
+  0x00007748c4893834:   incl		%ebp
+  0x00007748c4893836:   cmpl		%r8d, %ebp
+  0x00007748c4893839:   jl		0x7748c4893826
+  0x00007748c489383b:   leal		-7(%r10), %r11d
+  0x00007748c489383f:   cmpl		%r11d, %ebp
+  0x00007748c4893842:   jge		0x7748c48938b0
+  0x00007748c4893844:   movl		$0x1f40, %r9d
+  0x00007748c489384a:   xorl		%r8d, %r8d
+  0x00007748c489384d:   movl		%r10d, %ecx
+  0x00007748c4893850:   subl		%ebp, %ecx
+  0x00007748c4893852:   addl		$-7, %ecx
+  0x00007748c4893855:   cmpl		%ebp, %r11d

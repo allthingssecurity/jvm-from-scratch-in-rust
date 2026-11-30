@@ -1,0 +1,39 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 13:37 UTC
+openjdk-21-jdk:
+  Candidate: 21.0.13.1+2-1~24.04.1
+openjdk-21-source:
+  Candidate: 21.0.13.1+2-1~24.04.1
+openjdk-21-dbg:
+  Candidate: 21.0.13.1+2-1~24.04.1
+libhsdis0-fcml:
+  Candidate: 1.3.0-1.1build1
+Version: 1.3.0-1.1build1
+Depends: libc6 (>= 2.4), libfcml0t64 (>= 1.0.0)
+Homepage: http://www.fcml-lib.com
+Description-en: HotSpot disassembler plugin using FCML
+Description-md5: 35f1653e7616ca7e55284fc5d53bc47f
+
+Running kernel seems to be up-to-date.
+
+No services need to be restarted.
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+apt-get install libhsdis0-fcml: 42.82 s
+/.
+/usr
+/usr/lib
+/usr/lib/x86_64-linux-gnu
+/usr/lib/x86_64-linux-gnu/libhsdis.so.0.0.0
+/usr/share
+/usr/share/doc
+/usr/share/doc/libhsdis0-fcml
+/usr/share/doc/libhsdis0-fcml/copyright
+/usr/share/lintian
+/usr/share/lintian/overrides
+/usr/share/lintian/overrides/libhsdis0-fcml
+/usr/lib/x86_64-linux-gnu/libhsdis.so.0
+/usr/share/doc/libhsdis0-fcml/changelog.Debian.gz

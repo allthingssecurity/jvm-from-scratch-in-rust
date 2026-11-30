@@ -1,0 +1,14 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 13:44 UTC
+classes: 7633
+Classfile /tmp/probe-jimage/x/java.base/java/lang/Object.class
+  Last modified Nov 30, 2026; size 2487 bytes
+  SHA-256 checksum 10cc90d16479279e1d6ee258fdaea4c5640ac6125acb5a7100a7b0a20237a9f2
+--- one javap per class, first 50 classes
+--- batches of 500 classes per javap
+36.95 s wall, 102592 KB max RSS
+82.47 s wall, 147020 KB max RSS
+-rw-rw-r-- 1 user user 230042508 Nov 30 13:46 /tmp/probe-javap-all.txt
+4708646
+--- same, through jrt: (javap --module java.base java.lang.Object ...)
+80.42 s wall, 132144 KB max RSS
+4708646

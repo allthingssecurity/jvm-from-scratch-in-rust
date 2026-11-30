@@ -1,0 +1,35 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 13:38 UTC
+00000000000012a0 T decode_instructions
+--- LD_LIBRARY_PATH=~/hsdis
+171
+[Verified Entry Point]
+  # {method} {0x0000729787400300} 'sum' '([I)I' in 'Hot'
+  0x00007297f86923a0: ;   {runtime_call os::breakpoint()}
+  0x00007297f86923a0: e8eb 7d08 | 0466 6666 | 0f1f 8400 | 0000 0000 | 8984 2400 | c0fe ff55 | 4883 ec30 | 4181 7f20 
+  0x00007297f86923c0: 0100 0000 | 0f85 8001 | 0000 4c8b | 6e10 8b5e | 088b 2e48 | 8bfe 49ba | a023 7dfc | 9772 0000 
+  0x00007297f86923e0: ;   {other}
+  0x00007297f86923e0: 41ff d20f | 1f84 0000 | 0000 0045 
+
+  0x00007297f86923ec: ;   {metadata({type array int})}
+  0x00007297f86923ec: 8b55 0841 | 81fa 0827 | 0000 0f85 | 0401 0000 | 458b 550c | 413b ea0f | 8dc0 0000 | 0044 8bc5 
+  0x00007297f869240c: 41ff c04d | 63d8 4533 | c945 85c0 | 4d0f 4cd9 | 458b c345 | 3bc2 450f | 4fc2 413b | ea0f 83af 
+  0x00007297f869242c: 0000 0041 | 035c ad10 | ffc5 413b | e87c eb45 | 8d5a f941 | 3beb 7d6c | 41b9 401f | 0000 4533 
+  0x00007297f869244c: c041 8bca | 2bcd 83c1 | f944 3bdd | 410f 4cc8 | 81f9 401f | 0000 410f | 47c9 03cd | 0f1f 8400 
+  0x00007297f869246c: 0000 0000 | 4103 5cad | 1048 63fd | 4103 5cbd | 1441 035c | bd18 4103 | 5cbd 1c41 | 035c bd20 
+  0x00007297f869248c: 4103 5cbd | 2441 035c | bd28 4103 | 5cbd 2c83 | c508 3be9 | 7cce 498b | 8f58 0400 
+
+  0x00007297f86924a8: ; ImmutableOopMap {r13=Oop }
+                      ;*goto {reexecute=1 rethrow=0 return_oop=0}
+                      ; - (reexecute) Hot::sum@19 (line 5)
+                      ;   {poll}
+  0x00007297f86924a8: 0085 0141 | 3beb 7c9d | 413b ea7d | 1466 6690 | 413b ea73 | 2641 035c | ad10 ffc5 | 413b ea7c 
+  0x00007297f86924c8: ef8b c348 | 83c4 305d 
+
+  0x00007297f86924d0: ;   {poll_return}
+  0x00007297f86924d0: 493b a750 | 0400 000f | 8757 0000 | 00c3 891c | 24eb 0389 | 1c24 bee4 | ffff ff4c | 896c 2410 
+  0x00007297f86924f0: ;   {runtime_call UncommonTrapBlob}
+  0x00007297f86924f0: 6666 90e8 
+
+  0x00007297f86924f4: ; ImmutableOopMap {[16]=Oop }
+                      ;*iaload {reexecute=0 rethrow=0 return_oop=0}
+                      ; - Hot::sum@13 (line 6)

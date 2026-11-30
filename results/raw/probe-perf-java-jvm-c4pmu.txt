@@ -1,0 +1,44 @@
+# VM jvm-c4pmu, c4-standard-4, kernel 7.0.0-1018-gcp, 2026-11-30 13:55 UTC
+--- jcmd Compiler.perfmap on a running JVM
+3256:
+Command executed successfully
+-rw-rw-r-- 1 user user 18230 Nov 30 13:55 /tmp/perf-3256.map
+311
+--- perf record -g with -XX:+DumpPerfMapAtExit
+14985000000000
+    95.22%  [.] void Hot.main(java.lang.String[])                                                                                                                                                               -      -            
+     0.37%  [.] int Hot.sum(int[])                                                                                                                                                                              -      -            
+     0.36%  [k] asm_sysvec_apic_timer_interrupt                                                                                                                                                                 -      -            
+     0.29%  [k] sync_regs                                                                                                                                                                                       -      -            
+     0.25%  [k] read_tsc                                                                                                                                                                                        -      -            
+     0.22%  [k] native_write_msr                                                                                                                                                                                -      -            
+     0.21%  [k] native_apic_msr_eoi                                                                                                                                                                             -      -            
+     0.20%  [k] pvclock_clocksource_read_nowd                                                                                                                                                                   -      -            
+     0.19%  [k] __update_load_avg_se                                                                                                                                                                            -      -            
+     0.12%  [k] __raw_callee_save___pv_queued_spin_unlock                                                                                                                                                       -      -            
+     0.11%  [k] __update_load_avg_cfs_rq                                                                                                                                                                        -      -            
+     0.10%  [k] hrtimer_interrupt                                                                                                                                                                               -      -            
+--- sample event
+cpu/cycles/P
+--- perf stat on Hot: interpreter vs C1 vs C2 (counters if the VM has a PMU)
+java -Xint Hot 20000
+            260.39 msec task-clock                                                            
+         801114089      cycles                                                                
+        1724860260      instructions                                                          
+            363593      branch-misses                                                         
+            493700      L1-dcache-load-misses                                                 
+       0.262548645 seconds time elapsed
+java -XX:TieredStopAtLevel=1 Hot 20000
+             39.32 msec task-clock                                                            
+         117371087      cycles                                                                
+         275338429      instructions                                                          
+            368032      branch-misses                                                         
+            529132      L1-dcache-load-misses                                                 
+       0.039788812 seconds time elapsed
+java -XX:-TieredCompilation Hot 20000
+             57.17 msec task-clock                                                            
+         172615669      cycles                                                                
+         238095496      instructions                                                          
+            656277      branch-misses                                                         
+            717235      L1-dcache-load-misses                                                 
+       0.054222385 seconds time elapsed

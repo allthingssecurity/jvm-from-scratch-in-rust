@@ -1,0 +1,1 @@
+[0.047s][debug][methodhandles,indy] MethodHandle support loaded (using LambdaForms)

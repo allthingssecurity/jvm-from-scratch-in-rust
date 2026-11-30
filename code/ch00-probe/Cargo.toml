@@ -1,0 +1,15 @@
+# Lab probe for chapter 2: can a libc-only Rust program on the lab VM do the
+# two things a JIT needs from the OS (run bytes it wrote, recover from a
+# fault it caused)?
+[workspace]
+resolver = "3"
+members = ["jit-smoke"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MIT"
+
+[workspace.dependencies]
+libc = "0.2"
