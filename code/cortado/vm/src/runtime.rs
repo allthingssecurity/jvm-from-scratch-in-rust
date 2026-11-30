@@ -60,6 +60,37 @@ impl Trace {
     }
 }
 
+/// Which classes linking verifies (`-Xverify:`), as HotSpot's
+/// BytecodeVerificationLocal (the boot loader's classes, off by default)
+/// and BytecodeVerificationRemote (everyone else's, on).
+#[derive(Debug, Clone, Copy)]
+pub struct Verify {
+    pub local: bool,
+    pub remote: bool,
+}
+
+impl Verify {
+    /// `none`, `remote` (the default) or `all`.
+    pub fn parse(s: &str) -> Option<Verify> {
+        let (local, remote) = match s {
+            "none" => (false, false),
+            "remote" => (false, true),
+            "all" => (true, true),
+            _ => return None,
+        };
+        Some(Verify { local, remote })
+    }
+}
+
+impl Default for Verify {
+    fn default() -> Verify {
+        Verify {
+            local: false,
+            remote: true,
+        }
+    }
+}
+
 /// The heap size when `-Xmx` does not give one.
 pub const DEFAULT_HEAP: usize = 64 << 20;
 
@@ -81,6 +112,7 @@ pub struct Vm {
     pub(crate) nesting: usize,
     pub(crate) heap: Heap,
     pub trace: Trace,
+    pub verify: Verify,
     /// Where the stand-in java.lang.Throwable keeps its fields, once it
     /// is loaded (exception.rs).
     pub(crate) throwable: Option<crate::exception::Fields>,
@@ -111,6 +143,7 @@ impl Vm {
             nesting: 0,
             heap: Heap::new(heap_size),
             trace,
+            verify: Verify::default(),
             throwable: None,
             messages: Vec::new(),
         }
@@ -186,7 +219,7 @@ impl Vm {
 
     /// JVMS 5.4.3.2's search order: the class, its direct superinterfaces
     /// (each searched the same way), then its superclass.
-    fn find_field(
+    pub(crate) fn find_field(
         &self,
         id: ClassId,
         name: &str,

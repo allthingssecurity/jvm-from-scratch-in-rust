@@ -3,14 +3,16 @@
 //! counterpart of `java`. It loads CLASS from the class path and runs its
 //! `main`; the JDK's classes come from lib/modules. `-Xload:FILE` loads
 //! and links the classes named in FILE instead, and runs nothing.
+//! `-Xverify:none|remote|all` chooses whose classes are verified.
 #![forbid(unsafe_code)]
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
-use vm::{BootPath, ClassPath, DEFAULT_HEAP, Kind, Trace, Vm};
+use vm::{BootPath, ClassPath, DEFAULT_HEAP, Kind, Trace, Verify, Vm};
 
 const USAGE: &str = "usage: cortado [-cp DIR[:DIR...]] \
                      [--patch-module java.base=DIR[:DIR...]] [-XmxSIZE] \
+                     [-Xverify:none|remote|all] \
                      [-Xtrace:WHAT[,WHAT...]] CLASS | -Xload:FILE\n\
                      WHAT: class+load class+init call layout heap vtable \
                      nest exceptions";
@@ -50,6 +52,7 @@ fn main() -> ExitCode {
     let mut patch = String::new();
     let mut trace = Trace::default();
     let mut heap = DEFAULT_HEAP;
+    let mut verify = Verify::default();
     let run = loop {
         match args.next().as_deref() {
             Some("-cp" | "-classpath") => match args.next() {
@@ -74,6 +77,12 @@ fn main() -> ExitCode {
                     None => return usage(),
                 }
             }
+            Some(a) if a.starts_with("-Xverify:") => {
+                match Verify::parse(&a["-Xverify:".len()..]) {
+                    Some(v) => verify = v,
+                    None => return usage(),
+                }
+            }
             Some(a) if a.starts_with("-Xload:") => {
                 break Run::Load(a["-Xload:".len()..].to_string());
             }
@@ -93,6 +102,7 @@ fn main() -> ExitCode {
         image: Some(image),
     };
     let mut vm = Vm::new(boot, ClassPath::parse(&class_path), trace, heap);
+    vm.verify = verify;
     let class = match run {
         Run::Main(c) => c,
         Run::Load(file) => return load(&mut vm, &file),

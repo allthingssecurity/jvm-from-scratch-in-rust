@@ -4,7 +4,7 @@
 //! the boot loader finds through its patch directory.
 //! The Java programs compared with HotSpot are in code/ch04-interpreter
 //! and the chapters after it.
-use crate::{Abort, BootPath, ClassId, ClassPath, Kind, Trace, Vm};
+use crate::{Abort, BootPath, ClassId, ClassPath, Kind, Trace, Verify, Vm};
 use std::path::PathBuf;
 
 /// A tiny class file assembler: a constant pool and methods.
@@ -248,7 +248,11 @@ fn vm_of(classes: &[&Asm], test: &str) -> Vm {
         image: None,
     };
     let cp = ClassPath::parse(dir.join("app").to_str().unwrap());
-    Vm::new(boot, cp, Trace::default(), 1 << 20)
+    let mut vm = Vm::new(boot, cp, Trace::default(), 1 << 20);
+    // These classes are assembled by hand, without stack maps: only the
+    // verifier's own tests, below, verify them.
+    vm.verify = Verify::parse("none").unwrap();
+    vm
 }
 
 fn int(v: Result<u64, Abort>) -> i32 {
@@ -635,4 +639,63 @@ fn the_class_path_cannot_replace_a_boot_class() {
     let id = vm.load("java/lang/Cloneable").unwrap();
     assert!(vm.class(id).is_interface());
     assert_eq!(vm.class(id).loader, crate::Loader::Boot);
+}
+
+/// The first line of the VerifyError that calling T.f gives, with the
+/// verifier on.
+fn verify_error(a: &Asm, test: &str, desc: &str) -> String {
+    let mut vm = a.vm(test);
+    vm.verify = Verify::default();
+    match vm.call("T", "f", desc, &[0]) {
+        Err(Abort {
+            kind: Kind::Exception("java.lang.VerifyError", msg),
+            ..
+        }) => msg.lines().next().unwrap_or("").to_string(),
+        other => panic!("not a VerifyError: {other:?}"),
+    }
+}
+
+#[test]
+fn the_verifier_accepts_good_code() {
+    let mut a = Asm::new();
+    a.static_method("f", "()I", 2, 0, &[0x10, 7, 0x05, 0x64, 0x06, 0x68, 0xac]);
+    let mut vm = a.vm("verified");
+    vm.verify = Verify::default();
+    assert_eq!(int(vm.call("T", "f", "()I", &[])), 15);
+}
+
+#[test]
+fn the_verifier_refuses_bad_code() {
+    let cases: [(&str, &[u8], &str); 4] = [
+        // iconst_1; ireturn, in a void method.
+        (
+            "()V",
+            &[0x04, 0xac],
+            "Method does not expect a return value",
+        ),
+        // aload_0 of an int parameter; areturn.
+        ("(I)I", &[0x2a, 0xb0], "Bad local variable type"),
+        // goto 3, where no stack map frame says what the types are.
+        (
+            "()V",
+            &[0xa7, 0, 3, 0xb1],
+            "Expecting a stackmap frame at branch target 3",
+        ),
+        // ireturn from an empty stack.
+        ("()I", &[0xac], "Operand stack underflow"),
+    ];
+    for (i, (desc, code, want)) in cases.iter().enumerate() {
+        let mut a = Asm::new();
+        a.static_method("f", desc, 1, 1, code);
+        assert_eq!(verify_error(&a, &format!("bad{i}"), desc), *want);
+    }
+}
+
+#[test]
+fn a_constructor_must_call_super() {
+    let mut a = Asm::new();
+    a.method(PUBLIC, "<init>", "()V", Some((1, 1, &[0xb1])));
+    a.static_method("f", "(I)V", 0, 1, &[0xb1]);
+    let want = "Constructor must call super() or this() before return";
+    assert_eq!(verify_error(&a, "init", "(I)V"), want);
 }

@@ -80,6 +80,10 @@ impl fmt::Display for Abort {
                 write!(f, "{class}")
             }
             Kind::Exception(class, msg) => write!(f, "{class}: {msg}"),
+            // Chapter 0: something no chapter of this book implements.
+            Kind::Unsupported(what, 0) => {
+                write!(f, "{what} is not implemented")
+            }
             Kind::Unsupported(what, ch) => {
                 write!(f, "{what} is not implemented yet (chapter {ch})")
             }

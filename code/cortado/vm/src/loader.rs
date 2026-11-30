@@ -8,8 +8,8 @@ use crate::abort::Abort;
 use crate::class::{Array, Class, ClassId, Itable, Loader, Method, State};
 use crate::object::{self, Kind};
 use crate::runtime::{Vm, out_of_memory};
-use classfile::ClassFile;
 use classfile::descriptor::{self, FieldType};
+use classfile::{ClassFile, access};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -98,6 +98,7 @@ impl Vm {
         let supers = self.load_supers(loader, &file);
         self.loading.pop();
         let (super_class, interfaces) = supers?;
+        self.check_final(&file, loader, super_class)?;
         let mut all = match super_class {
             Some(s) => self.classes[s].all_interfaces.clone(),
             None => Vec::new(),
@@ -165,6 +166,47 @@ impl Vm {
         Ok((super_class, interfaces))
     }
 
+    /// Two of JVMS 4.10's checks outside the code, which HotSpot makes
+    /// while it loads a class (ClassFileParser::check_super_class_access,
+    /// check_final_method_override): a final class has no subclasses, and
+    /// a final method is overridden nowhere it can be seen from.
+    fn check_final(
+        &self,
+        file: &ClassFile,
+        loader: Loader,
+        super_class: Option<ClassId>,
+    ) -> Result<(), Abort> {
+        let me = file.name().replace('/', ".");
+        let Some(s) = super_class else { return Ok(()) };
+        if self.classes[s].access() & access::FINAL != 0 {
+            let s = self.classes[s].name.replace('/', ".");
+            let msg = format!("class {me} cannot inherit from final class {s}");
+            return Err(icce(msg));
+        }
+        let package = crate::class::package(file.name());
+        for m in &file.methods {
+            let name = file.pool.utf8(m.name).unwrap_or("");
+            let desc = file.pool.utf8(m.descriptor).unwrap_or("");
+            let skip = access::PRIVATE | access::STATIC;
+            if m.access & skip != 0 || name == "<init>" {
+                continue;
+            }
+            let Some(sm) = self.find_method(s, name, desc) else {
+                continue;
+            };
+            let seen = sm.access & (access::PUBLIC | access::PROTECTED) != 0
+                || sm.package() == (loader, package);
+            if sm.access & access::FINAL != 0 && sm.access & skip == 0 && seen {
+                let msg = format!(
+                    "class {me} overrides final method {}.{name}{desc}",
+                    sm.class_name.replace('/', ".")
+                );
+                return Err(icce(msg));
+            }
+        }
+        Ok(())
+    }
+
     /// JVMS 5.3.3: the VM creates array classes itself, from their names
     /// (`[I`, `[[I`, `[LPoint;`), after loading the component class with
     /// the same initiating loader. The array class belongs to the
@@ -220,7 +262,8 @@ impl Vm {
     }
 
     /// JVMS 5.4: link a loaded class, its superclass and superinterfaces
-    /// first. Preparation (5.4.2) allocates its static fields, zeroed; and
+    /// first. Verification (5.4.1) checks its code, preparation (5.4.2)
+    /// allocates its static fields, zeroed; and
     /// cortado selects every method a call can reach here, into the
     /// vtable and itable (chapter 6), as HotSpot does when it links.
     pub(crate) fn link(&mut self, id: ClassId) -> Result<(), Abort> {
@@ -233,6 +276,15 @@ impl Vm {
         }
         for &i in &c.interfaces {
             self.link(i)?;
+        }
+        // JVMS 5.4.1, chapter 9: verification, for the loaders -Xverify
+        // names. A class that fails stays loaded, not linked.
+        let verify = match c.loader {
+            Loader::Boot => self.verify.local,
+            Loader::App => self.verify.remote,
+        };
+        if verify {
+            self.verify(id)?;
         }
         if c.static_size > 0 {
             let r = self.heap.alloc(c.static_size).ok_or_else(out_of_memory)?;
