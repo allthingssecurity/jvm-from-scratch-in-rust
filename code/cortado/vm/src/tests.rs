@@ -91,6 +91,18 @@ impl Asm {
         desc: &str,
         code: Option<(u16, u16, &[u8])>,
     ) {
+        self.method_with(access, name, desc, code, &[]);
+    }
+
+    /// A method with an exception table: (start, end, handler, catch).
+    fn method_with(
+        &mut self,
+        access: u16,
+        name: &str,
+        desc: &str,
+        code: Option<(u16, u16, &[u8])>,
+        handlers: &[[u16; 4]],
+    ) {
         let (n, d) = (self.utf8(name), self.utf8(desc));
         let mut m = Vec::new();
         m.extend(u2(access));
@@ -101,12 +113,16 @@ impl Asm {
             Some((max_stack, max_locals, code)) => {
                 m.extend(u2(1));
                 m.extend(u2(5)); // "Code"
-                m.extend((12 + code.len() as u32).to_be_bytes());
+                let table = 8 * handlers.len() as u32;
+                m.extend((12 + code.len() as u32 + table).to_be_bytes());
                 m.extend(u2(max_stack));
                 m.extend(u2(max_locals));
                 m.extend((code.len() as u32).to_be_bytes());
                 m.extend(code);
-                m.extend(u2(0)); // no exception table
+                m.extend(u2(handlers.len() as u16));
+                for h in handlers {
+                    h.iter().for_each(|&x| m.extend(u2(x)));
+                }
                 m.extend(u2(0)); // no attributes
             }
         }
@@ -270,10 +286,10 @@ fn wide_locals_and_iinc() {
 #[test]
 fn what_is_missing_names_its_chapter() {
     let mut a = Asm::new();
-    a.static_method("f", "()V", 1, 0, &[0x01, 0xbf]); // athrow null
+    a.static_method("f", "()V", 1, 0, &[0x01, 0xc2]); // monitorenter null
     let mut vm = a.vm("missing");
     let e = vm.call("T", "f", "()V", &[]).unwrap_err();
-    assert_eq!(e.kind, Kind::Unsupported("athrow".into(), 7));
+    assert_eq!(e.kind, Kind::Unsupported("monitorenter".into(), 15));
 }
 
 #[test]
@@ -450,4 +466,49 @@ fn subtypes_of_classes_interfaces_and_arrays() {
     assert!(is(6, 7) && is(8, 7) && !is(9, 7)); // A[][], int[][]: Object[]
     assert!(!is(9, 10) && !is(10, 9)); // int[] and long[]
     assert!(is(9, 11) && is(4, 11) && !is(3, 11)); // arrays are Cloneable
+}
+
+#[test]
+fn a_handler_catches_and_an_uncaught_throw_ends_the_thread() {
+    let mut a = Asm::new();
+    // 0: new T; 3: athrow; 4: pop; 5: bipush 7; 7: ireturn. Any class is
+    // throwable here: checking that is chapter 9's verifier's job.
+    let code = [0xbb, 0, 2, 0xbf, 0x57, 0x10, 7, 0xac];
+    a.method_with(STATIC, "f", "()I", Some((2, 0, &code)), &[[0, 4, 4, 0]]);
+    a.static_method("g", "()I", 2, 0, &code);
+    let mut vm = a.vm("catch");
+    assert_eq!(int(vm.call("T", "f", "()I", &[])), 7);
+    let e = vm.call("T", "g", "()I", &[]).unwrap_err();
+    assert!(matches!(e.kind, Kind::Thrown(_)));
+}
+
+#[test]
+fn a_null_pointer_says_what_was_null() {
+    let mut a = Asm::new();
+    // int[] a = null; return a.length;
+    let code = [0x01, 0x4b, 0x2a, 0xbe, 0xac];
+    a.static_method("f", "()I", 1, 1, &code);
+    // static int g(int[] p) { return p.length; }
+    a.static_method("g", "([I)I", 1, 1, &[0x2a, 0xbe, 0xac]);
+    let mut vm = a.vm("npe");
+    let npe = "java.lang.NullPointerException";
+    let e = vm.call("T", "f", "()I", &[]).unwrap_err();
+    let m = "Cannot read the array length because \"<local0>\" is null";
+    assert_eq!(e.kind, Kind::Exception(npe, m.into()));
+    let e = vm.call("T", "g", "([I)I", &[0]).unwrap_err();
+    let m = "Cannot read the array length because \"<parameter1>\" is null";
+    assert_eq!(e.kind, Kind::Exception(npe, m.into()));
+}
+
+#[test]
+fn frames_that_take_no_slots_still_overflow() {
+    let mut a = Asm::new();
+    let f = a.methodref("f", "()V");
+    // static void f() { f(); }: no arguments, no locals, no stack.
+    a.static_method("f", "()V", 0, 0, &[0xb8, 0, f as u8, 0xb1]);
+    let mut vm = a.vm("frames");
+    let e = vm.call("T", "f", "()V", &[]).unwrap_err();
+    let want = Kind::Exception("java.lang.StackOverflowError", "".into());
+    assert_eq!(e.kind, want);
+    assert_eq!(e.depth, 1 << 20);
 }

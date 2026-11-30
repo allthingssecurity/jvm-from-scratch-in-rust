@@ -6,6 +6,7 @@ use crate::heap::Ref;
 use crate::natives::{self, Native};
 use crate::object::{self, Kind};
 use classfile::access;
+use classfile::attribute::{Handler, LineNumber, LocalVariable};
 use classfile::descriptor;
 use classfile::{Attribute, ClassFile, Constant, ConstantPool, Member};
 use std::cell::{Cell, OnceCell};
@@ -167,7 +168,13 @@ pub struct Method {
     /// Slots the return value takes: 0 (void), 1 or 2.
     pub ret_slots: usize,
     /// The Rust function behind a native method, if cortado has one.
-    pub native: Option<Native>,
+    pub(crate) native: Option<Native>,
+    /// Its exception table (JVMS 4.7.3): which handler catches what.
+    pub handlers: Box<[Handler]>,
+    /// Its LineNumberTable (JVMS 4.7.12), for stack traces.
+    pub lines: Box<[LineNumber]>,
+    /// Its LocalVariableTable (JVMS 4.7.13), if javac -g wrote one.
+    pub locals: Box<[LocalVariable]>,
     /// For a method the VM made because a class inherits two default
     /// methods and neither is more specific: the message of the
     /// IncompatibleClassChangeError a call throws. (HotSpot makes the
@@ -221,8 +228,28 @@ impl Method {
             arg_slots: d.as_ref().map_or(0, |d| d.param_slots()) + 1,
             ret_slots: d.and_then(|d| d.ret).map_or(0, |t| t.slots()),
             native: None,
+            handlers: Box::default(),
+            lines: Box::default(),
+            locals: Box::default(),
             conflict: Some(msg),
         }
+    }
+
+    /// The source line of the instruction at `pc`: the entry of the
+    /// LineNumberTable with the largest start at or before it, as
+    /// HotSpot's Method::line_number_from_bci picks it.
+    pub fn line(&self, pc: usize) -> Option<u16> {
+        let mut best: Option<&LineNumber> = None;
+        for l in self.lines.iter() {
+            let start = usize::from(l.start_pc);
+            if start == pc {
+                return Some(l.line);
+            }
+            if start < pc && best.is_none_or(|b| l.start_pc >= b.start_pc) {
+                best = Some(l);
+            }
+        }
+        best.map(|l| l.line)
     }
 
     /// `Fib.fib(I)I`, for traces; natives say so.
@@ -400,6 +427,15 @@ impl Class {
         Some((pool.class_name(class)?, name, desc))
     }
 
+    /// The name in its SourceFile attribute (JVMS 4.7.10), for traces.
+    pub fn source_file(&self) -> Option<&str> {
+        let file = self.file.as_ref()?;
+        file.attributes.iter().find_map(|a| match a {
+            Attribute::SourceFile(i) => file.pool.utf8(*i),
+            _ => None,
+        })
+    }
+
     /// Whether constant pool entry `index` is an InterfaceMethodref.
     pub fn is_interface_ref(&self, index: u16) -> bool {
         let pool = self.pool();
@@ -491,6 +527,15 @@ fn method(
         Attribute::Code(c) => Some(c),
         _ => None,
     });
+    let attrs = code.map_or(&[][..], |c| &c.attributes[..]);
+    let lines = attrs.iter().find_map(|a| match a {
+        Attribute::LineNumberTable(v) => Some(v.clone().into()),
+        _ => None,
+    });
+    let locals = attrs.iter().find_map(|a| match a {
+        Attribute::LocalVariableTable(v) => Some(v.clone().into()),
+        _ => None,
+    });
     let native = if m.access & access::NATIVE != 0 {
         natives::lookup(class_name, &name, &descriptor)
     } else {
@@ -508,6 +553,9 @@ fn method(
         descriptor,
         access: m.access,
         native,
+        handlers: code.map_or(Box::default(), |c| c.handlers.clone().into()),
+        lines: lines.unwrap_or_default(),
+        locals: locals.unwrap_or_default(),
         conflict: None,
     })
 }

@@ -8,6 +8,7 @@ use crate::abort::Abort;
 use crate::arith;
 use crate::class::{Class, ClassId, Entry, FieldRef, Method};
 use crate::heap::Ref;
+use crate::npe;
 use crate::object::{self, Kind};
 use crate::op;
 use crate::runtime::{Vm, out_of_memory};
@@ -17,6 +18,11 @@ use std::rc::Rc;
 
 /// Slots in a thread's stack: 2^20 slots, 8 MB.
 pub const STACK_SLOTS: usize = 1 << 20;
+
+/// Frames a thread may have. A method with no arguments, locals or stack
+/// takes no slots, so the slots alone do not bound the recursion; HotSpot's
+/// frames always take bytes of the thread's stack.
+pub const MAX_FRAMES: usize = 1 << 20;
 
 /// One activation of a method.
 pub(crate) struct Frame {
@@ -177,23 +183,26 @@ impl Vm {
                 sp: f.sp,
                 lp: f.lp,
             };
-            // On an abort, record where this frame was, for the stack.
+            // Throw what went wrong from this instruction (exception.rs):
+            // a handler continues at its frame's handler pc; anything
+            // else ends the run.
+            macro_rules! fail {
+                ($e:expr) => {{
+                    let e = $e;
+                    t.frames.last_mut().expect("frame").pc = pc;
+                    match self.throw(t, e) {
+                        Ok(()) => continue 'frames,
+                        Err(e) => return Err(e),
+                    }
+                }};
+            }
             macro_rules! check {
                 ($e:expr) => {
                     match $e {
                         Ok(v) => v,
-                        Err(e) => {
-                            t.frames.last_mut().expect("frame").pc = pc;
-                            return Err(e);
-                        }
+                        Err(e) => fail!(e),
                     }
                 };
-            }
-            macro_rules! fail {
-                ($e:expr) => {{
-                    t.frames.last_mut().expect("frame").pc = pc;
-                    return Err($e);
-                }};
             }
             // Return `v` (`n` slots) to the caller: it goes where the
             // caller's arguments were, the callee's first local.
@@ -229,8 +238,11 @@ impl Vm {
                     }
                     let base = r.sp - callee.arg_slots;
                     if callee.is_native() {
+                        // The caller's pc, for a stack trace made inside.
+                        t.frames.last_mut().expect("frame").pc = pc;
+                        let args = &r.s[base..r.sp];
                         let v =
-                            check!(self.call_native(&callee, &r.s[base..r.sp]));
+                            check!(self.call_native(&callee, &t.frames, args));
                         r.sp = base;
                         match callee.ret_slots {
                             0 => {}
@@ -241,7 +253,7 @@ impl Vm {
                         continue;
                     }
                     let top = base + callee.max_locals + callee.max_stack;
-                    if top > r.s.len() {
+                    if top > r.s.len() || t.frames.len() >= MAX_FRAMES {
                         let e = "java.lang.StackOverflowError";
                         fail!(Abort::exception(e, ""));
                     }
@@ -794,7 +806,7 @@ impl Vm {
                         };
                         let this = r.s[r.sp - mr.arg_slots] as Ref;
                         if this == 0 {
-                            fail!(npe(&invoke_message(&cls, index)));
+                            fail!(null_pointer(&cls, &m, pc));
                         }
                         let rc = self.heap.get::<u32>(this, object::CLASS);
                         let rc = &self.classes[rc as ClassId];
@@ -838,14 +850,14 @@ impl Vm {
                         let Entry::Method(callee) = callee else {
                             // Object.<init>: pop `this`, nothing to do.
                             if r.pop() == 0 {
-                                fail!(npe("Cannot invoke \"Object.<init>()\""));
+                                fail!(null_pointer(&cls, &m, pc));
                             }
                             pc += 3;
                             continue;
                         };
                         let this = r.s[r.sp - callee.arg_slots] as Ref;
                         if this == 0 {
-                            fail!(npe(&invoke_message(&cls, index)));
+                            fail!(null_pointer(&cls, &m, pc));
                         }
                         let rc = self.heap.get::<u32>(this, object::CLASS);
                         let e =
@@ -895,7 +907,7 @@ impl Vm {
                             r.pop() as Ref
                         };
                         if base == 0 {
-                            fail!(npe(&field_message("read", &cls, index)));
+                            fail!(null_pointer(&cls, &m, pc));
                         }
                         let v =
                             object::load(&self.heap, base, f.offset, f.kind);
@@ -940,7 +952,7 @@ impl Vm {
                             r.pop() as Ref
                         };
                         if base == 0 {
-                            fail!(npe(&field_message("assign", &cls, index)));
+                            fail!(null_pointer(&cls, &m, pc));
                         }
                         object::store(
                             &mut self.heap,
@@ -952,6 +964,15 @@ impl Vm {
                         pc += 3;
                     }
 
+                    // JVMS 6.5 athrow: throw the object on top of the stack
+                    // (exception.rs finds the handler).
+                    op::ATHROW => {
+                        let ex = r.pop() as Ref;
+                        if ex == 0 {
+                            fail!(null_pointer(&cls, &m, pc));
+                        }
+                        fail!(Abort::thrown(ex));
+                    }
                     // JVMS 6.5 checkcast and instanceof: null passes the
                     // first and fails the second.
                     op::CHECKCAST | op::INSTANCEOF => {
@@ -1029,7 +1050,7 @@ impl Vm {
                     op::ARRAYLENGTH => {
                         let a = r.pop() as Ref;
                         if a == 0 {
-                            fail!(npe("Cannot read the array length"));
+                            fail!(null_pointer(&cls, &m, pc));
                         }
                         let n = self.heap.get::<i32>(a, object::LENGTH);
                         r.push_i(n);
@@ -1038,7 +1059,10 @@ impl Vm {
                     op::IALOAD..=op::SALOAD => {
                         let i = r.pop_i();
                         let a = r.pop() as Ref;
-                        let kind = check!(self.element_kind(a, opcode, true));
+                        if a == 0 {
+                            fail!(null_pointer(&cls, &m, pc));
+                        }
+                        let kind = self.element_kind(a, opcode, true);
                         let off = check!(self.element(a, i, kind));
                         let v = object::load(&self.heap, a, off, kind);
                         if kind.slots() == 2 {
@@ -1055,7 +1079,10 @@ impl Vm {
                         };
                         let i = r.pop_i();
                         let a = r.pop() as Ref;
-                        let kind = check!(self.element_kind(a, opcode, false));
+                        if a == 0 {
+                            fail!(null_pointer(&cls, &m, pc));
+                        }
+                        let kind = self.element_kind(a, opcode, false);
                         let off = check!(self.element(a, i, kind));
                         if opcode == op::AASTORE {
                             check!(self.store_check(a, v as Ref));
@@ -1128,7 +1155,7 @@ impl Vm {
                 continue;
             };
             let top = lp + m.max_locals + m.max_stack;
-            if top > STACK_SLOTS {
+            if top > STACK_SLOTS || frames.len() >= MAX_FRAMES {
                 let e = "java.lang.StackOverflowError";
                 return Err(Abort::exception(e, ""));
             }
@@ -1206,7 +1233,7 @@ impl Vm {
     }
 
     /// `new`: an instance of `id`, its fields zero, its header written.
-    fn new_object(&mut self, id: ClassId) -> Result<Ref, Abort> {
+    pub(crate) fn new_object(&mut self, id: ClassId) -> Result<Ref, Abort> {
         let c = &self.classes[id];
         if c.array.is_some() || c.access() & ABSTRACT_OR_INTERFACE != 0 {
             let e = "java.lang.InstantiationError";
@@ -1261,12 +1288,7 @@ impl Vm {
 
     /// The element kind an array load or store moves. baload and bastore
     /// serve byte and boolean arrays both, so they ask the array.
-    fn element_kind(
-        &self,
-        a: Ref,
-        opcode: u8,
-        load: bool,
-    ) -> Result<Kind, Abort> {
+    fn element_kind(&self, a: Ref, opcode: u8, load: bool) -> Kind {
         let i = if load {
             opcode - op::IALOAD
         } else {
@@ -1282,20 +1304,11 @@ impl Vm {
             Kind::Char,
             Kind::Short,
         ][usize::from(i)];
-        if a == 0 {
-            let what = match kind {
-                Kind::Ref => "object",
-                Kind::Byte => "byte/boolean",
-                k => type_name(k),
-            };
-            let verb = if load { "load from" } else { "store to" };
-            return Err(npe(&format!("Cannot {verb} {what} array")));
-        }
         if kind == Kind::Byte {
             let class = self.heap.get::<u32>(a, object::CLASS) as usize;
-            return Ok(self.classes[class].array.map_or(kind, |a| a.elem));
+            return self.classes[class].array.map_or(kind, |a| a.elem);
         }
-        Ok(kind)
+        kind
     }
 
     /// The offset of element `i` of array `a`, after the bounds check.
@@ -1327,14 +1340,19 @@ impl Vm {
         ))
     }
 
-    fn call_native(&mut self, m: &Method, args: &[u64]) -> Result<u64, Abort> {
+    fn call_native(
+        &mut self,
+        m: &Method,
+        frames: &[Frame],
+        args: &[u64],
+    ) -> Result<u64, Abort> {
         // JVMS 5.6: a native method with no implementation to bind to
         // throws UnsatisfiedLinkError when it is called.
         let f = m.native.ok_or_else(|| {
             let e = "java.lang.UnsatisfiedLinkError";
             Abort::exception(e, format!("'{}'", m.java_name()))
         })?;
-        f(self, args)
+        f(self, frames, args)
     }
 }
 
@@ -1358,55 +1376,16 @@ fn not_implemented(c: &Class, iface: &Class) -> Abort {
     Abort::exception("java.lang.IncompatibleClassChangeError", msg)
 }
 
-/// `Cannot invoke "Animal.sound()"`: JEP 358's description of an invoke
-/// on null, with HotSpot's way of naming the method (bytecodeUtils.cpp:
-/// the class named in the constant pool, java.lang. dropped from Object
-/// and String, the parameter types in Java syntax).
-fn invoke_message(cls: &Class, index: u16) -> String {
-    let (c, n, d) = cls.member_ref(index).unwrap_or(("?", "?", "()V"));
-    let short = |s: String| match s.as_str() {
-        "java.lang.Object" => "Object".to_string(),
-        "java.lang.String" => "String".to_string(),
-        _ => s,
-    };
-    let params: Vec<String> = classfile::descriptor::method(d)
-        .map(|d| d.params.iter().map(|t| short(t.to_string())).collect())
-        .unwrap_or_default();
-    let c = short(c.replace('/', "."));
-    format!("Cannot invoke \"{c}.{n}({})\"", params.join(", "))
-}
-
-/// A NullPointerException with the first half of the message JEP 358
-/// gives it; chapter 7 adds the second ("because ... is null").
-fn npe(msg: &str) -> Abort {
+/// The NullPointerException the instruction at `pc` throws, with JEP
+/// 358's message (npe.rs).
+fn null_pointer(cls: &Class, m: &Method, pc: usize) -> Abort {
+    let msg = npe::message(cls, m, pc).unwrap_or_default();
     Abort::exception("java.lang.NullPointerException", msg)
-}
-
-/// `Cannot read field "x"`, for getfield on null.
-fn field_message(verb: &str, cls: &Class, index: u16) -> String {
-    let name = cls.member_ref(index).map_or("?", |(_, n, _)| n);
-    format!("Cannot {verb} field \"{name}\"")
-}
-
-/// Java's name for a primitive type, for messages.
-fn type_name(k: Kind) -> &'static str {
-    match k {
-        Kind::Boolean => "boolean",
-        Kind::Byte => "byte",
-        Kind::Char => "char",
-        Kind::Short => "short",
-        Kind::Int => "int",
-        Kind::Float => "float",
-        Kind::Long => "long",
-        Kind::Double => "double",
-        Kind::Ref => "object",
-    }
 }
 
 /// The chapter that implements an instruction cortado leaves out.
 fn chapter_of(opcode: u8) -> u32 {
     match opcode {
-        op::ATHROW => 7,
         op::INVOKEDYNAMIC => 11,
         op::MONITORENTER | op::MONITOREXIT => 15,
         // jsr and ret: not allowed in class files since version 51

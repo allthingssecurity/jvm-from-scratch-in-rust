@@ -30,6 +30,9 @@ pub struct Trace {
     pub vtable: bool,
     /// `-Xtrace:nest`: nest hosts, like `-Xlog:class+nestmates=trace`.
     pub nest: bool,
+    /// `-Xtrace:exceptions`: exceptions thrown and caught, frame by frame,
+    /// like `-Xlog:exceptions=info`.
+    pub exceptions: bool,
 }
 
 impl Trace {
@@ -44,6 +47,7 @@ impl Trace {
                 "heap" => t.heap = true,
                 "vtable" => t.vtable = true,
                 "nest" => t.nest = true,
+                "exceptions" => t.exceptions = true,
                 _ => return None,
             }
         }
@@ -60,6 +64,12 @@ pub struct Vm {
     class_path: ClassPath,
     pub(crate) heap: Heap,
     pub trace: Trace,
+    /// Where the stand-in java.lang.Throwable keeps its fields, once it
+    /// is loaded (exception.rs).
+    pub(crate) throwable: Option<crate::exception::Fields>,
+    /// The texts of exception messages: Throwable's `message` field holds
+    /// a number into this table until chapter 10 brings Strings.
+    pub(crate) messages: Vec<String>,
 }
 
 fn icce(msg: String) -> Abort {
@@ -79,6 +89,8 @@ impl Vm {
             class_path,
             heap: Heap::new(heap_size),
             trace,
+            throwable: None,
+            messages: Vec::new(),
         }
     }
 
@@ -168,6 +180,9 @@ impl Vm {
         }
         if self.trace.vtable {
             self.print_tables(id);
+        }
+        if name == "java/lang/Throwable" {
+            self.find_throwable_fields(id);
         }
         Ok(id)
     }

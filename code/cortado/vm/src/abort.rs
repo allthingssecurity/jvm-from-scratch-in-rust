@@ -1,11 +1,12 @@
-//! What stops a Java program in cortado before chapter 7 can throw.
+//! What goes wrong while cortado runs a Java program.
 //!
-//! When the JVMS says "throw ArithmeticException", a JVM throws it and the
-//! program may catch it. cortado has no exceptions until chapter 7, so for
-//! now each such case ends the program with an `Abort` that names the
-//! exception HotSpot would throw, with HotSpot's message, and the stack of
-//! Java frames it happened in. A case cortado does not implement yet is an
-//! `Abort` too, one that names the chapter that implements it.
+//! When the JVMS says "throw ArithmeticException", the VM code that finds
+//! the problem returns an `Abort` of kind `Exception`, naming the class and
+//! HotSpot's message. Since chapter 7 the interpreter turns it into a Java
+//! object and throws it (exception.rs); an exception no frame catches comes
+//! back as kind `Thrown`. A case cortado does not implement yet is an
+//! `Abort` that names the chapter that implements it, and stops the VM.
+use crate::heap::Ref;
 use std::fmt;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,12 +29,23 @@ pub enum Kind {
     Exception(&'static str, String),
     /// Something cortado does not do yet, and the chapter that adds it.
     Unsupported(String, u32),
+    /// A Java exception that no frame caught: the thread is over.
+    Thrown(Ref),
 }
 
 impl Abort {
     pub fn exception(class: &'static str, message: impl Into<String>) -> Abort {
         Abort {
             kind: Kind::Exception(class, message.into()),
+            stack: Vec::new(),
+            depth: 0,
+        }
+    }
+
+    /// athrow of the exception object `r`.
+    pub fn thrown(r: Ref) -> Abort {
+        Abort {
+            kind: Kind::Thrown(r),
             stack: Vec::new(),
             depth: 0,
         }
@@ -51,7 +63,7 @@ impl Abort {
     pub fn exception_class(&self) -> Option<&'static str> {
         match self.kind {
             Kind::Exception(c, _) => Some(c),
-            Kind::Unsupported(..) => None,
+            _ => None,
         }
     }
 }
@@ -71,6 +83,7 @@ impl fmt::Display for Abort {
             Kind::Unsupported(what, ch) => {
                 write!(f, "{what} is not implemented yet (chapter {ch})")
             }
+            Kind::Thrown(r) => write!(f, "an exception (object at {r})"),
         }?;
         for frame in self.stack.iter().take(SHOWN) {
             write!(f, "\n\tat {frame}")?;
