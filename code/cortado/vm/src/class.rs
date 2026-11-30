@@ -48,7 +48,22 @@ pub struct Class {
     /// The class file; None for an array class, which has none.
     pub file: Option<ClassFile>,
     pub super_class: Option<ClassId>,
+    /// Its direct superinterfaces, loaded with it (JVMS 5.3.5 step 3).
+    pub interfaces: Vec<ClassId>,
+    /// Every superinterface, direct or not, each once: for a class, its
+    /// superclass's first. Each interface comes after its own supers.
+    pub all_interfaces: Vec<ClassId>,
     pub methods: Vec<Rc<Method>>,
+    /// The method invokevirtual selects for each vtable index; a
+    /// subclass keeps its superclass's entries at the same indexes.
+    pub vtable: Vec<Rc<Method>>,
+    /// For each interface the class implements, the method invokeinterface
+    /// selects for each of that interface's methods.
+    pub itable: Vec<Itable>,
+    /// Its nest host (JVMS 5.4.4), found the first time access control
+    /// needs it, and why it is its own host if the NestHost attribute
+    /// named another class that did not accept it.
+    pub(crate) nest_host: OnceCell<(ClassId, Option<String>)>,
     /// The fields this class declares, with their offsets: instance
     /// fields in each object, static fields in the block at `statics`.
     pub fields: Vec<Field>,
@@ -99,10 +114,26 @@ pub struct Array {
     pub component: Option<ClassId>,
 }
 
+/// One interface's part of a class's itable: the selected method for
+/// each of the interface's own methods, in the order of
+/// `Class::itable_methods`.
+pub struct Itable {
+    pub interface: ClassId,
+    pub methods: Vec<Rc<Method>>,
+}
+
 /// What a constant pool entry resolved to.
 #[derive(Clone)]
 pub(crate) enum Entry {
+    /// A method called directly: invokestatic, invokespecial, and
+    /// invokevirtual or invokeinterface of a private method.
     Method(Rc<Method>),
+    /// invokevirtual: the resolved method and its vtable index.
+    Virtual(Rc<Method>, usize),
+    /// invokeinterface: the resolved method, the interface the
+    /// instruction names, and the method's index in its own interface's
+    /// part of an itable (None for a private method, called directly).
+    Interface(Rc<Method>, ClassId, Option<usize>),
     /// java.lang.Object's constructor, which does nothing. Chapter 10
     /// loads the real Object and runs its real `<init>`.
     ObjectInit,
@@ -137,6 +168,11 @@ pub struct Method {
     pub ret_slots: usize,
     /// The Rust function behind a native method, if cortado has one.
     pub native: Option<Native>,
+    /// For a method the VM made because a class inherits two default
+    /// methods and neither is more specific: the message of the
+    /// IncompatibleClassChangeError a call throws. (HotSpot makes the
+    /// same kind of method and calls it an overpass.)
+    pub conflict: Option<String>,
 }
 
 impl Method {
@@ -146,6 +182,47 @@ impl Method {
 
     pub fn is_native(&self) -> bool {
         self.access & access::NATIVE != 0
+    }
+
+    pub fn is_private(&self) -> bool {
+        self.access & access::PRIVATE != 0
+    }
+
+    pub fn is_abstract(&self) -> bool {
+        self.access & access::ABSTRACT != 0
+    }
+
+    /// An instance method that a subclass can override and invokevirtual
+    /// can select: not static, not private, not a constructor.
+    pub fn is_virtual(&self) -> bool {
+        !self.is_static() && !self.is_private() && self.name != "<init>"
+    }
+
+    /// The run-time package (JVMS 5.3): with one class loader, the part
+    /// of the class name before its last slash.
+    pub fn package(&self) -> &str {
+        package(&self.class_name)
+    }
+
+    /// The method a class gets when it inherits two default methods for
+    /// `name desc` and neither is more specific (JVMS 5.4.6): calling it
+    /// throws IncompatibleClassChangeError with `msg`.
+    pub fn conflict(c: &Class, name: &str, desc: &str, msg: String) -> Method {
+        let d = descriptor::method(desc);
+        Method {
+            class: c.id,
+            class_name: c.name.as_str().into(),
+            name: name.to_string(),
+            descriptor: desc.to_string(),
+            access: access::PUBLIC | access::SYNTHETIC,
+            max_stack: 0,
+            max_locals: 0,
+            code: Box::default(),
+            arg_slots: d.as_ref().map_or(0, |d| d.param_slots()) + 1,
+            ret_slots: d.and_then(|d| d.ret).map_or(0, |t| t.slots()),
+            native: None,
+            conflict: Some(msg),
+        }
     }
 
     /// `Fib.fib(I)I`, for traces; natives say so.
@@ -159,6 +236,11 @@ impl Method {
     pub fn java_name(&self) -> String {
         java_signature(&self.class_name, &self.name, &self.descriptor)
     }
+}
+
+/// `p1/Base` is in package `p1`; `Base` in the unnamed package, "".
+pub fn package(class: &str) -> &str {
+    class.rfind('/').map_or("", |i| &class[..i])
 }
 
 /// `'int Fib.fib(int)'`-style names, as in HotSpot's NoSuchMethodError.
@@ -180,6 +262,7 @@ impl Class {
         id: ClassId,
         file: ClassFile,
         super_class: Option<ClassId>,
+        interfaces: Vec<ClassId>,
         super_end: usize,
     ) -> Result<Class, Abort> {
         let name = file.name().to_string();
@@ -196,7 +279,12 @@ impl Class {
             name,
             file: Some(file),
             super_class,
+            interfaces,
+            all_interfaces: Vec::new(),
             methods,
+            vtable: Vec::new(),
+            itable: Vec::new(),
+            nest_host: OnceCell::new(),
             fields,
             fields_end,
             instance_size: fields_end.next_multiple_of(8),
@@ -216,7 +304,12 @@ impl Class {
             name: name.to_string(),
             file: None,
             super_class: None,
+            interfaces: Vec::new(),
+            all_interfaces: Vec::new(),
             methods: Vec::new(),
+            vtable: Vec::new(),
+            itable: Vec::new(),
+            nest_host: OnceCell::new(),
             fields: Vec::new(),
             fields_end: object::HEADER,
             instance_size: 0,
@@ -241,6 +334,33 @@ impl Class {
 
     pub fn is_interface(&self) -> bool {
         self.file.as_ref().is_some_and(|f| f.is_interface())
+    }
+
+    pub fn is_abstract(&self) -> bool {
+        self.access() & access::ABSTRACT != 0
+    }
+
+    pub fn package(&self) -> &str {
+        package(&self.name)
+    }
+
+    /// The methods an interface puts in an itable: its instance methods,
+    /// abstract or default, but not private ones, which are called
+    /// directly. A method's position here is its itable index.
+    pub fn itable_methods(&self) -> impl Iterator<Item = &Rc<Method>> {
+        self.methods.iter().filter(|m| m.is_virtual())
+    }
+
+    /// `abstract class`, `interface` or `class`, as HotSpot's messages
+    /// call them.
+    pub fn kind(&self) -> &'static str {
+        if self.is_interface() {
+            "interface"
+        } else if self.is_abstract() {
+            "abstract class"
+        } else {
+            "class"
+        }
     }
 
     /// The field this class declares with this name and descriptor.
@@ -278,6 +398,34 @@ impl Class {
         };
         let (name, desc) = pool.name_and_type(nat)?;
         Some((pool.class_name(class)?, name, desc))
+    }
+
+    /// Whether constant pool entry `index` is an InterfaceMethodref.
+    pub fn is_interface_ref(&self, index: u16) -> bool {
+        let pool = self.pool();
+        matches!(pool.get(index), Some(Constant::InterfaceMethodref { .. }))
+    }
+
+    /// The class its NestHost attribute names (JVMS 4.7.28), if any.
+    pub fn nest_host_name(&self) -> Option<&str> {
+        let file = self.file.as_ref()?;
+        file.attributes.iter().find_map(|a| match a {
+            Attribute::NestHost(i) => file.pool.class_name(*i),
+            _ => None,
+        })
+    }
+
+    /// Whether its NestMembers attribute (JVMS 4.7.29) lists `name`.
+    pub fn lists_nest_member(&self, name: &str) -> bool {
+        let Some(file) = self.file.as_ref() else {
+            return false;
+        };
+        file.attributes.iter().any(|a| match a {
+            Attribute::NestMembers(v) => {
+                v.iter().any(|&i| file.pool.class_name(i) == Some(name))
+            }
+            _ => false,
+        })
     }
 }
 
@@ -360,5 +508,6 @@ fn method(
         descriptor,
         access: m.access,
         native,
+        conflict: None,
     })
 }

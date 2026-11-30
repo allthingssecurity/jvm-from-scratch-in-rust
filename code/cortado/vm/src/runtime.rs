@@ -2,11 +2,13 @@
 //! classes, fields and methods, and the entry point that runs `main`.
 use crate::abort::Abort;
 use crate::class::{
-    Array, Class, ClassId, ClassPath, Entry, FieldRef, Method, java_signature,
+    Array, Class, ClassId, ClassPath, Entry, Field, FieldRef, Method,
+    java_signature,
 };
 use crate::heap::Heap;
 use crate::interp::{Frame, STACK_SLOTS, Thread};
 use crate::object::{self, Kind};
+use crate::op;
 use classfile::ClassFile;
 use classfile::descriptor::{self, FieldType};
 use std::collections::HashMap;
@@ -24,6 +26,10 @@ pub struct Trace {
     pub layout: bool,
     /// `-Xtrace:heap`: how full the heap is when the program ends.
     pub heap: bool,
+    /// `-Xtrace:vtable`: each class's vtable and itable.
+    pub vtable: bool,
+    /// `-Xtrace:nest`: nest hosts, like `-Xlog:class+nestmates=trace`.
+    pub nest: bool,
 }
 
 impl Trace {
@@ -36,6 +42,8 @@ impl Trace {
                 "call" => t.call = true,
                 "layout" => t.layout = true,
                 "heap" => t.heap = true,
+                "vtable" => t.vtable = true,
+                "nest" => t.nest = true,
                 _ => return None,
             }
         }
@@ -52,6 +60,10 @@ pub struct Vm {
     class_path: ClassPath,
     pub(crate) heap: Heap,
     pub trace: Trace,
+}
+
+fn icce(msg: String) -> Abort {
+    Abort::exception("java.lang.IncompatibleClassChangeError", msg)
 }
 
 /// What a full heap throws, with HotSpot's message.
@@ -108,10 +120,35 @@ impl Vm {
             None | Some("java/lang/Object") => None,
             Some(s) => Some(self.load(s)?),
         };
+        // JVMS 5.3.5 step 3: the superclass must not be an interface, and
+        // the direct superinterfaces, loaded next, must be interfaces.
+        let me = name.replace('/', ".");
+        if let Some(s) = super_class.filter(|&s| self.classes[s].is_interface())
+        {
+            let s = self.classes[s].name.replace('/', ".");
+            let msg = format!("class {me} has interface {s} as super class");
+            return Err(icce(msg));
+        }
+        let mut interfaces = Vec::new();
+        for &i in &file.interfaces {
+            let iname = file.pool.class_name(i).unwrap_or("");
+            let id = self.load(iname)?;
+            if !self.classes[id].is_interface() {
+                let i = iname.replace('/', ".");
+                let msg = format!(
+                    "class {me} can not implement {i}, because it is not \
+                     an interface"
+                );
+                return Err(icce(msg));
+            }
+            interfaces.push(id);
+        }
         let super_end =
             super_class.map_or(object::HEADER, |s| self.classes[s].fields_end);
         let id = self.classes.len();
-        let mut class = Class::new(id, file, super_class, super_end)?;
+        let mut class =
+            Class::new(id, file, super_class, interfaces, super_end)?;
+        self.link_methods(&mut class);
         if class.static_size > 0 {
             class.statics = self
                 .heap
@@ -128,6 +165,9 @@ impl Vm {
         self.classes.push(Rc::new(class));
         if self.trace.layout {
             self.print_layout(id);
+        }
+        if self.trace.vtable {
+            self.print_tables(id);
         }
         Ok(id)
     }
@@ -178,15 +218,32 @@ impl Vm {
             return Err(Abort::exception("java.lang.VerifyError", e));
         };
         let id = self.load(name)?;
+        self.check_class_access(from, id)?;
         let _ = from.cache[usize::from(index)].set(Entry::Class(id));
         Ok(id)
     }
 
+    /// The type checkcast and instanceof test against (JVMS 5.4.3.1):
+    /// None for java.lang.Object, which every reference is and which
+    /// cortado cannot load before chapter 10.
+    pub(crate) fn resolve_type(
+        &mut self,
+        from: &Class,
+        index: u16,
+    ) -> Result<Option<ClassId>, Abort> {
+        if let Some(Entry::Class(id)) = from.cache[usize::from(index)].get() {
+            return Ok(Some(*id));
+        }
+        if from.pool().class_name(index) == Some("java/lang/Object") {
+            return Ok(None);
+        }
+        self.resolve_class(from, index).map(Some)
+    }
+
     /// JVMS 5.4.3.2, field resolution: the field in the class the Fieldref
-    /// names, or in the nearest superclass that declares it. (Fields of
-    /// superinterfaces come with interfaces, chapter 6.) The interpreter
-    /// caches the result, for a static field only once its class is
-    /// initialized.
+    /// names, else in its superinterfaces, else in its superclass, each
+    /// searched the same way. The interpreter caches the result, for a
+    /// static field only once its class is initialized.
     pub(crate) fn resolve_field(
         &mut self,
         from: &Class,
@@ -197,17 +254,11 @@ impl Vm {
             let e = format!("constant pool index {index} is not a Fieldref");
             return Err(Abort::exception("java.lang.VerifyError", e));
         };
-        let mut id = self.load(class)?;
-        let (owner, f) = loop {
-            let c = &self.classes[id];
-            if let Some(f) = c.field(name, desc) {
-                break (id, f);
-            }
-            id = c.super_class.ok_or_else(|| {
-                let e = "java.lang.NoSuchFieldError";
-                Abort::exception(e, name.to_string())
-            })?;
-        };
+        let id = self.load(class)?;
+        let (owner, f) = self.find_field(id, name, desc).ok_or_else(|| {
+            let e = "java.lang.NoSuchFieldError";
+            Abort::exception(e, name.to_string())
+        })?;
         if f.is_static() != is_static {
             let which = if is_static { "static" } else { "non-static" };
             let msg = format!("Expected {which} field {class}.{name}");
@@ -222,16 +273,33 @@ impl Vm {
         })
     }
 
-    /// JVMS 5.4.3.3, method resolution, for invokestatic: load the class
-    /// the Methodref names, then look for the method in it and in its
-    /// superclasses. The interpreter caches the result once the method's
-    /// class is initialized.
+    /// JVMS 5.4.3.2's search order: the class, its direct superinterfaces
+    /// (each searched the same way), then its superclass.
+    fn find_field(
+        &self,
+        id: ClassId,
+        name: &str,
+        desc: &str,
+    ) -> Option<(ClassId, &Field)> {
+        let c = &self.classes[id];
+        if let Some(f) = c.field(name, desc) {
+            return Some((id, f));
+        }
+        c.interfaces
+            .iter()
+            .find_map(|&i| self.find_field(i, name, desc))
+            .or_else(|| self.find_field(c.super_class?, name, desc))
+    }
+
+    /// Method resolution for invokestatic (JVMS 5.4.3.3 for a class,
+    /// 5.4.3.4 for a static interface method). The interpreter caches the
+    /// result once the method's class is initialized.
     pub(crate) fn resolve_static(
         &mut self,
         from: &Class,
         index: u16,
     ) -> Result<Rc<Method>, Abort> {
-        let m = self.resolve_method(from, index)?;
+        let (m, _) = self.resolve_method(from, index, op::INVOKESTATIC)?;
         if !m.is_static() {
             let msg = format!("Expected static method '{}'", m.java_name());
             let e = "java.lang.IncompatibleClassChangeError";
@@ -240,48 +308,9 @@ impl Vm {
         Ok(m)
     }
 
-    /// invokespecial, for constructors only in this chapter: `<init>` of
-    /// one of our classes, or java.lang.Object's, which does nothing.
-    /// super.m() and private methods arrive with chapter 6.
-    pub(crate) fn resolve_special(
-        &mut self,
-        from: &Class,
-        index: u16,
-    ) -> Result<Entry, Abort> {
-        let entry = match from.member_ref(index) {
-            Some(("java/lang/Object", "<init>", "()V")) => Entry::ObjectInit,
-            Some((_, "<init>", _)) => {
-                let m = self.resolve_method(from, index)?;
-                Entry::Method(m)
-            }
-            _ => {
-                let e = "invokespecial of a method other than <init>";
-                return Err(Abort::unsupported(e, 6));
-            }
-        };
-        let _ = from.cache[usize::from(index)].set(entry.clone());
-        Ok(entry)
-    }
-
-    fn resolve_method(
-        &mut self,
-        from: &Class,
-        index: u16,
-    ) -> Result<Rc<Method>, Abort> {
-        let Some((class, name, desc)) = from.member_ref(index) else {
-            let e = format!("constant pool index {index} is not a Methodref");
-            return Err(Abort::exception("java.lang.VerifyError", e));
-        };
-        let id = self.load(class)?;
-        self.find_method(id, name, desc).ok_or_else(|| {
-            let sig = java_signature(class, name, desc);
-            Abort::exception("java.lang.NoSuchMethodError", format!("'{sig}'"))
-        })
-    }
-
     /// The method `name desc` in class `id` or the nearest superclass
     /// that declares it (JVMS 5.4.3.3 step 2).
-    fn find_method(
+    pub(crate) fn find_method(
         &self,
         mut id: ClassId,
         name: &str,
@@ -293,45 +322,6 @@ impl Vm {
                 return Some(m.clone());
             }
             id = c.super_class?;
-        }
-    }
-
-    /// Whether a value of class `from` may be stored where class `to` is
-    /// expected (JVMS 6.5 aastore's rules); `to` None is Object.
-    pub(crate) fn assignable(
-        &self,
-        from: ClassId,
-        to: Option<ClassId>,
-    ) -> Result<bool, Abort> {
-        let Some(to) = to else { return Ok(true) };
-        if from == to {
-            return Ok(true);
-        }
-        let (f, t) = (&self.classes[from], &self.classes[to]);
-        match (f.array, t.array) {
-            // An array of S fits an array of T if S's references fit T's.
-            (Some(a), Some(b)) => match (a.elem, b.elem) {
-                (Kind::Ref, Kind::Ref) => match (a.component, b.component) {
-                    (_, None) => Ok(true),
-                    (None, Some(_)) => Ok(false),
-                    (Some(x), y) => self.assignable(x, y),
-                },
-                _ => Ok(false),
-            },
-            (None, None) if t.is_interface() => {
-                Err(Abort::unsupported("a store check against an interface", 6))
-            }
-            (None, None) => {
-                let mut c = f.super_class;
-                while let Some(id) = c {
-                    if id == to {
-                        return Ok(true);
-                    }
-                    c = self.classes[id].super_class;
-                }
-                Ok(false)
-            }
-            _ => Ok(false),
         }
     }
 

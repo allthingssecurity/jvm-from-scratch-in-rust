@@ -1,17 +1,24 @@
 //! Interpreter tests on class files assembled by hand, so they need no
 //! JDK: a class `T` whose static methods hold the bytecode under test.
 //! The Java programs compared with HotSpot are in code/ch04-interpreter.
-use crate::{Abort, ClassPath, Kind, Trace, Vm};
+use crate::{Abort, ClassId, ClassPath, Kind, Trace, Vm};
 use std::path::PathBuf;
 
-/// A tiny class file assembler: a constant pool and static methods.
+/// A tiny class file assembler: a constant pool and methods.
 struct Asm {
+    name: String,
+    access: u16,
     pool: Vec<Vec<u8>>,
     methods: Vec<Vec<u8>>,
+    /// Pool indexes of the Class entries of the superinterfaces.
+    interfaces: Vec<u16>,
 }
 
+const PUBLIC: u16 = 0x0001;
 const STATIC: u16 = 0x0008;
 const NATIVE: u16 = 0x0100;
+const INTERFACE: u16 = 0x0200;
+const ABSTRACT: u16 = 0x0400;
 
 fn u2(v: u16) -> [u8; 2] {
     v.to_be_bytes()
@@ -19,16 +26,42 @@ fn u2(v: u16) -> [u8; 2] {
 
 impl Asm {
     fn new() -> Asm {
+        Asm::class(0x0021, "T", "java/lang/Object", &[])
+    }
+
+    /// A class or interface with this access, name, superclass and
+    /// superinterfaces, and no methods yet.
+    fn class(access: u16, name: &str, sup: &str, interfaces: &[&str]) -> Asm {
         let mut a = Asm {
+            name: name.to_string(),
+            access,
             pool: Vec::new(),
             methods: Vec::new(),
+            interfaces: Vec::new(),
         };
-        a.utf8("T"); // #1
-        a.entry(&[7, 0, 1]); // #2 Class T
-        a.utf8("java/lang/Object"); // #3
-        a.entry(&[7, 0, 3]); // #4 Class java/lang/Object
+        a.utf8(name); // #1
+        a.entry(&[7, 0, 1]); // #2 Class (this class)
+        a.utf8(sup); // #3
+        a.entry(&[7, 0, 3]); // #4 Class (superclass)
         a.utf8("Code"); // #5
+        for i in interfaces {
+            let n = a.utf8(i);
+            let c = a.entry(&[7, (n >> 8) as u8, n as u8]);
+            a.interfaces.push(c);
+        }
         a
+    }
+
+    /// An instance method returning the int constant `v` (-1 to 5), or
+    /// an abstract one if `v` is None.
+    fn returns(&mut self, access: u16, name: &str, v: Option<i32>) {
+        match v {
+            Some(v) => {
+                let code = [0x03 + v as u8, 0xac]; // iconst_<v>; ireturn
+                self.method(access, name, "()I", Some((1, 1, &code)));
+            }
+            None => self.method(access | ABSTRACT, name, "()I", None),
+        }
     }
 
     fn entry(&mut self, bytes: &[u8]) -> u16 {
@@ -97,10 +130,13 @@ impl Asm {
         for e in &self.pool {
             b.extend(e);
         }
-        b.extend(u2(0x0021)); // public super
+        b.extend(u2(self.access));
         b.extend(u2(2)); // this_class
         b.extend(u2(4)); // super_class
-        b.extend(u2(0)); // interfaces
+        b.extend(u2(self.interfaces.len() as u16));
+        for &i in &self.interfaces {
+            b.extend(u2(i));
+        }
         b.extend(u2(0)); // fields
         b.extend(u2(self.methods.len() as u16));
         for m in &self.methods {
@@ -113,13 +149,22 @@ impl Asm {
     /// Writes T.class to a directory of its own and returns a VM that
     /// loads from there.
     fn vm(&self, test: &str) -> Vm {
-        let dir: PathBuf = std::env::temp_dir()
-            .join(format!("cortado-{test}-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("T.class"), self.bytes()).unwrap();
-        let cp = ClassPath::parse(dir.to_str().unwrap());
-        Vm::new(cp, Trace::default(), 1 << 20)
+        vm_of(&[self], test)
     }
+}
+
+/// Writes the classes to a directory of their own and returns a VM that
+/// loads from there.
+fn vm_of(classes: &[&Asm], test: &str) -> Vm {
+    let dir: PathBuf = std::env::temp_dir()
+        .join(format!("cortado-{test}-{}", std::process::id()));
+    for c in classes {
+        let file = dir.join(format!("{}.class", c.name));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, c.bytes()).unwrap();
+    }
+    let cp = ClassPath::parse(dir.to_str().unwrap());
+    Vm::new(cp, Trace::default(), 1 << 20)
 }
 
 fn int(v: Result<u64, Abort>) -> i32 {
@@ -299,4 +344,110 @@ fn a_full_heap_is_out_of_memory() {
     let want =
         Kind::Exception("java.lang.OutOfMemoryError", "Java heap space".into());
     assert_eq!(e.kind, want);
+}
+
+/// The vtable of a class as "Class.method" strings.
+fn vtable(vm: &mut Vm, name: &str) -> Vec<String> {
+    let id = vm.load(name).unwrap();
+    let c = vm.class(id);
+    c.vtable
+        .iter()
+        .map(|m| match &m.conflict {
+            Some(msg) => msg.clone(),
+            None => format!("{}.{}", m.class_name, m.name),
+        })
+        .collect()
+}
+
+#[test]
+fn a_subclass_keeps_the_vtable_indexes() {
+    let mut a = Asm::class(0x21, "A", "java/lang/Object", &[]);
+    a.returns(PUBLIC, "m", Some(1));
+    a.returns(PUBLIC, "n", Some(2));
+    let mut b = Asm::class(0x21, "B", "A", &[]);
+    b.returns(PUBLIC, "k", Some(3));
+    b.returns(PUBLIC, "n", Some(4));
+    let mut vm = vm_of(&[&a, &b], "vtable");
+    assert_eq!(vtable(&mut vm, "A"), ["A.m", "A.n"]);
+    assert_eq!(vtable(&mut vm, "B"), ["A.m", "B.n", "B.k"]);
+}
+
+#[test]
+fn package_access_is_overridden_only_in_the_package() {
+    let mut a = Asm::class(0x21, "p/A", "java/lang/Object", &[]);
+    a.returns(0, "m", Some(1));
+    let mut b = Asm::class(0x21, "q/B", "p/A", &[]);
+    b.returns(0, "m", Some(2));
+    let mut c = Asm::class(0x21, "p/C", "q/B", &[]);
+    c.returns(0, "m", Some(3));
+    let mut vm = vm_of(&[&a, &b, &c], "package");
+    // q/B.m overrides nothing; p/C.m overrides p/A.m only.
+    assert_eq!(vtable(&mut vm, "q/B"), ["p/A.m", "q/B.m"]);
+    assert_eq!(vtable(&mut vm, "p/C"), ["p/C.m", "q/B.m"]);
+}
+
+#[test]
+fn defaults_the_most_specific_and_conflicts() {
+    let iface = PUBLIC | INTERFACE | ABSTRACT;
+    let mut l = Asm::class(iface, "L", "java/lang/Object", &[]);
+    l.returns(PUBLIC, "side", Some(1));
+    let mut r = Asm::class(iface, "R", "java/lang/Object", &[]);
+    r.returns(PUBLIC, "side", Some(2));
+    let mut s = Asm::class(iface, "S", "java/lang/Object", &["L"]);
+    s.returns(PUBLIC, "side", Some(3));
+    let mut x = Asm::class(iface, "X", "java/lang/Object", &[]);
+    x.returns(PUBLIC, "x", None);
+    let both = Asm::class(0x21, "Both", "java/lang/Object", &["L", "R"]);
+    let sub = Asm::class(0x21, "Sub", "java/lang/Object", &["L", "S"]);
+    let abs = Asm::class(0x421, "Abs", "java/lang/Object", &["X"]);
+    let mut vm = vm_of(&[&l, &r, &s, &x, &both, &sub, &abs], "defaults");
+    let conflict = "Conflicting default methods: L.side R.side";
+    assert_eq!(vtable(&mut vm, "Both"), [conflict]);
+    // S extends L, so S.side is the one maximally specific method.
+    assert_eq!(vtable(&mut vm, "Sub"), ["S.side"]);
+    // An abstract class gets an entry for the method it does not have.
+    assert_eq!(vtable(&mut vm, "Abs"), ["X.x"]);
+    let id = vm.load("Sub").unwrap();
+    let itable = &vm.class(id).itable;
+    let names: Vec<&str> = itable
+        .iter()
+        .map(|t| vm.class(t.interface).name.as_str())
+        .collect();
+    assert_eq!(names, ["L", "S"]);
+    assert!(itable.iter().all(|t| &*t.methods[0].class_name == "S"));
+}
+
+#[test]
+fn subtypes_of_classes_interfaces_and_arrays() {
+    let iface = PUBLIC | INTERFACE | ABSTRACT;
+    let i = Asm::class(iface, "I", "java/lang/Object", &[]);
+    let j = Asm::class(iface, "J", "java/lang/Object", &["I"]);
+    let a = Asm::class(0x21, "A", "java/lang/Object", &["J"]);
+    let b = Asm::class(0x21, "B", "A", &[]);
+    // A stand-in for the JDK's interface: arrays implement it (JLS 4.10.3).
+    let cl = Asm::class(iface, "java/lang/Cloneable", "java/lang/Object", &[]);
+    let mut vm = vm_of(&[&i, &j, &a, &b, &cl], "subtypes");
+    let mut id = |n: &str| -> ClassId { vm.load(n).unwrap() };
+    let names = [
+        "I",
+        "J",
+        "A",
+        "B",
+        "[LB;",
+        "[LI;",
+        "[[LA;",
+        "[Ljava/lang/Object;",
+        "[[I",
+        "[I",
+        "[J",
+        "java/lang/Cloneable",
+    ];
+    let ids: Vec<ClassId> = names.iter().map(|n| id(n)).collect();
+    let is = |s: usize, t: usize| vm.is_subtype(ids[s], Some(ids[t]));
+    assert!(is(3, 2) && is(3, 1) && is(3, 0) && is(1, 0)); // B A J I
+    assert!(!is(2, 3) && !is(0, 1));
+    assert!(is(4, 5) && !is(5, 4)); // B[] is an I[]
+    assert!(is(6, 7) && is(8, 7) && !is(9, 7)); // A[][], int[][]: Object[]
+    assert!(!is(9, 10) && !is(10, 9)); // int[] and long[]
+    assert!(is(9, 11) && is(4, 11) && !is(3, 11)); // arrays are Cloneable
 }

@@ -1,12 +1,12 @@
 //! cortado, the launcher: `cortado [-cp DIR:DIR] [-Xmx64m]
-//! [-Xtrace:class,call,layout,heap] CLASS`, the counterpart of `java`. It
-//! loads CLASS from the class path and runs its `main`.
+//! [-Xtrace:class,call,layout,heap,vtable,nest] CLASS`, the counterpart
+//! of `java`. It loads CLASS from the class path and runs its `main`.
 #![forbid(unsafe_code)]
 use std::process::ExitCode;
 use vm::{ClassPath, DEFAULT_HEAP, Kind, Trace, Vm};
 
 const USAGE: &str = "usage: cortado [-cp DIR[:DIR...]] [-XmxSIZE] \
-                     [-Xtrace:class,call,layout,heap] CLASS";
+                     [-Xtrace:class,call,layout,heap,vtable,nest] CLASS";
 
 /// `64m`, `512k`, `1g` or a number of bytes, as for `java -Xmx`; at
 /// least 64 bytes and at most 4 GB, what a 32-bit offset can address.

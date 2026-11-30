@@ -209,7 +209,52 @@ impl Vm {
                     }
                     r.s[done.lp] = v;
                     caller.sp = done.lp + $n;
-                    caller.pc += 3; // past its invoke, 3 bytes long
+                    caller.pc += invoke_len(caller.method.code[caller.pc]);
+                    continue 'frames;
+                }};
+            }
+            // Call `callee`, whose arguments (`this` first, if it has one)
+            // are the top slots of the operand stack; the invoke
+            // instruction is `$len` bytes long.
+            macro_rules! invoke {
+                ($callee:expr, $len:expr) => {{
+                    let callee: Rc<Method> = $callee;
+                    if self.trace.call {
+                        let indent = 2 * t.frames.len();
+                        eprintln!(
+                            "[call] {:indent$}{}",
+                            "",
+                            callee.full_name()
+                        );
+                    }
+                    let base = r.sp - callee.arg_slots;
+                    if callee.is_native() {
+                        let v =
+                            check!(self.call_native(&callee, &r.s[base..r.sp]));
+                        r.sp = base;
+                        match callee.ret_slots {
+                            0 => {}
+                            1 => r.push(v),
+                            _ => r.push2(v),
+                        }
+                        pc += $len;
+                        continue;
+                    }
+                    let top = base + callee.max_locals + callee.max_stack;
+                    if top > r.s.len() {
+                        let e = "java.lang.StackOverflowError";
+                        fail!(Abort::exception(e, ""));
+                    }
+                    t.frames.last_mut().expect("frame").pc = pc;
+                    let class = self.classes[callee.class].clone();
+                    t.frames.push(Frame {
+                        pc: 0,
+                        lp: base,
+                        sp: base + callee.max_locals,
+                        method: callee,
+                        class,
+                        initializer: false,
+                    });
                     continue 'frames;
                 }};
             }
@@ -729,98 +774,86 @@ impl Vm {
                                 m
                             }
                         };
-                        if self.trace.call {
-                            let indent = 2 * t.frames.len();
-                            eprintln!(
-                                "[call] {:indent$}{}",
-                                "",
-                                callee.full_name()
-                            );
-                        }
-                        // The arguments are the top arg_slots slots.
-                        let base = r.sp - callee.arg_slots;
-                        if callee.is_native() {
-                            let v = check!(
-                                self.call_native(&callee, &r.s[base..r.sp])
-                            );
-                            r.sp = base;
-                            match callee.ret_slots {
-                                0 => {}
-                                1 => r.push(v),
-                                _ => r.push2(v),
-                            }
-                            pc += 3;
-                            continue;
-                        }
-                        let top = base + callee.max_locals + callee.max_stack;
-                        if top > r.s.len() {
-                            let e = "java.lang.StackOverflowError";
-                            fail!(Abort::exception(e, ""));
-                        }
-                        t.frames.last_mut().expect("frame").pc = pc;
-                        let class = self.classes[callee.class].clone();
-                        t.frames.push(Frame {
-                            pc: 0,
-                            lp: base,
-                            sp: base + callee.max_locals,
-                            method: callee,
-                            class,
-                            initializer: false,
-                        });
-                        continue 'frames;
+                        invoke!(callee, 3)
                     }
-                    // Constructors only: chapter 6 does the rest.
+                    // JVMS 6.5 invokevirtual, invokeinterface: select the
+                    // method for the class of `this` (JVMS 5.4.6), through
+                    // the vtable or the itable loading built.
+                    op::INVOKEVIRTUAL | op::INVOKEINTERFACE => {
+                        let index = u2(code, pc + 1);
+                        let slot = &cls.cache[usize::from(index)];
+                        if slot.get().is_none() {
+                            check!(self.resolve_virtual(&cls, index, opcode));
+                        }
+                        let entry = slot.get().expect("resolved");
+                        let (Entry::Method(mr)
+                        | Entry::Virtual(mr, _)
+                        | Entry::Interface(mr, ..)) = entry
+                        else {
+                            unreachable!("an invoke resolves to a method")
+                        };
+                        let this = r.s[r.sp - mr.arg_slots] as Ref;
+                        if this == 0 {
+                            fail!(npe(&invoke_message(&cls, index)));
+                        }
+                        let rc = self.heap.get::<u32>(this, object::CLASS);
+                        let rc = &self.classes[rc as ClassId];
+                        let callee = match entry {
+                            Entry::Virtual(_, i) => &rc.vtable[*i],
+                            // JVMS 6.5: the class of `this` must implement
+                            // the interface the instruction names; the
+                            // method is in its own interface's itable part.
+                            Entry::Interface(_, named, at) => {
+                                let ok = *named == mr.class
+                                    || rc.all_interfaces.contains(named);
+                                let mut parts = rc.itable.iter();
+                                let part =
+                                    parts.find(|p| p.interface == mr.class);
+                                match (part, at) {
+                                    (Some(p), Some(i)) if ok => &p.methods[*i],
+                                    (Some(_), None) if ok => mr,
+                                    _ => fail!(not_implemented(
+                                        rc,
+                                        &self.classes[*named]
+                                    )),
+                                }
+                            }
+                            _ => mr,
+                        };
+                        if let Some(e) = self.not_callable(callee, mr, rc.id) {
+                            fail!(e);
+                        }
+                        let callee = callee.clone();
+                        let len = invoke_len(opcode);
+                        invoke!(callee, len)
+                    }
+                    // JVMS 6.5 invokespecial: constructors, private
+                    // methods, super.m() and I.super.m().
                     op::INVOKESPECIAL => {
                         let index = u2(code, pc + 1);
                         let callee = match cls.cache[usize::from(index)].get() {
                             Some(e) => e.clone(),
                             None => check!(self.resolve_special(&cls, index)),
                         };
-                        let callee = match callee {
-                            Entry::Method(m) => m,
-                            _ => {
-                                // Object.<init>: pop `this`, nothing to do.
-                                if r.pop() == 0 {
-                                    fail!(npe(
-                                        "Cannot invoke \"Object.<init>()\""
-                                    ));
-                                }
-                                pc += 3;
-                                continue;
+                        let Entry::Method(callee) = callee else {
+                            // Object.<init>: pop `this`, nothing to do.
+                            if r.pop() == 0 {
+                                fail!(npe("Cannot invoke \"Object.<init>()\""));
                             }
+                            pc += 3;
+                            continue;
                         };
-                        let base = r.sp - callee.arg_slots;
-                        if r.s[base] == 0 {
-                            let m = format!(
-                                "Cannot invoke \"{}.<init>()\"",
-                                callee.class_name.replace('/', ".")
-                            );
-                            fail!(npe(&m));
+                        let this = r.s[r.sp - callee.arg_slots] as Ref;
+                        if this == 0 {
+                            fail!(npe(&invoke_message(&cls, index)));
                         }
-                        let top = base + callee.max_locals + callee.max_stack;
-                        if top > r.s.len() {
-                            let e = "java.lang.StackOverflowError";
-                            fail!(Abort::exception(e, ""));
+                        let rc = self.heap.get::<u32>(this, object::CLASS);
+                        let e =
+                            self.not_callable(&callee, &callee, rc as usize);
+                        if let Some(e) = e {
+                            fail!(e);
                         }
-                        if self.trace.call {
-                            let indent = 2 * t.frames.len();
-                            eprintln!(
-                                "[call] {:indent$}{}",
-                                "",
-                                callee.full_name()
-                            );
-                        }
-                        t.frames.last_mut().expect("frame").pc = pc;
-                        let class = self.classes[callee.class].clone();
-                        t.frames.push(Frame {
-                            pc: 0,
-                            lp: base,
-                            sp: base + callee.max_locals,
-                            method: callee,
-                            class,
-                            initializer: false,
-                        });
-                        continue 'frames;
+                        invoke!(callee, 3)
                     }
 
                     // Objects.
@@ -916,6 +949,36 @@ impl Vm {
                             f.kind,
                             v,
                         );
+                        pc += 3;
+                    }
+
+                    // JVMS 6.5 checkcast and instanceof: null passes the
+                    // first and fails the second.
+                    op::CHECKCAST | op::INSTANCEOF => {
+                        let index = u2(code, pc + 1);
+                        let t = check!(self.resolve_type(&cls, index));
+                        let v = r.pop() as Ref;
+                        let ok = v != 0 && {
+                            let s = self.heap.get::<u32>(v, object::CLASS);
+                            self.is_subtype(s as ClassId, t)
+                        };
+                        if opcode == op::INSTANCEOF {
+                            r.push_i(i32::from(ok));
+                        } else if v == 0 || ok {
+                            r.push(u64::from(v));
+                        } else {
+                            let s = self.heap.get::<u32>(v, object::CLASS);
+                            let s = &self.classes[s as ClassId].name;
+                            let t = cls.pool().class_name(index).unwrap_or("");
+                            fail!(Abort::exception(
+                                "java.lang.ClassCastException",
+                                format!(
+                                    "class {} cannot be cast to class {}",
+                                    s.replace('/', "."),
+                                    t.replace('/', ".")
+                                )
+                            ));
+                        }
                         pc += 3;
                     }
 
@@ -1037,32 +1100,28 @@ impl Vm {
         }
     }
 
-    /// JVMS 5.5, simplified: the class and its superclasses that are not
-    /// initialized yet are marked initialized, their ConstantValue statics
-    /// set (step 6), and their `<clinit>` methods pushed as frames,
-    /// superclass on top so that it runs first. Marking first means an
-    /// initializer that uses its own class goes ahead, as step 3 says for
-    /// the thread that is initializing it. Chapter 8 implements the whole
-    /// procedure: the lock, the erroneous state, other threads.
+    /// JVMS 5.5, simplified: the class, and the superclasses and
+    /// superinterfaces it brings in (step 7), that are not initialized
+    /// yet are marked initialized, their ConstantValue statics set (step
+    /// 6), and their `<clinit>` methods pushed as frames, the first to run
+    /// on top. Marking first means an initializer that uses its own class
+    /// goes ahead, as step 3 says for the thread that is initializing it.
+    /// Chapter 8 implements the whole procedure: the lock, the erroneous
+    /// state, other threads.
     pub(crate) fn initialize(
         &mut self,
         frames: &mut Vec<Frame>,
         id: ClassId,
         sp: usize,
     ) -> Result<bool, Abort> {
-        let mut todo = Vec::new();
-        let mut c = Some(id);
-        while let Some(k) = c {
-            let class = &self.classes[k];
-            if class.initialized.replace(true) {
-                break;
-            }
-            todo.push(k);
-            c = class.super_class;
+        let mut order = Vec::new();
+        self.init_order(id, &mut order);
+        for &k in &order {
+            self.classes[k].initialized.set(true);
         }
         let mut lp = sp;
         let mut count = 0;
-        for k in todo {
+        for &k in order.iter().rev() {
             let class = self.classes[k].clone();
             self.set_constants(&class)?;
             let Some(m) = class.method("<clinit>", "()V").cloned() else {
@@ -1085,12 +1144,45 @@ impl Vm {
             count += 1;
         }
         if self.trace.call {
-            // In the order they will run: superclass first.
+            // In the order they will run.
             for f in frames.iter().rev().take(count) {
                 eprintln!("[call] {} (initializer)", f.method.full_name());
             }
         }
         Ok(count > 0)
+    }
+
+    /// JVMS 5.5 step 7: the order initializers run in: the superclass's
+    /// (and what it brings in), then the superinterfaces that declare a
+    /// non-abstract, non-static method, each after its own such
+    /// superinterfaces, then the class's own. Initializing an interface
+    /// brings in nothing.
+    fn init_order(&self, id: ClassId, order: &mut Vec<ClassId>) {
+        let c = &self.classes[id];
+        if c.initialized.get() || order.contains(&id) {
+            return;
+        }
+        if !c.is_interface() {
+            if let Some(s) = c.super_class {
+                self.init_order(s, order);
+            }
+            for &i in &c.interfaces {
+                self.with_defaults(i, order);
+            }
+        }
+        order.push(id);
+    }
+
+    fn with_defaults(&self, i: ClassId, order: &mut Vec<ClassId>) {
+        let c = &self.classes[i];
+        for &j in &c.interfaces {
+            self.with_defaults(j, order);
+        }
+        let defaults =
+            c.methods.iter().any(|m| !m.is_abstract() && !m.is_static());
+        if defaults && !c.initialized.get() && !order.contains(&i) {
+            order.push(i);
+        }
     }
 
     /// JVMS 5.5 step 6: static final fields with a ConstantValue
@@ -1225,7 +1317,7 @@ impl Vm {
         let array = self.heap.get::<u32>(a, object::CLASS) as usize;
         let to = self.classes[array].array.and_then(|a| a.component);
         let from = self.heap.get::<u32>(v, object::CLASS) as usize;
-        if self.assignable(from, to)? {
+        if self.is_subtype(from, to) {
             return Ok(());
         }
         let e = "java.lang.ArrayStoreException";
@@ -1247,6 +1339,42 @@ impl Vm {
 }
 
 const ABSTRACT_OR_INTERFACE: u16 = 0x0400 | 0x0200;
+
+/// The length of the invoke instruction `opcode`: invokeinterface has
+/// two more bytes (JVMS 6.5: a count and a zero).
+#[inline(always)]
+fn invoke_len(opcode: u8) -> usize {
+    if opcode == op::INVOKEINTERFACE { 5 } else { 3 }
+}
+
+/// JVMS 6.5 invokeinterface: the class of `this` must implement the
+/// interface. HotSpot's message.
+fn not_implemented(c: &Class, iface: &Class) -> Abort {
+    let msg = format!(
+        "Class {} does not implement the requested interface {}",
+        c.name.replace('/', "."),
+        iface.name.replace('/', ".")
+    );
+    Abort::exception("java.lang.IncompatibleClassChangeError", msg)
+}
+
+/// `Cannot invoke "Animal.sound()"`: JEP 358's description of an invoke
+/// on null, with HotSpot's way of naming the method (bytecodeUtils.cpp:
+/// the class named in the constant pool, java.lang. dropped from Object
+/// and String, the parameter types in Java syntax).
+fn invoke_message(cls: &Class, index: u16) -> String {
+    let (c, n, d) = cls.member_ref(index).unwrap_or(("?", "?", "()V"));
+    let short = |s: String| match s.as_str() {
+        "java.lang.Object" => "Object".to_string(),
+        "java.lang.String" => "String".to_string(),
+        _ => s,
+    };
+    let params: Vec<String> = classfile::descriptor::method(d)
+        .map(|d| d.params.iter().map(|t| short(t.to_string())).collect())
+        .unwrap_or_default();
+    let c = short(c.replace('/', "."));
+    format!("Cannot invoke \"{c}.{n}({})\"", params.join(", "))
+}
 
 /// A NullPointerException with the first half of the message JEP 358
 /// gives it; chapter 7 adds the second ("because ... is null").
@@ -1278,8 +1406,6 @@ fn type_name(k: Kind) -> &'static str {
 /// The chapter that implements an instruction cortado leaves out.
 fn chapter_of(opcode: u8) -> u32 {
     match opcode {
-        op::INVOKEVIRTUAL | op::INVOKEINTERFACE => 6,
-        op::CHECKCAST | op::INSTANCEOF => 6,
         op::ATHROW => 7,
         op::INVOKEDYNAMIC => 11,
         op::MONITORENTER | op::MONITOREXIT => 15,
