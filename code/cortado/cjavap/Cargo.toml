@@ -1,0 +1,10 @@
+[package]
+name = "cjavap"
+description = "cortado's javap: prints what is in a class file"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+classfile.workspace = true
