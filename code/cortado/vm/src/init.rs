@@ -8,15 +8,10 @@
 use crate::abort::{Abort, Kind};
 use crate::class::{Class, ClassId, State};
 use crate::heap::Ref;
-use crate::interp::{Frame, MAX_FRAMES, STACK_SLOTS, Thread};
+use crate::interp::Thread;
 use crate::object;
 use crate::runtime::Vm;
 use classfile::Constant;
-
-/// Initializers running inside each other. Each is a Rust call, so the
-/// depth is bounded before Rust's own stack is: deeper is a
-/// StackOverflowError, as it is when HotSpot's native stack runs out.
-const MAX_NESTING: usize = 512;
 
 impl Vm {
     /// JVMS 5.5 for class `id` on thread `t`.
@@ -37,7 +32,7 @@ impl Vm {
             State::BeingInitialized | State::Initialized => return Ok(()),
             // Step 5.
             State::Erroneous => {
-                return Err(self.could_not_initialize(&t.frames, &c));
+                return Err(self.could_not_initialize(t, &c));
             }
             State::Loaded | State::Linked => {}
         }
@@ -53,14 +48,14 @@ impl Vm {
             }
             for s in supers {
                 if let Err(e) = self.initialize(t, s) {
-                    self.failed(&c, &e);
+                    self.failed(t, &c, &e);
                     return Err(e);
                 }
             }
         }
         // Step 8, whether assertions are enabled, is left to the class:
         // javac's `<clinit>` sets $assertionsDisabled by calling
-        // Class.desiredAssertionStatus(), which needs chapter 10.
+        // Class.desiredAssertionStatus().
         // Step 9.
         let e = match self.run_initializer(t, &c) {
             // Step 10.
@@ -72,12 +67,12 @@ impl Vm {
         };
         // Steps 11 and 12. What is kept for later is the exception itself,
         // as in HotSpot (InstanceKlass::initialize_impl).
-        self.failed(&c, &e);
+        self.failed(t, &c, &e);
         let e = match e.kind {
             Kind::Thrown(ex) if !self.is_error(ex) => {
-                match self.wrap_in_initializer_error(&t.frames, ex) {
-                    Some(eiie) => Abort::thrown(eiie),
-                    None => e,
+                match self.wrap_in_initializer_error(t, ex) {
+                    Ok(eiie) => Abort::thrown(eiie),
+                    Err(other) => other,
                 }
             }
             _ => e,
@@ -117,44 +112,22 @@ impl Vm {
             );
         }
         let Some(m) = m else { return Ok(()) };
-        if self.trace.call {
-            eprintln!("[call] {} (initializer)", m.full_name());
-        }
-        let lp = t.frames.last().map_or(0, |f| f.sp);
-        let top = lp + m.max_locals + m.max_stack;
-        if top > STACK_SLOTS
-            || t.frames.len() >= MAX_FRAMES
-            || self.nesting >= MAX_NESTING
-        {
-            let e = "java.lang.StackOverflowError";
-            return Err(Abort::exception(e, ""));
-        }
-        let base = t.frames.len();
-        t.frames.push(Frame {
-            pc: 0,
-            lp,
-            sp: lp + m.max_locals,
-            method: m,
-            class: c.clone(),
-        });
-        self.nesting += 1;
-        let r = self.run(t, base);
-        self.nesting -= 1;
-        r.map(|_| ())
+        self.call_java(t, m, &[]).map(|_| ())
     }
 
     /// Step 12 (and step 7's failure): C is erroneous for good. Like
     /// HotSpot, cortado keeps an ExceptionInInitializerError that
     /// describes why, for the NoClassDefFoundError of every later use.
-    fn failed(&mut self, c: &Class, e: &Abort) {
+    fn failed(&mut self, t: &mut Thread, c: &Class, e: &Abort) {
         c.state.set(State::Erroneous);
         if let Kind::Thrown(ex) = e.kind {
-            c.init_error.set(self.initialization_error(ex).unwrap_or(0));
+            let r = self.initialization_error(t, ex).unwrap_or(0);
+            c.init_error.set(r);
         }
     }
 
     /// Step 5's NoClassDefFoundError, with HotSpot's message and cause.
-    fn could_not_initialize(&mut self, frames: &[Frame], c: &Class) -> Abort {
+    fn could_not_initialize(&mut self, t: &mut Thread, c: &Class) -> Abort {
         let n = c.name.replace('/', ".");
         let msg = format!("Could not initialize class {n}");
         let cause: Ref = c.init_error.get();
@@ -162,11 +135,13 @@ impl Vm {
         if cause == 0 {
             return Abort::exception(ncdfe, msg);
         }
-        let Some(r) = self.new_throwable(frames, ncdfe, &msg) else {
-            return Abort::exception(ncdfe, msg);
-        };
-        self.set_cause(r, cause);
-        Abort::thrown(r)
+        match self.new_throwable(t, ncdfe, &msg) {
+            Ok(r) => {
+                self.set_cause(r, cause);
+                Abort::thrown(r)
+            }
+            Err(e) => e,
+        }
     }
 
     /// Step 6: static final fields with a ConstantValue attribute get
@@ -179,9 +154,18 @@ impl Vm {
                 Some(Constant::Float(v)) => u64::from(v.to_bits()),
                 Some(Constant::Long(v)) => *v as u64,
                 Some(Constant::Double(v)) => v.to_bits(),
+                // A String constant is the interned literal (JVMS 5.1).
+                Some(Constant::String { utf8 }) => {
+                    let units = class.pool().utf8_entry(*utf8);
+                    let units = units.map_or(&[][..], |u| &u.units);
+                    u64::from(self.intern_units(units)?)
+                }
                 _ => {
-                    let e = "a static final String constant";
-                    return Err(Abort::unsupported(e, 10));
+                    let e = format!("a bad ConstantValue for {}", f.name);
+                    return Err(Abort::exception(
+                        "java.lang.ClassFormatError",
+                        e,
+                    ));
                 }
             };
             let statics = class.statics.get();

@@ -6,11 +6,13 @@ use crate::class::{
     BootPath, Class, ClassId, ClassPath, Entry, Field, FieldRef, Loader,
     Method, java_signature,
 };
-use crate::heap::Heap;
+use crate::heap::{Heap, Ref};
 use crate::interp::{Frame, STACK_SLOTS, Thread};
+use crate::memory::Memory;
 use crate::object;
 use crate::op;
 use classfile::descriptor;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -36,6 +38,15 @@ pub struct Trace {
     /// `-Xtrace:exceptions`: exceptions thrown and caught, frame by frame,
     /// like `-Xlog:exceptions=info`.
     pub exceptions: bool,
+    /// `-Xtrace:natives`: each native method the first time it is
+    /// called, like `-Xlog:jni+resolve` (`-verbose:jni`).
+    pub natives: bool,
+    /// `-Xtrace:startuptime`: how long the boot's phases took, like
+    /// `-Xlog:startuptime`.
+    pub startup: bool,
+    /// `-Xtrace:threads`: threads the program starts (and cortado does
+    /// not run before chapter 15).
+    pub threads: bool,
 }
 
 impl Trace {
@@ -53,6 +64,9 @@ impl Trace {
                 "vtable" => t.vtable = true,
                 "nest" => t.nest = true,
                 "exceptions" => t.exceptions = true,
+                "natives" => t.natives = true,
+                "startuptime" => t.startup = true,
+                "threads" => t.threads = true,
                 _ => return None,
             }
         }
@@ -113,12 +127,37 @@ pub struct Vm {
     pub(crate) heap: Heap,
     pub trace: Trace,
     pub verify: Verify,
-    /// Where the stand-in java.lang.Throwable keeps its fields, once it
-    /// is loaded (exception.rs).
-    pub(crate) throwable: Option<crate::exception::Fields>,
-    /// The texts of exception messages: Throwable's `message` field holds
-    /// a number into this table until chapter 10 brings Strings.
-    pub(crate) messages: Vec<String>,
+    /// Field offsets the VM reads and writes in java.base's objects,
+    /// found by name the first time (HotSpot's compute_offsets).
+    pub(crate) offsets: RefCell<HashMap<(&'static str, &'static str), usize>>,
+    /// The interned Strings: literals and String.intern (string.rs).
+    pub(crate) interned: HashMap<Box<[u16]>, Ref>,
+    /// The java.lang.Class objects of the primitive types (mirror.rs).
+    pub(crate) primitives: Vec<(char, Ref)>,
+    /// Off-heap memory that Unsafe hands out (memory.rs).
+    pub(crate) memory: Memory,
+    /// The java.lang.Thread of the one thread cortado runs (boot.rs).
+    pub(crate) thread_object: Ref,
+    /// Thread.scopedValueCache, per thread in HotSpot.
+    pub(crate) scoped_cache: Ref,
+    /// The OutOfMemoryError made at boot, thrown when the heap is full
+    /// (HotSpot preallocates its own for the same reason).
+    pub(crate) out_of_memory: Ref,
+    /// The state of the identity hash generator (natives/lang.rs).
+    pub(crate) hash_state: [u32; 4],
+    /// What the launcher passes to vmProperties (natives/props.rs).
+    pub(crate) props: Props,
+    /// The natives called so far, in the order of their first call.
+    pub(crate) natives_called: usize,
+}
+
+/// The facts about this run that the JDK reads as system properties.
+#[derive(Debug, Clone, Default)]
+pub struct Props {
+    pub java_home: String,
+    pub class_path: String,
+    /// The main class and its arguments, as `sun.java.command`.
+    pub command: String,
 }
 
 /// What a full heap throws, with HotSpot's message.
@@ -144,13 +183,68 @@ impl Vm {
             heap: Heap::new(heap_size),
             trace,
             verify: Verify::default(),
-            throwable: None,
-            messages: Vec::new(),
+            offsets: RefCell::new(HashMap::new()),
+            interned: HashMap::new(),
+            primitives: Vec::new(),
+            memory: Memory::default(),
+            thread_object: 0,
+            scoped_cache: 0,
+            out_of_memory: 0,
+            // HotSpot seeds its thread-local generator the same way
+            // (Thread::Thread, hashCode mode 5); any non-zero seed works.
+            hash_state: [0x1234_5678, 842502087, 0x8767, 273326509],
+            props: Props::default(),
+            natives_called: 0,
         }
+    }
+
+    /// What the JDK will read as system properties (natives/props.rs).
+    pub fn set_props(&mut self, p: Props) {
+        self.props = p;
     }
 
     pub fn class(&self, id: ClassId) -> &Rc<Class> {
         &self.classes[id]
+    }
+
+    /// The boot loader's class `name`, which must be loaded already.
+    pub(crate) fn known(&self, name: &str) -> ClassId {
+        let key = (Loader::Boot, name.to_string());
+        match self.by_name.get(&key) {
+            Some(&id) => id,
+            None => panic!("cortado: {name} is not loaded"),
+        }
+    }
+
+    /// The offset of instance field `name` of the boot class `class` (or
+    /// of a superclass), as HotSpot's compute_offsets finds it by name
+    /// once. A missing field is a bug in cortado, not in the program.
+    pub(crate) fn off(&self, class: &'static str, name: &'static str) -> usize {
+        if let Some(&o) = self.offsets.borrow().get(&(class, name)) {
+            return o;
+        }
+        let mut k = Some(self.known(class));
+        while let Some(id) = k {
+            let c = &self.classes[id];
+            let f = c.fields.iter().find(|f| f.name == name && !f.is_static());
+            if let Some(f) = f {
+                self.offsets.borrow_mut().insert((class, name), f.offset);
+                return f.offset;
+            }
+            k = c.super_class;
+        }
+        panic!("cortado: no field {class}.{name}")
+    }
+
+    /// The static field `name` of class `id`: its block and offset.
+    pub(crate) fn static_field(
+        &self,
+        id: ClassId,
+        name: &str,
+    ) -> Option<(Ref, usize, object::Kind)> {
+        let c = &self.classes[id];
+        let f = c.fields.iter().find(|f| f.name == name && f.is_static())?;
+        Some((c.statics.get(), f.offset, f.kind))
     }
 
     /// JVMS 5.4.3.1, class resolution, for new, anewarray, multianewarray.
@@ -305,13 +399,6 @@ impl Vm {
             class,
         });
         self.interpret(&mut t)
-    }
-
-    /// JVMS 5.2: run `public static void main(String[])`. Its argument is
-    /// null: a String[] needs strings (chapter 10).
-    pub fn run_main(&mut self, class: &str) -> Result<(), Abort> {
-        self.call(class, "main", "([Ljava/lang/String;)V", &[0])
-            .map(|_| ())
     }
 
     /// `-Xtrace:heap`'s line.

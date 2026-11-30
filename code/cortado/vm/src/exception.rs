@@ -2,12 +2,13 @@
 //! or by the VM, and caught by the first matching entry of an exception
 //! table, in the method that threw or in one of its callers (JVMS 2.10).
 //!
-//! Until chapter 10 loads the JDK's java.lang.Throwable, the classes come
-//! from cortado's stand-ins (code/ch07-exceptions/java/lang-standin): the
-//! JDK's names and hierarchy, a `backtrace` field that holds an int[] the
-//! VM fills in, as the JDK's holds an array HotSpot fills in, and a
-//! `message` number whose text the VM keeps, since there are no String
-//! objects yet.
+//! Since chapter 10 they are the JDK's own: the VM makes an exception
+//! the way HotSpot's Exceptions::new_exception does, by running the
+//! class's constructor, which calls fillInStackTrace; the stack trace
+//! becomes StackTraceElements when Java code asks for it, and
+//! printStackTrace is the JDK's Java code. The VM keeps the frames in
+//! Throwable.backtrace, a field only it reads, as an int[] of (class,
+//! method, pc) triples.
 use crate::abort::{Abort, Kind};
 use crate::class::{ClassId, Loader};
 use crate::heap::Ref;
@@ -19,32 +20,10 @@ use std::rc::Rc;
 /// HotSpot's MaxJavaStackTraceDepth: frames kept per exception.
 const MAX_DEPTH: usize = 1024;
 
-/// Where the stand-in Throwable keeps what the VM reads and writes,
-/// looked up by name when the class is loaded, as HotSpot's
-/// java_lang_Throwable::compute_offsets does for the real one.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Fields {
-    message: usize,
-    backtrace: usize,
-    cause: usize,
-    suppressed: usize,
-}
+const THROWABLE: &str = "java/lang/Throwable";
+const STE: &str = "java/lang/StackTraceElement";
 
 impl Vm {
-    /// Called when java/lang/Throwable is loaded.
-    pub(crate) fn find_throwable_fields(&mut self, id: ClassId) {
-        let c = &self.classes[id];
-        let at = |n: &str, d: &str| c.field(n, d).map(|f| f.offset);
-        self.throwable = (|| {
-            Some(Fields {
-                message: at("message", "I")?,
-                backtrace: at("backtrace", "Ljava/lang/Object;")?,
-                cause: at("cause", "Ljava/lang/Throwable;")?,
-                suppressed: at("suppressed", "[Ljava/lang/Throwable;")?,
-            })
-        })();
-    }
-
     /// Throws what `e` describes from the top frame: an exception the VM
     /// found (made into an object here) or one athrow threw. Ok when a
     /// handler caught it; the top frame is then at the handler.
@@ -60,11 +39,16 @@ impl Vm {
         loop {
             let ex = match &e.kind {
                 Kind::Exception(class, msg) => {
-                    match self.new_throwable(&t.frames, class, msg) {
-                        Some(r) => r,
-                        // No stand-in class to throw: stop, as before
-                        // chapter 7.
-                        None => return Err(e),
+                    match self.new_throwable(t, class, msg) {
+                        Ok(r) => r,
+                        // The constructor threw: that is thrown instead.
+                        Err(x) if matches!(x.kind, Kind::Thrown(_)) => {
+                            e = x;
+                            continue;
+                        }
+                        // No class to make it from (or no room): stop,
+                        // as before chapter 7.
+                        Err(_) => return Err(e),
                     }
                 }
                 Kind::Thrown(r) => *r,
@@ -83,39 +67,65 @@ impl Vm {
     }
 
     /// A new exception of class `name` (`java.lang.ArithmeticException`)
-    /// with message `msg` and the stack trace of `frames`. HotSpot calls
-    /// the class's constructor; the stand-ins' constructors do nothing the
-    /// VM cannot do directly. None if there is no such class to load, or
-    /// no room for it.
+    /// with message `msg` (none if empty), made where thread `t` is:
+    /// `new E(msg)` or `new E()`, as HotSpot's Exceptions::new_exception
+    /// runs the constructor. Two are made without running Java code, as
+    /// in HotSpot: a StackOverflowError, for which there is no stack
+    /// left, and an OutOfMemoryError, for which there is no heap.
     pub(crate) fn new_throwable(
         &mut self,
-        frames: &[Frame],
+        t: &mut Thread,
         name: &str,
         msg: &str,
-    ) -> Option<Ref> {
-        let id = self.load_with(Loader::Boot, &name.replace('.', "/")).ok()?;
-        self.link(id).ok()?;
-        let f = self.throwable?;
-        let r = self.new_object(id).ok()?;
-        self.heap.put::<u32>(r, f.cause, r); // the JDK's "no cause yet"
-        if !msg.is_empty() {
-            self.messages.push(msg.to_string());
-            let n = self.messages.len() as i32;
-            self.heap.put::<i32>(r, f.message, n);
+    ) -> Result<Ref, Abort> {
+        if name == "java.lang.OutOfMemoryError" && self.out_of_memory != 0 {
+            let r = self.out_of_memory;
+            self.fill_in_stack_trace(&t.frames, r);
+            return Ok(r);
         }
-        self.fill_in_stack_trace(frames, r);
-        Some(r)
+        let id = self.load_with(Loader::Boot, &name.replace('.', "/"))?;
+        self.link(id)?;
+        let with_msg = "(Ljava/lang/String;)V";
+        let desc = if msg.is_empty() { "()V" } else { with_msg };
+        let has_ctor = self.classes[id].method("<init>", desc).is_some();
+        if name == "java.lang.StackOverflowError" || !has_ctor {
+            return self.preinitialized(t, id, msg);
+        }
+        let args = if msg.is_empty() {
+            vec![]
+        } else {
+            vec![u64::from(self.new_string(msg)?)]
+        };
+        self.construct(t, id, desc, &args)
     }
 
-    /// Throwable.fillInStackTrace: records the frames, innermost first,
-    /// as an int[] of (class, method, pc) triples in the `backtrace`
-    /// field. Like HotSpot (javaClasses.cpp:2603-2627) it leaves out the
-    /// fillInStackTrace frames and the constructors of the exception's
-    /// own class and its superclasses, so a trace starts where the
-    /// exception was made.
+    /// An exception object whose constructor does not run (HotSpot's
+    /// get_preinitialized_exception): its fields stay null, which
+    /// Throwable's methods accept, and the VM fills in its stack trace.
+    fn preinitialized(
+        &mut self,
+        t: &mut Thread,
+        id: ClassId,
+        msg: &str,
+    ) -> Result<Ref, Abort> {
+        let r = self.new_object(id)?;
+        if !msg.is_empty() {
+            let s = self.new_string(msg)?;
+            let at = self.off(THROWABLE, "detailMessage");
+            self.heap.put::<u32>(r, at, s);
+        }
+        self.fill_in_stack_trace(&t.frames, r);
+        Ok(r)
+    }
+
+    /// Throwable.fillInStackTrace(int): records the frames, innermost
+    /// first, as an int[] of (class, method, pc) triples in `backtrace`,
+    /// and their number in `depth`. Like HotSpot (javaClasses.cpp:
+    /// 2603-2627) it leaves out the fillInStackTrace frames and the
+    /// constructors of the exception's own class and its superclasses,
+    /// so a trace starts where the exception was made.
     pub(crate) fn fill_in_stack_trace(&mut self, frames: &[Frame], ex: Ref) {
-        let Some(f) = self.throwable else { return };
-        let class = self.heap.get::<u32>(ex, object::CLASS) as ClassId;
+        let class = self.class_id_of(ex);
         let own = |fr: &&Frame| self.is_subtype(class, fr.method.class);
         let picked: Vec<[u32; 3]> = frames
             .iter()
@@ -141,36 +151,104 @@ impl Vm {
         for (i, v) in picked.iter().flatten().enumerate() {
             self.heap.put::<u32>(a, base + 4 * i, *v);
         }
-        self.heap.put::<u32>(ex, f.backtrace, a);
+        self.heap
+            .put::<u32>(ex, self.off(THROWABLE, "backtrace"), a);
+        let depth = picked.len() as i32;
+        self.heap
+            .put::<i32>(ex, self.off(THROWABLE, "depth"), depth);
     }
 
-    /// The frames of `ex`'s backtrace as StackTraceElement prints them:
-    /// `Class.method(File.java:12)`.
-    fn frames_of(&self, ex: Ref) -> Vec<String> {
-        let Some(f) = self.throwable else {
-            return Vec::new();
-        };
-        let a = self.heap.get::<u32>(ex, f.backtrace);
-        if a == 0 {
+    /// The (class, method, pc) triples of a backtrace.
+    fn backtrace(&self, bt: Ref) -> Vec<(ClassId, usize, usize)> {
+        if bt == 0 {
             return Vec::new();
         }
-        let n = self.heap.get::<i32>(a, object::LENGTH) as usize / 3;
+        let n = self.heap.get::<i32>(bt, object::LENGTH) as usize / 3;
         let base = object::array_base(object::Kind::Int);
-        let word = |i: usize| self.heap.get::<u32>(a, base + 4 * i) as usize;
+        let word = |i: usize| self.heap.get::<u32>(bt, base + 4 * i) as usize;
         (0..n)
-            .map(|i| {
-                let class = &self.classes[word(3 * i)];
-                let m = &class.methods[word(3 * i + 1)];
-                let pc = word(3 * i + 2);
+            .map(|i| (word(3 * i), word(3 * i + 1), word(3 * i + 2)))
+            .collect()
+    }
+
+    /// StackTraceElement.initStackTraceElements: fills `depth` empty
+    /// elements from a backtrace (java_lang_StackTraceElement::fill_in).
+    /// The JDK's Java code then decides how to print each one.
+    pub(crate) fn init_stack_trace_elements(
+        &mut self,
+        elements: Ref,
+        bt: Ref,
+        depth: i32,
+    ) -> Result<(), Abort> {
+        let frames = self.backtrace(bt);
+        let base = object::array_base(object::Kind::Ref);
+        for (i, &(c, m, pc)) in frames.iter().take(depth as usize).enumerate() {
+            let e = self.heap.get::<u32>(elements, base + 4 * i);
+            let class = self.classes[c].clone();
+            let method = &class.methods[m];
+            let mirror = self.mirror(c)?;
+            let declaring = self.intern(&class.name.replace('/', "."))?;
+            let name = self.intern(&method.name)?;
+            let file = match class.source_file() {
+                Some(f) => self.intern(f)?,
+                None => 0,
+            };
+            // -2 marks a native method, -1 an unknown line.
+            let line = if method.is_native() {
+                -2
+            } else {
+                method.line(pc).map_or(-1, i32::from)
+            };
+            let module = match class.module() {
+                Some(m) => self.intern(m)?,
+                None => 0,
+            };
+            let put = |vm: &mut Vm, f: &'static str, v: Ref| {
+                let at = vm.off(STE, f);
+                vm.heap.put::<u32>(e, at, v);
+            };
+            put(self, "declaringClassObject", mirror);
+            put(self, "declaringClass", declaring);
+            put(self, "methodName", name);
+            put(self, "fileName", file);
+            put(self, "moduleName", module);
+            let at = self.off(STE, "lineNumber");
+            self.heap.put::<i32>(e, at, line);
+        }
+        Ok(())
+    }
+
+    /// NullPointerException.getExtendedNPEMessage: JEP 358's message for
+    /// the instruction at the top of the exception's backtrace, computed
+    /// the first time someone asks for it, as HotSpot does
+    /// (JVM_GetExtendedNPEMessage). None for an exception thrown in a
+    /// native method or made by `new` (npe.rs says which).
+    pub(crate) fn extended_npe_message(&self, ex: Ref) -> Option<String> {
+        let bt = self.heap.get::<u32>(ex, self.off(THROWABLE, "backtrace"));
+        let &(c, m, pc) = self.backtrace(bt).first()?;
+        let class = &self.classes[c];
+        let method = &class.methods[m];
+        if method.is_native() {
+            return None;
+        }
+        crate::npe::message(class, method, pc)
+    }
+
+    /// `Class.method(File.java:12)` for each frame of a backtrace, in
+    /// StackTraceElement's format (module first for java.base).
+    fn frames_of(&self, ex: Ref) -> Vec<String> {
+        let bt = self.heap.get::<u32>(ex, self.off(THROWABLE, "backtrace"));
+        self.backtrace(bt)
+            .into_iter()
+            .map(|(c, m, pc)| {
+                let class = &self.classes[c];
+                let m = &class.methods[m];
                 let place = match (class.source_file(), m.line(pc)) {
                     _ if m.is_native() => "Native Method".to_string(),
                     (Some(file), Some(line)) => format!("{file}:{line}"),
                     (Some(file), None) => file.to_string(),
                     (None, _) => "Unknown Source".to_string(),
                 };
-                // StackTraceElement.toString: the module first, for the
-                // JDK's classes (but not the version), as
-                // `java.base/java.util.Objects.requireNonNull`.
                 let module =
                     class.module().map_or(String::new(), |m| format!("{m}/"));
                 let c = class.name.replace('/', ".");
@@ -179,101 +257,62 @@ impl Vm {
             .collect()
     }
 
-    /// Throwable.toString: the class name, and the message if there is
-    /// one. A message of -1 is the stand-in's way of saying "the cause's
-    /// toString()", which is what the JDK's Throwable(Throwable cause)
-    /// sets.
-    fn describe(&self, ex: Ref) -> String {
-        let class = self.heap.get::<u32>(ex, object::CLASS) as ClassId;
-        let name = self.classes[class].name.replace('/', ".");
-        let Some(f) = self.throwable else { return name };
-        match self.heap.get::<i32>(ex, f.message) {
-            0 => name,
-            -1 => match self.cause(ex) {
-                Some(c) => format!("{name}: {}", self.describe(c)),
+    /// Throwable.toString as the VM can tell it without running Java:
+    /// the class name, and the detail message if there is one.
+    pub(crate) fn describe(&self, ex: Ref) -> String {
+        let name = self.classes[self.class_id_of(ex)].name.replace('/', ".");
+        let m = self
+            .heap
+            .get::<u32>(ex, self.off(THROWABLE, "detailMessage"));
+        let npe = name == "java.lang.NullPointerException";
+        match m {
+            0 if npe => match self.extended_npe_message(ex) {
+                Some(m) => format!("{name}: {m}"),
                 None => name,
             },
-            n => format!("{name}: {}", self.messages[n as usize - 1]),
+            0 => name,
+            m => format!("{name}: {}", self.string(m)),
         }
     }
 
     fn cause(&self, ex: Ref) -> Option<Ref> {
-        let c = self.heap.get::<u32>(ex, self.throwable?.cause);
+        let c = self.heap.get::<u32>(ex, self.off(THROWABLE, "cause"));
         (c != 0 && c != ex).then_some(c)
     }
 
-    fn suppressed(&self, ex: Ref) -> Vec<Ref> {
-        let Some(f) = self.throwable else {
-            return Vec::new();
-        };
-        let a = self.heap.get::<u32>(ex, f.suppressed);
-        if a == 0 {
-            return Vec::new();
-        }
-        let n = self.heap.get::<i32>(a, object::LENGTH) as usize;
-        let base = object::array_base(object::Kind::Ref);
-        (0..n)
-            .map(|i| self.heap.get::<u32>(a, base + 4 * i))
-            .collect()
-    }
-
-    /// What Throwable.printStackTrace prints, with the JDK's algorithm:
-    /// the exception and its frames, then its suppressed exceptions and
-    /// its cause, each without the frames it has in common with the
-    /// trace around it ("... 1 more").
+    /// A stack trace printed by the VM itself, for when Java code cannot
+    /// print it: an exception during the boot (HotSpot's "Error occurred
+    /// during initialization of VM"), and the unit tests, which run
+    /// without java.base. The exception and its frames, then its causes
+    /// without the frames they share ("... 1 more").
     pub fn stack_trace(&self, ex: Ref) -> String {
         let mut out = format!("{}\n", self.describe(ex));
-        let trace = self.frames_of(ex);
+        let mut trace = self.frames_of(ex);
         for e in &trace {
             out += &format!("\tat {e}\n");
         }
         let mut seen = vec![ex];
-        for s in self.suppressed(ex) {
-            self.enclosed(&mut out, s, &trace, "Suppressed: ", "\t", &mut seen);
-        }
-        if let Some(c) = self.cause(ex) {
-            self.enclosed(&mut out, c, &trace, "Caused by: ", "", &mut seen);
+        let mut c = self.cause(ex);
+        while let Some(x) = c.filter(|x| !seen.contains(x)) {
+            seen.push(x);
+            let mine = self.frames_of(x);
+            let common = mine
+                .iter()
+                .rev()
+                .zip(trace.iter().rev())
+                .take_while(|(a, b)| a == b)
+                .count();
+            out += &format!("Caused by: {}\n", self.describe(x));
+            for e in &mine[..mine.len() - common] {
+                out += &format!("\tat {e}\n");
+            }
+            if common != 0 {
+                out += &format!("\t... {common} more\n");
+            }
+            trace = mine;
+            c = self.cause(x);
         }
         out
-    }
-
-    /// Throwable.printEnclosedStackTrace.
-    fn enclosed(
-        &self,
-        out: &mut String,
-        ex: Ref,
-        around: &[String],
-        caption: &str,
-        prefix: &str,
-        seen: &mut Vec<Ref>,
-    ) {
-        if seen.contains(&ex) {
-            let d = self.describe(ex);
-            *out += &format!("{prefix}{caption}[CIRCULAR REFERENCE: {d}]\n");
-            return;
-        }
-        seen.push(ex);
-        let trace = self.frames_of(ex);
-        let common = trace
-            .iter()
-            .rev()
-            .zip(around.iter().rev())
-            .take_while(|(a, b)| a == b)
-            .count();
-        *out += &format!("{prefix}{caption}{}\n", self.describe(ex));
-        for e in &trace[..trace.len() - common] {
-            *out += &format!("{prefix}\tat {e}\n");
-        }
-        if common != 0 {
-            *out += &format!("{prefix}\t... {common} more\n");
-        }
-        let inner = format!("{prefix}\t");
-        for s in self.suppressed(ex) {
-            self.enclosed(out, s, &trace, "Suppressed: ", &inner, seen);
-        }
-        if let Some(c) = self.cause(ex) {
-            self.enclosed(out, c, &trace, "Caused by: ", prefix, seen);
-        }
     }
 
     /// JVMS 2.10: look for a handler in the top frame's exception table,
@@ -289,7 +328,7 @@ impl Vm {
         ex: Ref,
         base: usize,
     ) -> Result<(), Abort> {
-        let class = self.heap.get::<u32>(ex, object::CLASS) as ClassId;
+        let class = self.class_id_of(ex);
         while t.frames.len() > base {
             let f = t.frames.last().expect("a frame above base");
             let (m, cls, pc) = (f.method.clone(), f.class.clone(), f.pc);
@@ -322,26 +361,16 @@ impl Vm {
             }
             t.frames.pop();
         }
-        Err(Abort {
-            kind: Kind::Thrown(ex),
-            stack: Vec::new(),
-            depth: 0,
-        })
+        Err(Abort::thrown(ex))
     }
 
     /// Whether `ex` is a java.lang.Error, which JVMS 5.5 step 11 does not
     /// wrap.
     pub(crate) fn is_error(&mut self, ex: Ref) -> bool {
-        let class = self.heap.get::<u32>(ex, object::CLASS) as ClassId;
+        let class = self.class_id_of(ex);
         match self.load_with(Loader::Boot, "java/lang/Error") {
             Ok(error) => self.is_subtype(class, error),
             Err(_) => false,
-        }
-    }
-
-    pub(crate) fn set_cause(&mut self, ex: Ref, cause: Ref) {
-        if let Some(f) = self.throwable {
-            self.heap.put::<u32>(ex, f.cause, cause);
         }
     }
 
@@ -349,41 +378,82 @@ impl Vm {
     /// the thread is now, at the instruction that needed the class.
     pub(crate) fn wrap_in_initializer_error(
         &mut self,
-        frames: &[Frame],
+        t: &mut Thread,
         ex: Ref,
-    ) -> Option<Ref> {
-        let e = "java.lang.ExceptionInInitializerError";
-        let r = self.new_throwable(frames, e, "")?;
-        self.set_cause(r, ex);
-        Some(r)
+    ) -> Result<Ref, Abort> {
+        let e = "java/lang/ExceptionInInitializerError";
+        let id = self.load_with(Loader::Boot, e)?;
+        let desc = "(Ljava/lang/Throwable;)V";
+        if self.classes[id].method("<init>", desc).is_none() {
+            // The unit tests' stand-in has no such constructor.
+            let r = self.preinitialized(t, id, "")?;
+            self.heap.put::<u32>(r, self.off(THROWABLE, "cause"), ex);
+            return Ok(r);
+        }
+        self.construct(t, id, desc, &[u64::from(ex)])
     }
 
     /// What HotSpot keeps when an initializer fails
     /// (java_lang_Throwable::create_initialization_error): a new
     /// ExceptionInInitializerError whose message names the exception and
-    /// the thread, with the exception's own stack trace.
-    pub(crate) fn initialization_error(&mut self, ex: Ref) -> Option<Ref> {
-        let f = self.throwable?;
-        let d = self.describe(ex);
-        let msg = format!("Exception {d} [in thread \"main\"]");
+    /// the thread, and whose stack trace is the exception's, asked of it
+    /// with getStackTrace().
+    pub(crate) fn initialization_error(
+        &mut self,
+        t: &mut Thread,
+        ex: Ref,
+    ) -> Option<Ref> {
+        let name = self.classes[self.class_id_of(ex)].name.replace('/', ".");
+        let m = self
+            .heap
+            .get::<u32>(ex, self.off(THROWABLE, "detailMessage"));
+        let msg = match m {
+            0 => format!("Exception {name} [in thread \"main\"]"),
+            m => format!(
+                "Exception {name}: {} [in thread \"main\"]",
+                self.string(m)
+            ),
+        };
         let e = "java.lang.ExceptionInInitializerError";
-        let r = self.new_throwable(&[], e, &msg)?;
-        let backtrace = self.heap.get::<u32>(ex, f.backtrace);
-        self.heap.put::<u32>(r, f.backtrace, backtrace);
+        let r = self.new_throwable(t, e, &msg).ok()?;
+        let desc = "()[Ljava/lang/StackTraceElement;";
+        match self.call_virtual(t, ex, "getStackTrace", desc, &[]) {
+            Ok(st) => {
+                self.heap.put::<u32>(
+                    r,
+                    self.off(THROWABLE, "stackTrace"),
+                    st as Ref,
+                );
+                self.heap.put::<u32>(r, self.off(THROWABLE, "backtrace"), 0);
+            }
+            // No getStackTrace (the unit tests' Throwable): the frames.
+            Err(_) => {
+                let bt =
+                    self.heap.get::<u32>(ex, self.off(THROWABLE, "backtrace"));
+                self.heap
+                    .put::<u32>(r, self.off(THROWABLE, "backtrace"), bt);
+            }
+        }
         Some(r)
+    }
+
+    /// Sets an exception's cause, as Throwable.initCause would on a new
+    /// one.
+    pub(crate) fn set_cause(&mut self, ex: Ref, cause: Ref) {
+        self.heap
+            .put::<u32>(ex, self.off(THROWABLE, "cause"), cause);
     }
 
     /// `-Xtrace:exceptions`, in the words of HotSpot's -Xlog:exceptions.
     fn trace_exception(&self, ex: Ref, c: &str, m: &str, d: &str, pc: usize) {
         if self.trace.exceptions {
-            let class = self.heap.get::<u32>(ex, object::CLASS) as ClassId;
-            let name = &self.classes[class].name;
-            let what = self.describe(ex);
-            let msg = what.split_once(": ").map_or("", |(_, m)| m);
-            let msg = if msg.is_empty() {
-                String::new()
-            } else {
-                format!(": {msg}")
+            let name = &self.classes[self.class_id_of(ex)].name;
+            // The detail message only: HotSpot's log does not ask for
+            // a NullPointerException's computed one.
+            let at = self.off(THROWABLE, "detailMessage");
+            let msg = match self.heap.get::<u32>(ex, at) {
+                0 => String::new(),
+                m => format!(": {}", self.string(m)),
             };
             eprintln!(
                 "[exceptions] Exception <a '{name}'{msg}> thrown in method \

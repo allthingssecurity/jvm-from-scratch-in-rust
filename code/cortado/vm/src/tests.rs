@@ -200,18 +200,24 @@ impl Asm {
 }
 
 /// The JDK classes the VM needs, as stand-ins: java/lang/Object with an
-/// empty constructor, the two interfaces every array implements, and a
-/// Throwable family with the fields exception.rs looks for.
+/// empty constructor, the two interfaces every array implements, a
+/// String with the fields string.rs uses, and a Throwable family with
+/// the fields of the JDK's that exception.rs uses (and no constructors,
+/// so the VM fills them in itself).
 fn jdk() -> Vec<Asm> {
     let mut object = Asm::class(0x21, "java/lang/Object", "", &[]);
     object.method(PUBLIC, "<init>", "()V", Some((0, 1, &[0xb1])));
     let iface = PUBLIC | INTERFACE | ABSTRACT;
     let o = "java/lang/Object";
     let mut throwable = Asm::class(0x21, "java/lang/Throwable", o, &[]);
-    throwable.field(0, "message", "I");
+    throwable.field(0, "detailMessage", "Ljava/lang/String;");
     throwable.field(0, "backtrace", "Ljava/lang/Object;");
+    throwable.field(0, "depth", "I");
     throwable.field(0, "cause", "Ljava/lang/Throwable;");
-    throwable.field(0, "suppressed", "[Ljava/lang/Throwable;");
+    throwable.field(0, "stackTrace", "[Ljava/lang/StackTraceElement;");
+    let mut string = Asm::class(0x31, "java/lang/String", o, &[]);
+    string.field(0x12, "value", "[B");
+    string.field(0x12, "coder", "B");
     let t = "java/lang/Throwable";
     let e = "java/lang/Error";
     vec![
@@ -224,6 +230,8 @@ fn jdk() -> Vec<Asm> {
         Asm::class(0x21, "java/lang/NoClassDefFoundError", e, &[]),
         Asm::class(0x21, "java/lang/ClassCircularityError", e, &[]),
         Asm::class(0x21, "java/lang/ArithmeticException", t, &[]),
+        Asm::class(0x21, "java/lang/NullPointerException", t, &[]),
+        string,
     ]
 }
 
@@ -359,10 +367,24 @@ fn wide_locals_and_iinc() {
 #[test]
 fn what_is_missing_names_its_chapter() {
     let mut a = Asm::new();
-    a.static_method("f", "()V", 1, 0, &[0x01, 0xc2]); // monitorenter null
+    // invokedynamic #1 0 0 (never resolved: the interpreter stops first)
+    a.static_method("f", "()V", 1, 0, &[0xba, 0, 1, 0, 0, 0xb1]);
     let mut vm = a.vm("missing");
     let e = vm.call("T", "f", "()V", &[]).unwrap_err();
-    assert_eq!(e.kind, Kind::Unsupported("monitorenter".into(), 15));
+    assert_eq!(e.kind, Kind::Unsupported("invokedynamic".into(), 11));
+}
+
+#[test]
+fn entering_a_null_monitor_throws() {
+    let mut a = Asm::new();
+    a.static_method("f", "()V", 1, 0, &[0x01, 0xc2, 0xb1]); // monitorenter
+    let mut vm = a.vm("monitor");
+    let e = vm.call("T", "f", "()V", &[]).unwrap_err();
+    assert_eq!(
+        trace(&vm, e),
+        "java.lang.NullPointerException: Cannot enter synchronized block \
+         because \"null\" is null\n\tat T.f(Unknown Source)\n"
+    );
 }
 
 #[test]
@@ -563,13 +585,15 @@ fn a_null_pointer_says_what_was_null() {
     // static int g(int[] p) { return p.length; }
     a.static_method("g", "([I)I", 1, 1, &[0x2a, 0xbe, 0xac]);
     let mut vm = a.vm("npe");
-    let npe = "java.lang.NullPointerException";
+    // The message is not made when the exception is thrown, but when it
+    // is asked for (here by the VM's own printer).
+    let npe = "java.lang.NullPointerException: Cannot read the array length";
     let e = vm.call("T", "f", "()I", &[]).unwrap_err();
-    let m = "Cannot read the array length because \"<local0>\" is null";
-    assert_eq!(e.kind, Kind::Exception(npe, m.into()));
+    let m = format!("{npe} because \"<local0>\" is null\n\tat T.f(");
+    assert!(trace(&vm, e).starts_with(&m));
     let e = vm.call("T", "g", "([I)I", &[0]).unwrap_err();
-    let m = "Cannot read the array length because \"<parameter1>\" is null";
-    assert_eq!(e.kind, Kind::Exception(npe, m.into()));
+    let m = format!("{npe} because \"<parameter1>\" is null\n\tat T.g(");
+    assert!(trace(&vm, e).starts_with(&m));
 }
 
 #[test]
@@ -698,4 +722,34 @@ fn a_constructor_must_call_super() {
     a.static_method("f", "(I)V", 0, 1, &[0xb1]);
     let want = "Constructor must call super() or this() before return";
     assert_eq!(verify_error(&a, "init", "(I)V"), want);
+}
+
+#[test]
+fn strings_are_latin1_when_they_can_be() {
+    let mut vm = Asm::new().vm("strings");
+    let coder =
+        |vm: &Vm, s| vm.heap.get::<u8>(s, vm.off("java/lang/String", "coder"));
+    let cafe = vm.new_string("caf\u{e9}").unwrap();
+    let pi = vm.new_string("\u{3c0}r\u{b2}").unwrap();
+    assert_eq!((coder(&vm, cafe), coder(&vm, pi)), (0, 1)); // LATIN1, UTF16
+    assert_eq!(vm.string(cafe), "caf\u{e9}");
+    assert_eq!(vm.string(pi), "\u{3c0}r\u{b2}");
+    // JVMS 5.1: one interned String per sequence of characters.
+    let a = vm.intern("hello").unwrap();
+    assert_eq!(vm.intern("hello").unwrap(), a);
+    assert_ne!(vm.new_string("hello").unwrap(), a);
+}
+
+#[test]
+fn an_identity_hash_is_kept_in_the_mark_word() {
+    let mut vm = Asm::new().vm("hash");
+    let object = vm.load("java/lang/Object").unwrap();
+    vm.link(object).unwrap();
+    let a = vm.new_object(object).unwrap();
+    let b = vm.new_object(object).unwrap();
+    let h = vm.identity_hash(a);
+    assert!(h > 0); // 31 bits, never 0
+    assert_eq!(vm.identity_hash(a), h);
+    assert_ne!(vm.identity_hash(b), h);
+    assert_eq!(vm.heap.get::<u32>(a, crate::object::MARK), h as u32);
 }

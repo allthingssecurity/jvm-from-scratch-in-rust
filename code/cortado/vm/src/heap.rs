@@ -133,6 +133,32 @@ impl Heap {
     }
 }
 
+impl Heap {
+    /// Copies `n` bytes from `src + so` to `dst + do_`, which may
+    /// overlap (System.arraycopy within one array, Object.clone).
+    pub fn copy(
+        &mut self,
+        src: Ref,
+        so: usize,
+        dst: Ref,
+        do_: usize,
+        n: usize,
+    ) {
+        if n == 0 {
+            return;
+        }
+        // Both ends checked: the first and the last byte of each range.
+        let from = self.at::<u8>(src, so);
+        self.at::<u8>(src, so + n - 1);
+        let to = self.at::<u8>(dst, do_);
+        self.at::<u8>(dst, do_ + n - 1);
+        // SAFETY: `at` checked that both ranges lie inside the allocated
+        // block; ptr::copy allows them to overlap, and no Rust reference
+        // into the heap exists.
+        unsafe { std::ptr::copy(from, to, n) }
+    }
+}
+
 impl Drop for Heap {
     fn drop(&mut self) {
         let layout = Layout::from_size_align(self.size, 8).expect("layout");

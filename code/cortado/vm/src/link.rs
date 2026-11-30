@@ -295,7 +295,12 @@ impl Vm {
             };
             return Err(icce(msg));
         }
-        let entry = if opcode == op::INVOKEINTERFACE {
+        // An interface method resolved to one of Object's public methods
+        // (JVMS 5.4.3.4), such as getClass through a Collection: it is
+        // selected through the vtable, as invokevirtual selects it
+        // (HotSpot's interpreter does the same, invokevirtual_helper).
+        let object_method = !self.classes[m.class].is_interface();
+        let entry = if opcode == op::INVOKEINTERFACE && !object_method {
             let i = &self.classes[m.class];
             let at = i.itable_methods().position(|x| Rc::ptr_eq(x, &m));
             Entry::Interface(m, id, at)
@@ -520,7 +525,7 @@ impl Vm {
     /// attribute names, if that class is in the same package and lists it
     /// in NestMembers; otherwise it is its own host. Determined once, the
     /// first time access control asks.
-    fn nest_host(&mut self, id: ClassId) -> ClassId {
+    pub(crate) fn nest_host(&mut self, id: ClassId) -> ClassId {
         if let Some((h, _)) = self.classes[id].nest_host.get() {
             return *h;
         }

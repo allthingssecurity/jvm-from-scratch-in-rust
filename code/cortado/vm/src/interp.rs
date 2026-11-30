@@ -8,7 +8,6 @@ use crate::abort::Abort;
 use crate::arith;
 use crate::class::{Class, ClassId, Entry, FieldRef, Loader, Method, State};
 use crate::heap::Ref;
-use crate::npe;
 use crate::object::{self, Kind};
 use crate::op;
 use crate::runtime::{Vm, out_of_memory};
@@ -38,13 +37,13 @@ pub(crate) struct Frame {
 }
 
 /// A Java thread: its slots and the frames over them, innermost last.
-pub(crate) struct Thread {
-    pub stack: Vec<u64>,
-    pub frames: Vec<Frame>,
+pub struct Thread {
+    pub(crate) stack: Vec<u64>,
+    pub(crate) frames: Vec<Frame>,
 }
 
 impl Thread {
-    pub fn new(slots: usize) -> Thread {
+    pub(crate) fn new(slots: usize) -> Thread {
         Thread {
             stack: vec![0; slots],
             frames: Vec::new(),
@@ -151,21 +150,7 @@ impl Vm {
     /// Runs the thread until its outermost frame returns, and returns that
     /// frame's result. If the program stops, the abort carries the stack.
     pub(crate) fn interpret(&mut self, t: &mut Thread) -> Result<u64, Abort> {
-        self.run(t, 0).map_err(|mut e| {
-            e.depth = t.frames.len();
-            e.stack = t
-                .frames
-                .iter()
-                .rev()
-                .take(1024)
-                .map(|f| {
-                    let m = &f.method;
-                    let class = m.class_name.replace('/', ".");
-                    format!("{class}.{}(pc {})", m.name, f.pc)
-                })
-                .collect();
-            e
-        })
+        self.run(t, 0).map_err(|e| with_stack(e, t))
     }
 
     /// Runs the frames above the first `base` until the frame at `base`
@@ -175,8 +160,9 @@ impl Vm {
     pub(crate) fn run(
         &mut self,
         t: &mut Thread,
-        base: usize,
+        base_frames: usize,
     ) -> Result<u64, Abort> {
+        let base = base_frames;
         // A class the last instruction needs initialized (init! below).
         let mut pending: Option<ClassId> = None;
         'frames: loop {
@@ -205,7 +191,10 @@ impl Vm {
             macro_rules! fail {
                 ($e:expr) => {{
                     let e = $e;
-                    t.frames.last_mut().expect("frame").pc = pc;
+                    let f = t.frames.last_mut().expect("frame");
+                    // The exception's constructor runs above this frame.
+                    f.pc = pc;
+                    f.sp = r.sp;
                     match self.throw(t, e, base) {
                         Ok(()) => continue 'frames,
                         Err(e) => return Err(e),
@@ -252,19 +241,44 @@ impl Vm {
                     }
                     let base = r.sp - callee.arg_slots;
                     if callee.is_native() {
-                        // The caller's pc, for a stack trace made inside.
-                        t.frames.last_mut().expect("frame").pc = pc;
-                        let args = &r.s[base..r.sp];
-                        let v =
-                            check!(self.call_native(&callee, &t.frames, args));
-                        r.sp = base;
-                        match callee.ret_slots {
-                            0 => {}
-                            1 => r.push(v),
-                            _ => r.push2(v),
+                        // The arguments are copied out, so the native can
+                        // run Java code above this frame (call.rs).
+                        let mut buf = [0u64; 8];
+                        let n = callee.arg_slots;
+                        let heap_args;
+                        let args: &[u64] = if n <= buf.len() {
+                            buf[..n].copy_from_slice(&r.s[base..r.sp]);
+                            &buf[..n]
+                        } else {
+                            heap_args = r.s[base..r.sp].to_vec();
+                            &heap_args
+                        };
+                        let f = t.frames.last_mut().expect("frame");
+                        f.pc = pc;
+                        f.sp = base;
+                        match self.call_native(&callee, t, args) {
+                            Ok(v) => {
+                                let f = t.frames.last_mut().expect("frame");
+                                match callee.ret_slots {
+                                    0 => {}
+                                    k => {
+                                        t.stack[base] = v;
+                                        f.sp = base + k;
+                                    }
+                                }
+                                f.pc = pc + $len;
+                                continue 'frames;
+                            }
+                            Err(e) => match self.throw_from_native(
+                                t,
+                                &callee,
+                                e,
+                                base_frames,
+                            ) {
+                                Ok(()) => continue 'frames,
+                                Err(e) => return Err(e),
+                            },
                         }
-                        pc += $len;
-                        continue;
                     }
                     let top = base + callee.max_locals + callee.max_stack;
                     if top > r.s.len() || t.frames.len() >= MAX_FRAMES {
@@ -349,11 +363,42 @@ impl Vm {
                             Some(Constant::Float(v)) => r.push_f(*v),
                             Some(Constant::Long(v)) => r.push_l(*v),
                             Some(Constant::Double(v)) => r.push_d(*v),
-                            Some(Constant::String { .. }) => {
-                                fail!(Abort::unsupported("ldc of a String", 10))
+                            // JVMS 5.1: a string literal is a reference to
+                            // the one interned String with its characters.
+                            Some(Constant::String { utf8 }) => {
+                                let v = match cls.cache[usize::from(index)]
+                                    .get()
+                                {
+                                    Some(Entry::Ref(v)) => *v,
+                                    _ => {
+                                        let u = cls.pool().utf8_entry(*utf8);
+                                        let u = u.map_or(&[][..], |u| &u.units);
+                                        let v = check!(self.intern_units(u));
+                                        let _ = cls.cache[usize::from(index)]
+                                            .set(Entry::Ref(v));
+                                        v
+                                    }
+                                };
+                                r.push(u64::from(v));
                             }
+                            // A class literal: the Class object of the
+                            // class, resolved (JVMS 5.4.3.1), not
+                            // initialized.
                             Some(Constant::Class { .. }) => {
-                                fail!(Abort::unsupported("ldc of a Class", 10))
+                                let v =
+                                    match cls.cache[usize::from(index)].get() {
+                                        Some(Entry::Ref(v)) => *v,
+                                        Some(Entry::Class(id)) => {
+                                            check!(self.mirror(*id))
+                                        }
+                                        _ => {
+                                            let id = check!(
+                                                self.resolve_class(&cls, index)
+                                            );
+                                            check!(self.mirror(id))
+                                        }
+                                    };
+                                r.push(u64::from(v));
                             }
                             _ => fail!(Abort::unsupported(
                                 "ldc of a method handle or dynamic constant",
@@ -995,10 +1040,29 @@ impl Vm {
                         }
                         fail!(Abort::thrown(ex));
                     }
+                    // JVMS 6.5 monitorenter and monitorexit. With one
+                    // thread every lock is free: what is left is the null
+                    // check. Chapter 15 adds the locks, and the
+                    // IllegalMonitorStateException of an unbalanced exit.
+                    op::MONITORENTER | op::MONITOREXIT => {
+                        if r.pop() == 0 {
+                            fail!(null_pointer(&cls, &m, pc));
+                        }
+                        pc += 1;
+                    }
                     // JVMS 6.5 checkcast and instanceof: null passes the
                     // first and fails the second.
                     op::CHECKCAST | op::INSTANCEOF => {
                         let index = u2(code, pc + 1);
+                        // Like HotSpot, a null does not resolve the class:
+                        // `(Void) null` loads no Void.
+                        if r.s[r.sp - 1] == 0 {
+                            if opcode == op::INSTANCEOF {
+                                r.s[r.sp - 1] = 0;
+                            }
+                            pc += 3;
+                            continue;
+                        }
                         let t = check!(self.resolve_type(&cls, index));
                         let v = r.pop() as Ref;
                         let ok = v != 0 && {
@@ -1250,30 +1314,73 @@ impl Vm {
         ))
     }
 
-    fn call_native(
+    /// Runs native method `m`. JVMS 5.6: a native method with no
+    /// implementation to bind to throws UnsatisfiedLinkError when it is
+    /// called. For java.base's natives that would be cortado's fault, not
+    /// the program's: cortado stops and names the chapter.
+    pub(crate) fn call_native(
         &mut self,
         m: &Method,
-        frames: &[Frame],
+        t: &mut Thread,
         args: &[u64],
     ) -> Result<u64, Abort> {
-        // JVMS 5.6: a native method with no implementation to bind to
-        // throws UnsatisfiedLinkError when it is called. For java.base's
-        // natives that would be cortado's fault, not the program's: the
-        // natives the JDK needs arrive with chapter 10, monitors with 15.
         let Some(f) = m.native else {
             if m.loader == Loader::Boot {
-                let monitor =
-                    matches!(&*m.name, "wait0" | "notify" | "notifyAll");
                 let e = format!("the native method {}", m.java_name());
-                return Err(Abort::unsupported(
-                    e,
-                    if monitor { 15 } else { 10 },
-                ));
+                let ch = crate::natives::chapter_of(&m.class_name, &m.name);
+                return Err(Abort::unsupported(e, ch));
             }
             let e = "java.lang.UnsatisfiedLinkError";
             return Err(Abort::exception(e, format!("'{}'", m.java_name())));
         };
-        f(self, frames, args)
+        if !m.native_used.replace(true) {
+            self.natives_called += 1;
+            if self.trace.natives {
+                let c = m.class_name.replace('/', ".");
+                eprintln!(
+                    "[natives] {} {c}.{}{} (Rust)",
+                    self.natives_called, m.name, m.descriptor
+                );
+            }
+        }
+        f(self, t, args)
+    }
+
+    /// An exception out of a native method: HotSpot's stack trace shows
+    /// the native as a frame of its own ("Native Method"), so cortado
+    /// gives it one, long enough for the trace to record it; unwinding
+    /// pops it, since it has no handlers.
+    fn throw_from_native(
+        &mut self,
+        t: &mut Thread,
+        m: &Rc<Method>,
+        e: Abort,
+        base: usize,
+    ) -> Result<(), Abort> {
+        if matches!(e.kind, crate::abort::Kind::Exception(..)) {
+            let sp = t.frames.last().map_or(0, |f| f.sp);
+            let class = self.classes[m.class].clone();
+            t.frames.push(Frame {
+                pc: 0,
+                lp: sp,
+                sp,
+                method: m.clone(),
+                class,
+            });
+        }
+        let n = t.frames.len();
+        let r = self.throw(t, e, base);
+        // An exception cortado cannot make stops it: no native frame in
+        // the trace of that stop.
+        if let Err(Abort {
+            kind: crate::abort::Kind::Exception(..),
+            ..
+        }) = &r
+            && t.frames.len() == n
+        {
+            t.frames.pop();
+        }
+        r
     }
 
     /// checkcast's ClassCastException, with HotSpot's message
@@ -1291,6 +1398,27 @@ impl Vm {
 }
 
 const ABSTRACT_OR_INTERFACE: u16 = 0x0400 | 0x0200;
+
+/// An abort that stops cortado, with the frames it stopped in (at most
+/// 1024, HotSpot's MaxJavaStackTraceDepth).
+pub(crate) fn with_stack(mut e: Abort, t: &Thread) -> Abort {
+    if !e.stack.is_empty() {
+        return e;
+    }
+    e.depth = t.frames.len();
+    e.stack = t
+        .frames
+        .iter()
+        .rev()
+        .take(1024)
+        .map(|f| {
+            let m = &f.method;
+            let class = m.class_name.replace('/', ".");
+            format!("{class}.{}(pc {})", m.name, f.pc)
+        })
+        .collect();
+    e
+}
 
 /// The length of the invoke instruction `opcode`: invokeinterface has
 /// two more bytes (JVMS 6.5: a count and a zero).
@@ -1310,18 +1438,17 @@ fn not_implemented(c: &Class, iface: &Class) -> Abort {
     Abort::exception("java.lang.IncompatibleClassChangeError", msg)
 }
 
-/// The NullPointerException the instruction at `pc` throws, with JEP
-/// 358's message (npe.rs).
-fn null_pointer(cls: &Class, m: &Method, pc: usize) -> Abort {
-    let msg = npe::message(cls, m, pc).unwrap_or_default();
-    Abort::exception("java.lang.NullPointerException", msg)
+/// The NullPointerException the instruction at `pc` throws. It has no
+/// message of its own: JEP 358's is computed from the bytecode the first
+/// time getMessage() asks (exception.rs, npe.rs), as HotSpot does.
+fn null_pointer(_cls: &Class, _m: &Method, _pc: usize) -> Abort {
+    Abort::exception("java.lang.NullPointerException", "")
 }
 
 /// The chapter that implements an instruction cortado leaves out.
 fn chapter_of(opcode: u8) -> u32 {
     match opcode {
         op::INVOKEDYNAMIC => 11,
-        op::MONITORENTER | op::MONITOREXIT => 15,
         // jsr and ret: not allowed in class files since version 51
         // (JVMS 4.9.1); the verifier rejects them.
         _ => 9,

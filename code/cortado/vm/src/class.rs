@@ -168,6 +168,9 @@ pub struct Class {
     /// For an array class, its element kind and component class.
     pub array: Option<Array>,
     pub(crate) state: Cell<State>,
+    /// Its java.lang.Class object, made the first time it is asked for
+    /// (mirror.rs); 0 until then.
+    pub(crate) mirror: Cell<Ref>,
     /// What made its initialization fail: an ExceptionInInitializerError
     /// that every later NoClassDefFoundError gives as its cause, as
     /// HotSpot's initialization error table does (0 for none).
@@ -188,6 +191,9 @@ pub struct Field {
     pub offset: usize,
     /// The ConstantValue attribute of a static field (JVMS 4.7.2).
     pub constant: Option<u16>,
+    /// A field the VM added (`injected`): not in the class file, so no
+    /// Java code names it, and reflection (chapter 12) leaves it out.
+    pub injected: bool,
 }
 
 impl Field {
@@ -227,6 +233,9 @@ pub(crate) enum Entry {
     Interface(Rc<Method>, ClassId, Option<usize>),
     Class(ClassId),
     Field(FieldRef),
+    /// What `ldc` pushes for a String or Class constant: the interned
+    /// String, the Class object.
+    Ref(Ref),
 }
 
 /// A resolved field: where it is and what it holds. For a static field,
@@ -258,6 +267,8 @@ pub struct Method {
     pub ret_slots: usize,
     /// The Rust function behind a native method, if cortado has one.
     pub(crate) native: Option<Native>,
+    /// Whether the native has been called yet, for `-Xtrace:natives`.
+    pub(crate) native_used: Cell<bool>,
     /// Its exception table (JVMS 4.7.3): which handler catches what.
     pub handlers: Box<[Handler]>,
     /// Its LineNumberTable (JVMS 4.7.12), for stack traces.
@@ -318,6 +329,7 @@ impl Method {
             arg_slots: d.as_ref().map_or(0, |d| d.param_slots()) + 1,
             ret_slots: d.and_then(|d| d.ret).map_or(0, |t| t.slots()),
             native: None,
+            native_used: Cell::new(false),
             handlers: Box::default(),
             lines: Box::default(),
             locals: Box::default(),
@@ -391,7 +403,12 @@ impl Class {
             .iter()
             .map(|m| method(&file, id, loader, &class_name, m).map(Rc::new))
             .collect::<Result<_, _>>()?;
-        let (fields, fields_end, static_size) = fields(&file, super_end);
+        let extra = if loader == Loader::Boot {
+            injected(&name)
+        } else {
+            &[]
+        };
+        let (fields, fields_end, static_size) = fields(&file, extra, super_end);
         let cache = (0..file.pool.count()).map(|_| OnceCell::new()).collect();
         Ok(Class {
             id,
@@ -412,6 +429,7 @@ impl Class {
             statics: Cell::new(0),
             array: None,
             state: Cell::new(State::Loaded),
+            mirror: Cell::new(0),
             init_error: Cell::new(0),
             cache,
         })
@@ -451,6 +469,7 @@ impl Class {
             statics: Cell::new(0),
             array: Some(array),
             state: Cell::new(State::Initialized),
+            mirror: Cell::new(0),
             init_error: Cell::new(0),
             cache: Box::default(),
         }
@@ -604,11 +623,56 @@ impl Class {
     }
 }
 
+/// The fields HotSpot adds to some of java.base's classes when it parses
+/// them: the `*_INJECTED_FIELDS` lists of javaClasses.hpp, read at
+/// jdk-21.0.13-ga, the lab's JDK. An `intptr` is a `long` on x86-64.
+/// cortado uses `Class.klass`; the others are there so that the objects
+/// have HotSpot's fields, and chapters 11 and 12 use some of them.
+pub fn injected(class: &str) -> &'static [(&'static str, &'static str)] {
+    const OBJ: &str = "Ljava/lang/Object;";
+    match class {
+        "java/lang/String" => &[("flags", "B")],
+        "java/lang/Class" => &[
+            ("klass", "J"),
+            ("array_klass", "J"),
+            ("oop_size", "I"),
+            ("static_oop_field_count", "I"),
+            ("protection_domain", OBJ),
+            ("signers", OBJ),
+            ("source_file", OBJ),
+            ("init_lock", OBJ),
+        ],
+        "java/lang/Thread" => &[
+            ("jvmti_thread_state", "J"),
+            ("jvmti_VTMS_transition_disable_count", "I"),
+            ("jvmti_is_in_VTMS_transition", "Z"),
+            ("jfr_epoch", "S"),
+        ],
+        "java/lang/Module" => &[("module_entry", "J")],
+        "java/lang/ClassLoader" => &[("loader_data", "J")],
+        "java/lang/invoke/ResolvedMethodName" => {
+            &[("vmholder", OBJ), ("vmtarget", "J")]
+        }
+        "java/lang/invoke/MemberName" => &[("vmindex", "J")],
+        "java/lang/invoke/CallSite" => {
+            &[("vmdependencies", "J"), ("last_cleanup", "J")]
+        }
+        "java/lang/StackFrameInfo" => &[("version", "S")],
+        "java/lang/InternalError" => &[("during_unsafe_access", "Z")],
+        _ => &[],
+    }
+}
+
 /// Preparation's half of layout (JVMS 5.4.2): instance fields after the
 /// superclass's, static fields in a block of their own, both placed by
-/// object::layout. Returns the fields, the end of the instance fields
-/// and the size of the static block.
-fn fields(file: &ClassFile, super_end: usize) -> (Vec<Field>, usize, usize) {
+/// object::layout; the injected fields are instance fields like the
+/// others. Returns the fields, the end of the instance fields and the
+/// size of the static block.
+fn fields(
+    file: &ClassFile,
+    extra: &[(&str, &str)],
+    super_end: usize,
+) -> (Vec<Field>, usize, usize) {
     let mut fields: Vec<Field> = file
         .fields
         .iter()
@@ -630,9 +694,22 @@ fn fields(file: &ClassFile, super_end: usize) -> (Vec<Field>, usize, usize) {
                 kind,
                 offset: 0,
                 constant,
+                injected: false,
             }
         })
         .collect();
+    for (name, desc) in extra {
+        let kind = descriptor::field(desc).map_or(Kind::Int, |t| Kind::of(&t));
+        fields.push(Field {
+            name: name.to_string(),
+            descriptor: desc.to_string(),
+            access: access::PRIVATE,
+            kind,
+            offset: 0,
+            constant: None,
+            injected: true,
+        });
+    }
     let mut place = |statics: bool, start: usize| {
         let which: Vec<usize> = (0..fields.len())
             .filter(|&i| fields[i].is_static() == statics)
@@ -694,6 +771,7 @@ fn method(
         descriptor,
         access: m.access,
         native,
+        native_used: Cell::new(false),
         handlers: code.map_or(Box::default(), |c| c.handlers.clone().into()),
         lines: lines.unwrap_or_default(),
         locals: locals.unwrap_or_default(),

@@ -125,9 +125,6 @@ impl Vm {
         if self.trace.layout {
             self.print_layout(id);
         }
-        if name == "java/lang/Throwable" {
-            self.find_throwable_fields(id);
-        }
         Ok(id)
     }
 

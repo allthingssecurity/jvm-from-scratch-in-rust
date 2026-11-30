@@ -1,29 +1,34 @@
 //! cortado, the launcher: `cortado [-cp DIR:DIR] [--patch-module
-//! java.base=DIR] [-Xmx64m] [-Xtrace:class+load,...] CLASS`, the
-//! counterpart of `java`. It loads CLASS from the class path and runs its
-//! `main`; the JDK's classes come from lib/modules. `-Xload:FILE` loads
-//! and links the classes named in FILE instead, and runs nothing.
-//! `-Xverify:none|remote|all` chooses whose classes are verified.
+//! java.base=DIR] [-Xmx64m] [-Xtrace:class+load,...] CLASS [ARGS...]`,
+//! the counterpart of `java`. It boots java.base (System.initPhase1),
+//! loads CLASS from the class path and runs its `main`; the JDK's classes
+//! come from lib/modules. `-Xload:FILE` loads and links the classes named
+//! in FILE instead, and runs nothing. `-Xverify:none|remote|all` chooses
+//! whose classes are verified.
 #![forbid(unsafe_code)]
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
-use vm::{BootPath, ClassPath, DEFAULT_HEAP, Kind, Trace, Verify, Vm};
+use vm::{BootPath, ClassPath, DEFAULT_HEAP, Kind, Props, Trace, Verify, Vm};
 
 const USAGE: &str = "usage: cortado [-cp DIR[:DIR...]] \
                      [--patch-module java.base=DIR[:DIR...]] [-XmxSIZE] \
                      [-Xverify:none|remote|all] \
-                     [-Xtrace:WHAT[,WHAT...]] CLASS | -Xload:FILE\n\
+                     [-Xtrace:WHAT[,WHAT...]] CLASS [ARGS...] | \
+                     -Xload:FILE\n\
                      WHAT: class+load class+init call layout heap vtable \
-                     nest exceptions";
+                     nest exceptions natives startuptime threads";
 
 /// Where cortado finds the JDK, as `java` does from its own path:
 /// $JAVA_HOME, else Ubuntu's OpenJDK 21.
-fn modules() -> PathBuf {
-    let home = std::env::var_os("JAVA_HOME")
+fn java_home() -> PathBuf {
+    std::env::var_os("JAVA_HOME")
         .map(PathBuf::from)
-        .unwrap_or_else(|| "/usr/lib/jvm/java-21-openjdk-amd64".into());
-    home.join("lib/modules")
+        .unwrap_or_else(|| "/usr/lib/jvm/java-21-openjdk-amd64".into())
+}
+
+fn modules() -> PathBuf {
+    java_home().join("lib/modules")
 }
 
 /// `64m`, `512k`, `1g` or a number of bytes, as for `java -Xmx`; at
@@ -42,7 +47,7 @@ fn size(s: &str) -> Option<usize> {
 const NCDFE: &str = "java.lang.NoClassDefFoundError";
 
 enum Run {
-    Main(String),
+    Main(String, Vec<String>),
     Load(String),
 }
 
@@ -86,7 +91,9 @@ fn main() -> ExitCode {
             Some(a) if a.starts_with("-Xload:") => {
                 break Run::Load(a["-Xload:".len()..].to_string());
             }
-            Some(a) if !a.starts_with('-') => break Run::Main(a.to_string()),
+            Some(a) if !a.starts_with('-') => {
+                break Run::Main(a.to_string(), args.by_ref().collect());
+            }
             _ => return usage(),
         }
     };
@@ -103,10 +110,28 @@ fn main() -> ExitCode {
     };
     let mut vm = Vm::new(boot, ClassPath::parse(&class_path), trace, heap);
     vm.verify = verify;
-    let class = match run {
-        Run::Main(c) => c,
+    let (class, args) = match run {
+        Run::Main(c, a) => (c, a),
         Run::Load(file) => return load(&mut vm, &file),
     };
+    let mut command = vec![class.clone()];
+    command.extend(args.iter().cloned());
+    vm.set_props(Props {
+        java_home: java_home().display().to_string(),
+        class_path,
+        command: command.join(" "),
+    });
+    let mut t = vm.new_thread();
+    // What HotSpot prints when an exception escapes the boot
+    // (vm_exit_during_initialization).
+    if let Err(e) = vm.boot(&mut t) {
+        eprintln!("Error occurred during initialization of VM");
+        match e.kind {
+            Kind::Thrown(r) => eprint!("{}", vm.stack_trace(r)),
+            _ => eprintln!("cortado: {e}"),
+        }
+        return ExitCode::FAILURE;
+    }
     // What the JDK's launcher says when there is no such class.
     let name = class.replace('.', "/");
     if let Err(e) = vm.load(&name)
@@ -116,28 +141,17 @@ fn main() -> ExitCode {
         eprintln!("Caused by: java.lang.ClassNotFoundException: {class}");
         return ExitCode::FAILURE;
     }
-    // The program's own arguments are ignored: main gets null until
-    // cortado has strings (chapter 10).
-    let result = vm.run_main(&name);
-    match &result {
-        Ok(()) => {}
-        // What the JDK's Thread.dispatchUncaughtException prints.
-        Err(e) if matches!(e.kind, Kind::Thrown(_)) => {
-            let Kind::Thrown(r) = e.kind else {
-                unreachable!()
-            };
-            eprint!("Exception in thread \"main\" {}", vm.stack_trace(r));
-        }
-        // An exception cortado could not make an object of (without
-        // chapter 7's stand-in Throwable), or something not implemented.
-        Err(e) => eprintln!("cortado: {e}"),
-    }
+    let result = vm.run_main(&mut t, &name, &args);
     if trace.heap {
         eprintln!("{}", vm.heap_report());
     }
     match result {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(_) => ExitCode::FAILURE,
+        Ok(status) => ExitCode::from(status as u8),
+        // Something cortado does not implement yet.
+        Err(e) => {
+            eprintln!("cortado: {e}");
+            ExitCode::FAILURE
+        }
     }
 }
 
