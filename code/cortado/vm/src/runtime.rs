@@ -1,16 +1,16 @@
-//! The VM: its class table, its heap, class loading, resolution of
-//! classes, fields and methods, and the entry point that runs `main`.
+//! The VM: its class table, its heap, resolution of classes, fields and
+//! methods, and the entry point that runs `main`. Loading and linking are
+//! in loader.rs, initialization in init.rs.
 use crate::abort::Abort;
 use crate::class::{
-    Array, Class, ClassId, ClassPath, Entry, Field, FieldRef, Method,
-    java_signature,
+    BootPath, Class, ClassId, ClassPath, Entry, Field, FieldRef, Loader,
+    Method, java_signature,
 };
 use crate::heap::Heap;
 use crate::interp::{Frame, STACK_SLOTS, Thread};
-use crate::object::{self, Kind};
+use crate::object;
 use crate::op;
-use classfile::ClassFile;
-use classfile::descriptor::{self, FieldType};
+use classfile::descriptor;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -18,8 +18,11 @@ use std::rc::Rc;
 /// stays as it is).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Trace {
-    /// `-Xtrace:class`: each class loaded, like `-Xlog:class+load`.
+    /// `-Xtrace:class+load`: each class loaded, like `-Xlog:class+load`.
     pub class: bool,
+    /// `-Xtrace:class+init`: each class initialized, like
+    /// `-Xlog:class+init`.
+    pub init: bool,
     /// `-Xtrace:call`: each method entered, natives included.
     pub call: bool,
     /// `-Xtrace:layout`: each class's field offsets, like JOL's output.
@@ -36,12 +39,14 @@ pub struct Trace {
 }
 
 impl Trace {
-    /// `class,call`; returns None for a name it does not know.
+    /// `class+load,call`; returns None for a name it does not know.
+    /// `class` is chapter 4's name for `class+load`.
     pub fn parse(s: &str) -> Option<Trace> {
         let mut t = Trace::default();
         for what in s.split(',') {
             match what {
-                "class" => t.class = true,
+                "class" | "class+load" => t.class = true,
+                "class+init" => t.init = true,
                 "call" => t.call = true,
                 "layout" => t.layout = true,
                 "heap" => t.heap = true,
@@ -60,8 +65,20 @@ pub const DEFAULT_HEAP: usize = 64 << 20;
 
 pub struct Vm {
     pub(crate) classes: Vec<Rc<Class>>,
-    by_name: HashMap<String, ClassId>,
-    class_path: ClassPath,
+    /// Each class under its name and each of its initiating loaders: the
+    /// loader that defined it and, for a class the application loader
+    /// got from the boot loader, the application loader too (JVMS 5.3).
+    pub(crate) by_name: HashMap<(Loader, String), ClassId>,
+    pub(crate) boot: BootPath,
+    pub(crate) class_path: ClassPath,
+    /// The classes being loaded right now, to catch a class that is its
+    /// own superclass (HotSpot's placeholder table).
+    pub(crate) loading: Vec<(Loader, String)>,
+    /// Initializations started, for `-Xtrace:class+init`.
+    pub(crate) inits: usize,
+    /// How many initializers are running inside each other: each one is
+    /// a Rust call of the interpreter (init.rs).
+    pub(crate) nesting: usize,
     pub(crate) heap: Heap,
     pub trace: Trace,
     /// Where the stand-in java.lang.Throwable keeps its fields, once it
@@ -72,21 +89,26 @@ pub struct Vm {
     pub(crate) messages: Vec<String>,
 }
 
-fn icce(msg: String) -> Abort {
-    Abort::exception("java.lang.IncompatibleClassChangeError", msg)
-}
-
 /// What a full heap throws, with HotSpot's message.
 pub fn out_of_memory() -> Abort {
     Abort::exception("java.lang.OutOfMemoryError", "Java heap space")
 }
 
 impl Vm {
-    pub fn new(class_path: ClassPath, trace: Trace, heap_size: usize) -> Vm {
+    pub fn new(
+        boot: BootPath,
+        class_path: ClassPath,
+        trace: Trace,
+        heap_size: usize,
+    ) -> Vm {
         Vm {
             classes: Vec::new(),
             by_name: HashMap::new(),
+            boot,
             class_path,
+            loading: Vec::new(),
+            inits: 0,
+            nesting: 0,
             heap: Heap::new(heap_size),
             trace,
             throwable: None,
@@ -96,130 +118,6 @@ impl Vm {
 
     pub fn class(&self, id: ClassId) -> &Rc<Class> {
         &self.classes[id]
-    }
-
-    /// Loads a class from the class path, its superclass first (JVMS 5.3.5
-    /// step 3), or returns the one already loaded. Loading also prepares
-    /// it (JVMS 5.4.2): its fields get offsets and its static fields a
-    /// zeroed block in the heap.
-    pub fn load(&mut self, name: &str) -> Result<ClassId, Abort> {
-        if let Some(&id) = self.by_name.get(name) {
-            return Ok(id);
-        }
-        if name.starts_with('[') {
-            return self.array_class(name);
-        }
-        let not_found = || {
-            let n = name.replace('/', ".");
-            Abort::exception("java.lang.NoClassDefFoundError", n)
-        };
-        let (bytes, source) =
-            self.class_path.find(name).ok_or_else(not_found)?;
-        let file = ClassFile::parse(&bytes).map_err(|e| {
-            let msg = format!("{e} in class file {name}");
-            Abort::exception("java.lang.ClassFormatError", msg)
-        })?;
-        if file.name() != name {
-            let msg = format!("{name} (wrong name: {})", file.name());
-            return Err(Abort::exception(
-                "java.lang.NoClassDefFoundError",
-                msg,
-            ));
-        }
-        // Without the JDK there is no java.lang.Object to load: our classes
-        // stop there. Chapter 10 loads the real one from lib/modules.
-        let super_class = match file.super_name() {
-            None | Some("java/lang/Object") => None,
-            Some(s) => Some(self.load(s)?),
-        };
-        // JVMS 5.3.5 step 3: the superclass must not be an interface, and
-        // the direct superinterfaces, loaded next, must be interfaces.
-        let me = name.replace('/', ".");
-        if let Some(s) = super_class.filter(|&s| self.classes[s].is_interface())
-        {
-            let s = self.classes[s].name.replace('/', ".");
-            let msg = format!("class {me} has interface {s} as super class");
-            return Err(icce(msg));
-        }
-        let mut interfaces = Vec::new();
-        for &i in &file.interfaces {
-            let iname = file.pool.class_name(i).unwrap_or("");
-            let id = self.load(iname)?;
-            if !self.classes[id].is_interface() {
-                let i = iname.replace('/', ".");
-                let msg = format!(
-                    "class {me} can not implement {i}, because it is not \
-                     an interface"
-                );
-                return Err(icce(msg));
-            }
-            interfaces.push(id);
-        }
-        let super_end =
-            super_class.map_or(object::HEADER, |s| self.classes[s].fields_end);
-        let id = self.classes.len();
-        let mut class =
-            Class::new(id, file, super_class, interfaces, super_end)?;
-        self.link_methods(&mut class);
-        if class.static_size > 0 {
-            class.statics = self
-                .heap
-                .alloc(class.static_size)
-                .ok_or_else(out_of_memory)?;
-        }
-        if self.trace.class {
-            eprintln!(
-                "[class,load] {} source: {source}",
-                name.replace('/', ".")
-            );
-        }
-        self.by_name.insert(name.to_string(), id);
-        self.classes.push(Rc::new(class));
-        if self.trace.layout {
-            self.print_layout(id);
-        }
-        if self.trace.vtable {
-            self.print_tables(id);
-        }
-        if name == "java/lang/Throwable" {
-            self.find_throwable_fields(id);
-        }
-        Ok(id)
-    }
-
-    /// JVMS 5.3.3: the VM creates array classes itself, from their names
-    /// (`[I`, `[[I`, `[LPoint;`), after loading the component class.
-    pub fn array_class(&mut self, name: &str) -> Result<ClassId, Abort> {
-        if let Some(&id) = self.by_name.get(name) {
-            return Ok(id);
-        }
-        let Some(FieldType::Array(inner)) = descriptor::field(name) else {
-            let e = format!("{name} is not an array type");
-            return Err(Abort::exception("java.lang.NoClassDefFoundError", e));
-        };
-        let component = match *inner {
-            FieldType::Object(ref c) if c == "java/lang/Object" => None,
-            FieldType::Object(ref c) => Some(self.load(c)?),
-            FieldType::Array(_) => Some(self.array_class(&name[1..])?),
-            _ => None,
-        };
-        let array = Array {
-            elem: Kind::of(&inner),
-            component,
-        };
-        let id = self.classes.len();
-        self.by_name.insert(name.to_string(), id);
-        self.classes
-            .push(Rc::new(Class::new_array(id, name, array)));
-        if self.trace.layout {
-            let (base, size) =
-                (object::array_base(array.elem), array.elem.size());
-            eprintln!(
-                "[layout] {name} array: length at 8, elements from \
-                 {base}, element size {size}"
-            );
-        }
-        Ok(id)
     }
 
     /// JVMS 5.4.3.1, class resolution, for new, anewarray, multianewarray.
@@ -232,27 +130,25 @@ impl Vm {
             let e = format!("constant pool index {index} is not a Class");
             return Err(Abort::exception("java.lang.VerifyError", e));
         };
-        let id = self.load(name)?;
+        // JVMS 5.4.3.1: with the defining loader of the class that
+        // refers to it.
+        let id = self.load_with(from.loader, name)?;
         self.check_class_access(from, id)?;
         let _ = from.cache[usize::from(index)].set(Entry::Class(id));
         Ok(id)
     }
 
-    /// The type checkcast and instanceof test against (JVMS 5.4.3.1):
-    /// None for java.lang.Object, which every reference is and which
-    /// cortado cannot load before chapter 10.
+    /// The type checkcast and instanceof test against, and the catch type
+    /// of an exception handler (JVMS 5.4.3.1), resolved once.
     pub(crate) fn resolve_type(
         &mut self,
         from: &Class,
         index: u16,
-    ) -> Result<Option<ClassId>, Abort> {
+    ) -> Result<ClassId, Abort> {
         if let Some(Entry::Class(id)) = from.cache[usize::from(index)].get() {
-            return Ok(Some(*id));
+            return Ok(*id);
         }
-        if from.pool().class_name(index) == Some("java/lang/Object") {
-            return Ok(None);
-        }
-        self.resolve_class(from, index).map(Some)
+        self.resolve_class(from, index)
     }
 
     /// JVMS 5.4.3.2, field resolution: the field in the class the Fieldref
@@ -269,7 +165,7 @@ impl Vm {
             let e = format!("constant pool index {index} is not a Fieldref");
             return Err(Abort::exception("java.lang.VerifyError", e));
         };
-        let id = self.load(class)?;
+        let id = self.load_with(from.loader, class)?;
         let (owner, f) = self.find_field(id, name, desc).ok_or_else(|| {
             let e = "java.lang.NoSuchFieldError";
             Abort::exception(e, name.to_string())
@@ -361,22 +257,20 @@ impl Vm {
                     format!("'{sig}'"),
                 )
             })?;
+        let mut t = Thread::new(STACK_SLOTS);
+        self.initialize(&mut t, id)?;
         if self.trace.call {
             eprintln!("[call] {}", m.full_name());
         }
-        let mut t = Thread::new(STACK_SLOTS);
         t.stack[..args.len()].copy_from_slice(args);
         let class = self.classes[m.class].clone();
-        let sp = m.max_locals;
         t.frames.push(Frame {
             lp: 0,
-            sp,
+            sp: m.max_locals,
             pc: 0,
             method: m,
             class,
-            initializer: false,
         });
-        self.initialize(&mut t.frames, id, sp)?;
         self.interpret(&mut t)
     }
 
@@ -400,7 +294,7 @@ impl Vm {
 
     /// `-Xtrace:layout`: where each field of a class's instances and
     /// static block is, in the spirit of JOL's `internals` output.
-    fn print_layout(&self, id: ClassId) {
+    pub(crate) fn print_layout(&self, id: ClassId) {
         let c = &self.classes[id];
         let mut rows = vec![
             (object::MARK, 4, String::new(), "(header: mark)".to_string()),
@@ -440,10 +334,7 @@ impl Vm {
             line(end, c.instance_size - end, "", "(padding)");
         }
         if c.static_size > 0 {
-            eprintln!(
-                "[layout] {} statics, {} bytes at heap offset {}",
-                c.name, c.static_size, c.statics
-            );
+            eprintln!("[layout] {} statics, {} bytes", c.name, c.static_size);
         }
     }
 }

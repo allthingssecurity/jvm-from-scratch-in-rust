@@ -1,6 +1,7 @@
-//! Classes and methods as the interpreter sees them: loaded from the class
-//! path, parsed by the classfile crate, and linked lazily, one constant
-//! pool entry at a time, the first time an instruction uses it.
+//! Classes and methods as the interpreter sees them: loaded by the boot
+//! class loader from lib/modules or by the application class loader from
+//! the class path, parsed by the classfile crate, and linked lazily, one
+//! constant pool entry at a time, the first time an instruction uses it.
 use crate::abort::Abort;
 use crate::heap::Ref;
 use crate::natives::{self, Native};
@@ -9,6 +10,7 @@ use classfile::access;
 use classfile::attribute::{Handler, LineNumber, LocalVariable};
 use classfile::descriptor;
 use classfile::{Attribute, ClassFile, Constant, ConstantPool, Member};
+use jimage::Image;
 use std::cell::{Cell, OnceCell};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -16,8 +18,30 @@ use std::rc::Rc;
 /// The index of a class in the VM's class table.
 pub type ClassId = usize;
 
+/// The class loaders cortado has (JVMS 5.3). A class is named by its
+/// name and its defining loader together: the boot loader's
+/// java/lang/Object and an application class called java/lang/Object
+/// would be two classes. With these two loaders that cannot happen, since
+/// the application loader asks the boot loader first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Loader {
+    /// The bootstrap loader of JVMS 5.3.1: java.base, from lib/modules.
+    Boot,
+    /// The JDK's application class loader: the class path.
+    App,
+}
+
+impl Loader {
+    /// HotSpot's name for it in messages (loader_name_and_id).
+    pub fn name(self) -> &'static str {
+        match self {
+            Loader::Boot => "'bootstrap'",
+            Loader::App => "'app'",
+        }
+    }
+}
+
 /// Where classes come from: the directories of `-cp`, searched in order.
-/// (Chapter 8 adds the JDK's lib/modules and class loaders.)
 #[derive(Debug, Clone, Default)]
 pub struct ClassPath {
     dirs: Vec<PathBuf>,
@@ -33,12 +57,74 @@ impl ClassPath {
     }
 
     /// The bytes of `name.class` (`name` in internal form, `a/b/C`) and
-    /// the directory they came from.
+    /// where they came from, as a URL (`file:/home/user/out/`), the way
+    /// HotSpot's -Xlog:class+load names it.
     pub fn find(&self, name: &str) -> Option<(Vec<u8>, String)> {
         self.dirs.iter().find_map(|d| {
             let bytes = std::fs::read(d.join(format!("{name}.class"))).ok()?;
-            Some((bytes, d.display().to_string()))
+            let abs = std::path::absolute(d).unwrap_or_else(|_| d.clone());
+            Some((bytes, format!("file:{}/", abs.display())))
         })
+    }
+}
+
+/// What the boot loader searches (HotSpot's ClassLoader::load_class):
+/// first the directories of `--patch-module java.base=DIR`, then
+/// java.base in the JDK's lib/modules. HotSpot looks only in java.base
+/// too until the module graph exists (Universe::is_module_initialized);
+/// chapter 12 builds the module graph.
+#[derive(Default)]
+pub struct BootPath {
+    pub patch: ClassPath,
+    pub image: Option<Image>,
+}
+
+impl BootPath {
+    /// Like ClassPath::find. A class in lib/modules is `jrt:/java.base`.
+    pub fn find(&self, name: &str) -> Result<Option<(Vec<u8>, String)>, Abort> {
+        if let Some(found) = self.patch.find(name) {
+            return Ok(Some(found));
+        }
+        let Some(image) = &self.image else {
+            return Ok(None);
+        };
+        let path = format!("/java.base/{name}.class");
+        // A broken lib/modules is not something the program did.
+        let broken = |e: jimage::Error| {
+            let msg = format!("lib/modules: {path}: {e}");
+            Abort::exception("java.lang.InternalError", msg)
+        };
+        let Some(l) = image.find(&path).map_err(broken)? else {
+            return Ok(None);
+        };
+        let bytes = image.resource(&l).map_err(broken)?;
+        Ok(Some((bytes, "jrt:/java.base".to_string())))
+    }
+}
+
+/// Where a class is on its way from loaded to initialized (JVMS 5.4,
+/// 5.5). Only forward, except that any step can end in Erroneous.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum State {
+    /// Parsed, its superclass and superinterfaces loaded, its fields laid
+    /// out.
+    Loaded,
+    /// Prepared (static fields allocated) and given its vtable and itable.
+    Linked,
+    /// Its initializer is running. JVMS 5.5 says "by thread T"; with one
+    /// thread that is always this one (chapter 15 adds the others).
+    BeingInitialized,
+    Initialized,
+    /// Initialization failed (JVMS 5.5 steps 7 and 11); every later use
+    /// throws NoClassDefFoundError.
+    Erroneous,
+}
+
+impl State {
+    /// Whether an instruction that needs the class initialized may go
+    /// ahead: it is, or this thread is initializing it (JVMS 5.5 step 3).
+    pub fn usable(self) -> bool {
+        matches!(self, State::Initialized | State::BeingInitialized)
     }
 }
 
@@ -46,6 +132,8 @@ impl ClassPath {
 pub struct Class {
     pub id: ClassId,
     pub name: String,
+    /// Its defining loader (JVMS 5.3).
+    pub loader: Loader,
     /// The class file; None for an array class, which has none.
     pub file: Option<ClassFile>,
     pub super_class: Option<ClassId>,
@@ -57,10 +145,11 @@ pub struct Class {
     pub methods: Vec<Rc<Method>>,
     /// The method invokevirtual selects for each vtable index; a
     /// subclass keeps its superclass's entries at the same indexes.
-    pub vtable: Vec<Rc<Method>>,
+    /// Linking fills it in.
+    pub(crate) vtable: OnceCell<Vec<Rc<Method>>>,
     /// For each interface the class implements, the method invokeinterface
-    /// selects for each of that interface's methods.
-    pub itable: Vec<Itable>,
+    /// selects for each of that interface's methods. Linking fills it in.
+    pub(crate) itable: OnceCell<Vec<Itable>>,
     /// Its nest host (JVMS 5.4.4), found the first time access control
     /// needs it, and why it is its own host if the NestHost attribute
     /// named another class that did not accept it.
@@ -75,12 +164,14 @@ pub struct Class {
     /// Bytes of static fields, and the heap block that holds them (0 if
     /// there are none). Preparation (JVMS 5.4.2) allocates it, zeroed.
     pub static_size: usize,
-    pub statics: Ref,
+    pub(crate) statics: Cell<Ref>,
     /// For an array class, its element kind and component class.
     pub array: Option<Array>,
-    /// Set when initialization starts (JVMS 5.5, simplified: chapter 8
-    /// adds the states, the lock and the errors).
-    pub(crate) initialized: Cell<bool>,
+    pub(crate) state: Cell<State>,
+    /// What made its initialization fail: an ExceptionInInitializerError
+    /// that every later NoClassDefFoundError gives as its cause, as
+    /// HotSpot's initialization error table does (0 for none).
+    pub(crate) init_error: Cell<Ref>,
     /// Resolved constant pool entries, indexed like the pool and filled
     /// the first time an instruction uses an entry (JVMS 5.4.3: once
     /// resolution succeeds, the same entry always resolves the same way).
@@ -110,8 +201,7 @@ impl Field {
 pub struct Array {
     pub elem: Kind,
     /// The class of the elements of a reference array: `Point` for
-    /// `[LPoint;`, `[I` for `[[I`; None for primitives and for
-    /// java.lang.Object, which cortado cannot load before chapter 10.
+    /// `[LPoint;`, `[I` for `[[I`; None for primitives.
     pub component: Option<ClassId>,
 }
 
@@ -135,9 +225,6 @@ pub(crate) enum Entry {
     /// instruction names, and the method's index in its own interface's
     /// part of an itable (None for a private method, called directly).
     Interface(Rc<Method>, ClassId, Option<usize>),
-    /// java.lang.Object's constructor, which does nothing. Chapter 10
-    /// loads the real Object and runs its real `<init>`.
-    ObjectInit,
     Class(ClassId),
     Field(FieldRef),
 }
@@ -155,6 +242,8 @@ pub(crate) struct FieldRef {
 /// A method, ready to run.
 pub struct Method {
     pub class: ClassId,
+    /// Its class's defining loader.
+    pub loader: Loader,
     pub class_name: Rc<str>,
     pub name: String,
     pub descriptor: String,
@@ -205,10 +294,10 @@ impl Method {
         !self.is_static() && !self.is_private() && self.name != "<init>"
     }
 
-    /// The run-time package (JVMS 5.3): with one class loader, the part
-    /// of the class name before its last slash.
-    pub fn package(&self) -> &str {
-        package(&self.class_name)
+    /// The run-time package (JVMS 5.3): the package name, the part of
+    /// the class name before its last slash, and the defining loader.
+    pub fn package(&self) -> (Loader, &str) {
+        (self.loader, package(&self.class_name))
     }
 
     /// The method a class gets when it inherits two default methods for
@@ -218,6 +307,7 @@ impl Method {
         let d = descriptor::method(desc);
         Method {
             class: c.id,
+            loader: c.loader,
             class_name: c.name.as_str().into(),
             name: name.to_string(),
             descriptor: desc.to_string(),
@@ -283,69 +373,117 @@ pub fn java_signature(class: &str, name: &str, desc: &str) -> String {
 
 impl Class {
     /// Builds the class from its parsed file. `id` is its place in the
-    /// class table; its superclass was loaded first (JVMS 5.3.5), and
-    /// `super_end` is where that superclass's instance fields end.
+    /// class table; its superclass and superinterfaces were loaded first
+    /// (JVMS 5.3.5), `all_interfaces` lists every superinterface, and
+    /// `super_end` is where the superclass's instance fields end.
     pub fn new(
         id: ClassId,
         file: ClassFile,
-        super_class: Option<ClassId>,
-        interfaces: Vec<ClassId>,
+        loader: Loader,
+        supers: (Option<ClassId>, Vec<ClassId>, Vec<ClassId>),
         super_end: usize,
     ) -> Result<Class, Abort> {
+        let (super_class, interfaces, all_interfaces) = supers;
         let name = file.name().to_string();
         let class_name: Rc<str> = name.as_str().into();
         let methods = file
             .methods
             .iter()
-            .map(|m| method(&file, id, &class_name, m).map(Rc::new))
+            .map(|m| method(&file, id, loader, &class_name, m).map(Rc::new))
             .collect::<Result<_, _>>()?;
         let (fields, fields_end, static_size) = fields(&file, super_end);
         let cache = (0..file.pool.count()).map(|_| OnceCell::new()).collect();
         Ok(Class {
             id,
             name,
+            loader,
             file: Some(file),
             super_class,
             interfaces,
-            all_interfaces: Vec::new(),
+            all_interfaces,
             methods,
-            vtable: Vec::new(),
-            itable: Vec::new(),
+            vtable: OnceCell::new(),
+            itable: OnceCell::new(),
             nest_host: OnceCell::new(),
             fields,
             fields_end,
             instance_size: fields_end.next_multiple_of(8),
             static_size,
-            statics: 0,
+            statics: Cell::new(0),
             array: None,
-            initialized: Cell::new(false),
+            state: Cell::new(State::Loaded),
+            init_error: Cell::new(0),
             cache,
         })
     }
 
-    /// An array class: no file, no methods, no fields; "initialized"
-    /// from the start, since it has no initializer (JVMS 5.5).
-    pub fn new_array(id: ClassId, name: &str, array: Array) -> Class {
+    /// An array class (JVMS 5.3.3): no file, no fields, no initializer.
+    /// Its superclass is java.lang.Object, it implements Cloneable and
+    /// Serializable (JLS 10.8), and its vtable is Object's.
+    pub fn new_array(
+        id: ClassId,
+        name: &str,
+        array: Array,
+        loader: Loader,
+        object: &Class,
+        interfaces: Vec<ClassId>,
+    ) -> Class {
+        let vtable = OnceCell::new();
+        let _ = vtable.set(object.vtable().to_vec());
+        let itable = OnceCell::new();
+        let _ = itable.set(Vec::new());
         Class {
             id,
             name: name.to_string(),
+            loader,
             file: None,
-            super_class: None,
-            interfaces: Vec::new(),
-            all_interfaces: Vec::new(),
+            super_class: Some(object.id),
+            all_interfaces: interfaces.clone(),
+            interfaces,
             methods: Vec::new(),
-            vtable: Vec::new(),
-            itable: Vec::new(),
+            vtable,
+            itable,
             nest_host: OnceCell::new(),
             fields: Vec::new(),
             fields_end: object::HEADER,
             instance_size: 0,
             static_size: 0,
-            statics: 0,
+            statics: Cell::new(0),
             array: Some(array),
-            initialized: Cell::new(true),
+            state: Cell::new(State::Initialized),
+            init_error: Cell::new(0),
             cache: Box::default(),
         }
+    }
+
+    /// Its vtable; empty until it is linked.
+    pub fn vtable(&self) -> &[Rc<Method>] {
+        self.vtable.get().map_or(&[], |v| v)
+    }
+
+    /// Its itable; empty until it is linked.
+    pub fn itable(&self) -> &[Itable] {
+        self.itable.get().map_or(&[], |v| v)
+    }
+
+    /// Its module, as HotSpot's messages name it: java.base for the boot
+    /// loader's classes (and for arrays of primitives), the loader's
+    /// unnamed module for the class path's.
+    pub fn module(&self) -> Option<&'static str> {
+        (self.loader == Loader::Boot).then_some("java.base")
+    }
+
+    /// `Point is in unnamed module of loader 'app'`: HotSpot's
+    /// Klass::class_in_module_of_loader, for error messages. `are` for the
+    /// second half of a sentence about two classes.
+    pub fn in_module_of_loader(&self, are: bool) -> String {
+        let verb = if are { "are" } else { "is" };
+        let module = match self.module() {
+            Some(m) => format!("module {m}"),
+            None => "unnamed module".to_string(),
+        };
+        let name = self.name.replace('/', ".");
+        format!("{name} {verb} in {module} of loader {}", self.loader.name())
     }
 
     /// The constant pool. Only classes with code have their methods run,
@@ -367,8 +505,9 @@ impl Class {
         self.access() & access::ABSTRACT != 0
     }
 
-    pub fn package(&self) -> &str {
-        package(&self.name)
+    /// Its run-time package (JVMS 5.3), as for Method::package.
+    pub fn package(&self) -> (Loader, &str) {
+        (self.loader, package(&self.name))
     }
 
     /// The methods an interface puts in an itable: its instance methods,
@@ -513,6 +652,7 @@ fn fields(file: &ClassFile, super_end: usize) -> (Vec<Field>, usize, usize) {
 fn method(
     file: &ClassFile,
     class: ClassId,
+    loader: Loader,
     class_name: &Rc<str>,
     m: &Member,
 ) -> Result<Method, Abort> {
@@ -543,6 +683,7 @@ fn method(
     };
     Ok(Method {
         class,
+        loader,
         class_name: class_name.clone(),
         max_stack: code.map_or(0, |c| usize::from(c.max_stack)),
         max_locals: code.map_or(0, |c| usize::from(c.max_locals)),

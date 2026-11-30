@@ -7,6 +7,14 @@ name = "cjavap"
 version = "0.1.0"
 dependencies = [
  "classfile",
+ "jimage",
+]
+
+[[package]]
+name = "cjimage"
+version = "0.1.0"
+dependencies = [
+ "jimage",
 ]
 
 [[package]]
@@ -17,12 +25,18 @@ version = "0.1.0"
 name = "cortado"
 version = "0.1.0"
 dependencies = [
+ "jimage",
  "vm",
 ]
+
+[[package]]
+name = "jimage"
+version = "0.1.0"
 
 [[package]]
 name = "vm"
 version = "0.1.0"
 dependencies = [
  "classfile",
+ "jimage",
 ]

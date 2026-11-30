@@ -8,3 +8,4 @@ license.workspace = true
 
 [dependencies]
 vm.workspace = true
+jimage.workspace = true

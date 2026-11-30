@@ -1,0 +1,10 @@
+[package]
+name = "cjimage"
+description = "cortado's jimage: lists and reads what is in lib/modules"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+jimage.workspace = true

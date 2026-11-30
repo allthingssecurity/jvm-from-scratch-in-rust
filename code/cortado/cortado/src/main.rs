@@ -1,14 +1,28 @@
-//! cortado, the launcher: `cortado [-cp DIR:DIR] [-Xmx64m]
-//! [-Xtrace:class,call,layout,heap,vtable,nest,exceptions] CLASS`, the
+//! cortado, the launcher: `cortado [-cp DIR:DIR] [--patch-module
+//! java.base=DIR] [-Xmx64m] [-Xtrace:class+load,...] CLASS`, the
 //! counterpart of `java`. It loads CLASS from the class path and runs its
-//! `main`.
+//! `main`; the JDK's classes come from lib/modules. `-Xload:FILE` loads
+//! and links the classes named in FILE instead, and runs nothing.
 #![forbid(unsafe_code)]
+use std::path::PathBuf;
 use std::process::ExitCode;
-use vm::{ClassPath, DEFAULT_HEAP, Kind, Trace, Vm};
+use std::time::Instant;
+use vm::{BootPath, ClassPath, DEFAULT_HEAP, Kind, Trace, Vm};
 
-const USAGE: &str = "usage: cortado [-cp DIR[:DIR...]] [-XmxSIZE] \
-                     [-Xtrace:WHAT[,WHAT...]] CLASS\n\
-                     WHAT: class call layout heap vtable nest exceptions";
+const USAGE: &str = "usage: cortado [-cp DIR[:DIR...]] \
+                     [--patch-module java.base=DIR[:DIR...]] [-XmxSIZE] \
+                     [-Xtrace:WHAT[,WHAT...]] CLASS | -Xload:FILE\n\
+                     WHAT: class+load class+init call layout heap vtable \
+                     nest exceptions";
+
+/// Where cortado finds the JDK, as `java` does from its own path:
+/// $JAVA_HOME, else Ubuntu's OpenJDK 21.
+fn modules() -> PathBuf {
+    let home = std::env::var_os("JAVA_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| "/usr/lib/jvm/java-21-openjdk-amd64".into());
+    home.join("lib/modules")
+}
 
 /// `64m`, `512k`, `1g` or a number of bytes, as for `java -Xmx`; at
 /// least 64 bytes and at most 4 GB, what a 32-bit offset can address.
@@ -23,16 +37,32 @@ fn size(s: &str) -> Option<usize> {
     (64..=1 << 32).contains(&bytes).then_some(bytes)
 }
 
+const NCDFE: &str = "java.lang.NoClassDefFoundError";
+
+enum Run {
+    Main(String),
+    Load(String),
+}
+
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let mut class_path = ".".to_string();
+    let mut patch = String::new();
     let mut trace = Trace::default();
     let mut heap = DEFAULT_HEAP;
-    let class = loop {
+    let run = loop {
         match args.next().as_deref() {
             Some("-cp" | "-classpath") => match args.next() {
                 Some(cp) => class_path = cp,
                 None => return usage(),
+            },
+            // Only java.base can be patched: it is the only module the
+            // boot loader serves before the module graph (chapter 12).
+            Some("--patch-module") => match args.next() {
+                Some(p) if p.starts_with("java.base=") => {
+                    patch = p["java.base=".len()..].to_string();
+                }
+                _ => return usage(),
             },
             Some(a) if a.starts_with("-Xmx") => match size(&a[4..]) {
                 Some(n) => heap = n,
@@ -44,14 +74,41 @@ fn main() -> ExitCode {
                     None => return usage(),
                 }
             }
-            Some(a) if !a.starts_with('-') => break a.to_string(),
+            Some(a) if a.starts_with("-Xload:") => {
+                break Run::Load(a["-Xload:".len()..].to_string());
+            }
+            Some(a) if !a.starts_with('-') => break Run::Main(a.to_string()),
             _ => return usage(),
         }
     };
+    let image = match jimage::Image::open(&modules()) {
+        Ok(i) => i,
+        Err(e) => {
+            eprintln!("cortado: {}: {e}", modules().display());
+            return ExitCode::FAILURE;
+        }
+    };
+    let boot = BootPath {
+        patch: ClassPath::parse(&patch),
+        image: Some(image),
+    };
+    let mut vm = Vm::new(boot, ClassPath::parse(&class_path), trace, heap);
+    let class = match run {
+        Run::Main(c) => c,
+        Run::Load(file) => return load(&mut vm, &file),
+    };
+    // What the JDK's launcher says when there is no such class.
+    let name = class.replace('.', "/");
+    if let Err(e) = vm.load(&name)
+        && e.kind == Kind::Exception(NCDFE, name.replace('/', "."))
+    {
+        eprintln!("Error: Could not find or load main class {class}");
+        eprintln!("Caused by: java.lang.ClassNotFoundException: {class}");
+        return ExitCode::FAILURE;
+    }
     // The program's own arguments are ignored: main gets null until
     // cortado has strings (chapter 10).
-    let mut vm = Vm::new(ClassPath::parse(&class_path), trace, heap);
-    let result = vm.run_main(&class.replace('.', "/"));
+    let result = vm.run_main(&name);
     match &result {
         Ok(()) => {}
         // What the JDK's Thread.dispatchUncaughtException prints.
@@ -61,15 +118,9 @@ fn main() -> ExitCode {
             };
             eprint!("Exception in thread \"main\" {}", vm.stack_trace(r));
         }
-        Err(e) => {
-            eprintln!("cortado: {e}");
-            if let Kind::Exception(class, _) = e.kind {
-                eprintln!(
-                    "cortado: stopped: no class {class} on the class path \
-                     to throw (chapter 7's stand-ins)"
-                );
-            }
-        }
+        // An exception cortado could not make an object of (without
+        // chapter 7's stand-in Throwable), or something not implemented.
+        Err(e) => eprintln!("cortado: {e}"),
     }
     if trace.heap {
         eprintln!("{}", vm.heap_report());
@@ -77,6 +128,42 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(_) => ExitCode::FAILURE,
+    }
+}
+
+/// `-Xload:FILE`: load, then link, every class named in FILE (one per
+/// line, `java.lang.String` or `java/lang/String`), and say how long
+/// each phase took.
+fn load(vm: &mut Vm, file: &str) -> ExitCode {
+    let names: Vec<String> = match std::fs::read_to_string(file) {
+        Ok(s) => s
+            .lines()
+            .filter(|l| !l.is_empty())
+            .map(String::from)
+            .collect(),
+        Err(e) => {
+            eprintln!("cortado: {file}: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let start = Instant::now();
+    let (loaded, linked, load_time) = vm.load_all(&names);
+    let all = start.elapsed();
+    println!(
+        "{} named, {loaded} loaded, {linked} linked, {} classes in all",
+        names.len(),
+        vm.class_count()
+    );
+    let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.0;
+    println!(
+        "load {:.1} ms, link {:.1} ms",
+        ms(load_time),
+        ms(all - load_time)
+    );
+    if loaded == names.len() && linked == loaded {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
     }
 }
 

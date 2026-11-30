@@ -2,7 +2,14 @@
 # One workspace for the whole book; each chapter adds the crates it needs.
 [workspace]
 resolver = "3"
-members = ["classfile", "cjavap", "vm", "cortado"]
+members = [
+    "classfile",
+    "cjavap",
+    "vm",
+    "cortado",
+    "jimage",
+    "cjimage",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,6 +20,7 @@ license = "MIT"
 [workspace.dependencies]
 classfile = { path = "classfile" }
 vm = { path = "vm" }
+jimage = { path = "jimage" }
 
 # A release build with symbols, for perf: cargo build --profile profiling
 [profile.profiling]

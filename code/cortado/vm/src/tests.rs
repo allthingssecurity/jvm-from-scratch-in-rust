@@ -1,7 +1,10 @@
 //! Interpreter tests on class files assembled by hand, so they need no
-//! JDK: a class `T` whose static methods hold the bytecode under test.
-//! The Java programs compared with HotSpot are in code/ch04-interpreter.
-use crate::{Abort, ClassId, ClassPath, Kind, Trace, Vm};
+//! JDK: a class `T` whose static methods hold the bytecode under test,
+//! and tiny stand-ins for the few JDK classes the VM itself needs, which
+//! the boot loader finds through its patch directory.
+//! The Java programs compared with HotSpot are in code/ch04-interpreter
+//! and the chapters after it.
+use crate::{Abort, BootPath, ClassId, ClassPath, Kind, Trace, Vm};
 use std::path::PathBuf;
 
 /// A tiny class file assembler: a constant pool and methods.
@@ -10,8 +13,11 @@ struct Asm {
     access: u16,
     pool: Vec<Vec<u8>>,
     methods: Vec<Vec<u8>>,
+    fields: Vec<Vec<u8>>,
     /// Pool indexes of the Class entries of the superinterfaces.
     interfaces: Vec<u16>,
+    /// java/lang/Object has no superclass.
+    no_super: bool,
 }
 
 const PUBLIC: u16 = 0x0001;
@@ -37,7 +43,9 @@ impl Asm {
             access,
             pool: Vec::new(),
             methods: Vec::new(),
+            fields: Vec::new(),
             interfaces: Vec::new(),
+            no_super: name == "java/lang/Object",
         };
         a.utf8(name); // #1
         a.entry(&[7, 0, 1]); // #2 Class (this class)
@@ -62,6 +70,25 @@ impl Asm {
             }
             None => self.method(access | ABSTRACT, name, "()I", None),
         }
+    }
+
+    /// A field with no attributes.
+    fn field(&mut self, access: u16, name: &str, desc: &str) {
+        let (n, d) = (self.utf8(name), self.utf8(desc));
+        let mut f = Vec::new();
+        f.extend(u2(access));
+        f.extend(u2(n));
+        f.extend(u2(d));
+        f.extend(u2(0));
+        self.fields.push(f);
+    }
+
+    /// A Fieldref to T.name desc.
+    fn fieldref(&mut self, name: &str, desc: &str) -> u16 {
+        let (n, d) = (self.utf8(name), self.utf8(desc));
+        let nat =
+            self.entry(&[12, (n >> 8) as u8, n as u8, (d >> 8) as u8, d as u8]);
+        self.entry(&[9, 0, 2, (nat >> 8) as u8, nat as u8])
     }
 
     fn entry(&mut self, bytes: &[u8]) -> u16 {
@@ -148,12 +175,15 @@ impl Asm {
         }
         b.extend(u2(self.access));
         b.extend(u2(2)); // this_class
-        b.extend(u2(4)); // super_class
+        b.extend(u2(if self.no_super { 0 } else { 4 })); // super_class
         b.extend(u2(self.interfaces.len() as u16));
         for &i in &self.interfaces {
             b.extend(u2(i));
         }
-        b.extend(u2(0)); // fields
+        b.extend(u2(self.fields.len() as u16));
+        for f in &self.fields {
+            b.extend(f);
+        }
         b.extend(u2(self.methods.len() as u16));
         for m in &self.methods {
             b.extend(m);
@@ -169,18 +199,56 @@ impl Asm {
     }
 }
 
-/// Writes the classes to a directory of their own and returns a VM that
-/// loads from there.
-fn vm_of(classes: &[&Asm], test: &str) -> Vm {
-    let dir: PathBuf = std::env::temp_dir()
-        .join(format!("cortado-{test}-{}", std::process::id()));
+/// The JDK classes the VM needs, as stand-ins: java/lang/Object with an
+/// empty constructor, the two interfaces every array implements, and a
+/// Throwable family with the fields exception.rs looks for.
+fn jdk() -> Vec<Asm> {
+    let mut object = Asm::class(0x21, "java/lang/Object", "", &[]);
+    object.method(PUBLIC, "<init>", "()V", Some((0, 1, &[0xb1])));
+    let iface = PUBLIC | INTERFACE | ABSTRACT;
+    let o = "java/lang/Object";
+    let mut throwable = Asm::class(0x21, "java/lang/Throwable", o, &[]);
+    throwable.field(0, "message", "I");
+    throwable.field(0, "backtrace", "Ljava/lang/Object;");
+    throwable.field(0, "cause", "Ljava/lang/Throwable;");
+    throwable.field(0, "suppressed", "[Ljava/lang/Throwable;");
+    let t = "java/lang/Throwable";
+    let e = "java/lang/Error";
+    vec![
+        object,
+        Asm::class(iface, "java/lang/Cloneable", o, &[]),
+        Asm::class(iface, "java/io/Serializable", o, &[]),
+        throwable,
+        Asm::class(0x21, e, t, &[]),
+        Asm::class(0x21, "java/lang/ExceptionInInitializerError", e, &[]),
+        Asm::class(0x21, "java/lang/NoClassDefFoundError", e, &[]),
+        Asm::class(0x21, "java/lang/ClassCircularityError", e, &[]),
+        Asm::class(0x21, "java/lang/ArithmeticException", t, &[]),
+    ]
+}
+
+fn write(dir: &std::path::Path, classes: &[&Asm]) {
     for c in classes {
         let file = dir.join(format!("{}.class", c.name));
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(file, c.bytes()).unwrap();
     }
-    let cp = ClassPath::parse(dir.to_str().unwrap());
-    Vm::new(cp, Trace::default(), 1 << 20)
+}
+
+/// Writes the classes to a directory of their own and returns a VM that
+/// loads from there, and the JDK stand-ins through the boot loader.
+fn vm_of(classes: &[&Asm], test: &str) -> Vm {
+    let dir: PathBuf = std::env::temp_dir()
+        .join(format!("cortado-{test}-{}", std::process::id()));
+    write(&dir.join("app"), classes);
+    let jdk = jdk();
+    write(&dir.join("boot"), &jdk.iter().collect::<Vec<_>>());
+    let boot = BootPath {
+        patch: ClassPath::parse(dir.join("boot").to_str().unwrap()),
+        image: None,
+    };
+    let cp = ClassPath::parse(dir.join("app").to_str().unwrap());
+    Vm::new(boot, cp, Trace::default(), 1 << 20)
 }
 
 fn int(v: Result<u64, Abort>) -> i32 {
@@ -197,7 +265,7 @@ fn arithmetic() {
 }
 
 #[test]
-fn division_by_zero_stops_with_the_stack() {
+fn division_by_zero_throws_with_the_stack() {
     let mut a = Asm::new();
     let f = a.methodref("f", "()I");
     // g calls f, which divides 1 by 0 at pc 2.
@@ -205,10 +273,11 @@ fn division_by_zero_stops_with_the_stack() {
     a.static_method("g", "()I", 1, 0, &[0xb8, 0, f as u8, 0xac]);
     let mut vm = a.vm("div0");
     let e = vm.call("T", "g", "()I", &[]).unwrap_err();
-    let want =
-        Kind::Exception("java.lang.ArithmeticException", "/ by zero".into());
-    assert_eq!(e.kind, want);
-    assert_eq!(e.stack, ["T.f(pc 2)", "T.g(pc 0)"]);
+    assert_eq!(
+        trace(&vm, e),
+        "java.lang.ArithmeticException: / by zero\n\
+         \tat T.f(Unknown Source)\n\tat T.g(Unknown Source)\n"
+    );
 }
 
 #[test]
@@ -365,8 +434,9 @@ fn a_full_heap_is_out_of_memory() {
 /// The vtable of a class as "Class.method" strings.
 fn vtable(vm: &mut Vm, name: &str) -> Vec<String> {
     let id = vm.load(name).unwrap();
+    vm.link(id).unwrap();
     let c = vm.class(id);
-    c.vtable
+    c.vtable()
         .iter()
         .map(|m| match &m.conflict {
             Some(msg) => msg.clone(),
@@ -424,7 +494,7 @@ fn defaults_the_most_specific_and_conflicts() {
     // An abstract class gets an entry for the method it does not have.
     assert_eq!(vtable(&mut vm, "Abs"), ["X.x"]);
     let id = vm.load("Sub").unwrap();
-    let itable = &vm.class(id).itable;
+    let itable = vm.class(id).itable();
     let names: Vec<&str> = itable
         .iter()
         .map(|t| vm.class(t.interface).name.as_str())
@@ -440,9 +510,7 @@ fn subtypes_of_classes_interfaces_and_arrays() {
     let j = Asm::class(iface, "J", "java/lang/Object", &["I"]);
     let a = Asm::class(0x21, "A", "java/lang/Object", &["J"]);
     let b = Asm::class(0x21, "B", "A", &[]);
-    // A stand-in for the JDK's interface: arrays implement it (JLS 4.10.3).
-    let cl = Asm::class(iface, "java/lang/Cloneable", "java/lang/Object", &[]);
-    let mut vm = vm_of(&[&i, &j, &a, &b, &cl], "subtypes");
+    let mut vm = vm_of(&[&i, &j, &a, &b], "subtypes");
     let mut id = |n: &str| -> ClassId { vm.load(n).unwrap() };
     let names = [
         "I",
@@ -459,7 +527,7 @@ fn subtypes_of_classes_interfaces_and_arrays() {
         "java/lang/Cloneable",
     ];
     let ids: Vec<ClassId> = names.iter().map(|n| id(n)).collect();
-    let is = |s: usize, t: usize| vm.is_subtype(ids[s], Some(ids[t]));
+    let is = |s: usize, t: usize| vm.is_subtype(ids[s], ids[t]);
     assert!(is(3, 2) && is(3, 1) && is(3, 0) && is(1, 0)); // B A J I
     assert!(!is(2, 3) && !is(0, 1));
     assert!(is(4, 5) && !is(5, 4)); // B[] is an I[]
@@ -511,4 +579,60 @@ fn frames_that_take_no_slots_still_overflow() {
     let want = Kind::Exception("java.lang.StackOverflowError", "".into());
     assert_eq!(e.kind, want);
     assert_eq!(e.depth, 1 << 20);
+}
+
+/// The stack trace of the exception an abort threw.
+fn trace(vm: &Vm, e: Abort) -> String {
+    let Kind::Thrown(r) = e.kind else {
+        panic!("not a thrown exception: {e}")
+    };
+    vm.stack_trace(r)
+}
+
+#[test]
+fn an_initializer_that_throws_makes_the_class_erroneous() {
+    let mut a = Asm::new();
+    let x = a.fieldref("x", "I");
+    a.field(STATIC, "x", "I");
+    // static int x = 1 / 0;
+    let clinit = [0x04, 0x03, 0x6c, 0xb3, 0, x as u8, 0xb1];
+    a.static_method("<clinit>", "()V", 2, 0, &clinit);
+    a.static_method("f", "()I", 1, 0, &[0xb2, 0, x as u8, 0xac]);
+    let mut vm = a.vm("init");
+    // JVMS 5.5 step 11, then step 5 on every later use.
+    let e = vm.call("T", "f", "()I", &[]).unwrap_err();
+    assert_eq!(
+        trace(&vm, e),
+        "java.lang.ExceptionInInitializerError\n\
+         Caused by: java.lang.ArithmeticException: / by zero\n\
+         \tat T.<clinit>(Unknown Source)\n"
+    );
+    let e = vm.call("T", "f", "()I", &[]).unwrap_err();
+    assert_eq!(
+        trace(&vm, e),
+        "java.lang.NoClassDefFoundError: Could not initialize class T\n\
+         Caused by: java.lang.ExceptionInInitializerError: Exception \
+         java.lang.ArithmeticException: / by zero [in thread \"main\"]\n\
+         \tat T.<clinit>(Unknown Source)\n"
+    );
+}
+
+#[test]
+fn a_class_cannot_be_its_own_superclass() {
+    let a = Asm::class(0x21, "A", "B", &[]);
+    let b = Asm::class(0x21, "B", "A", &[]);
+    let mut vm = vm_of(&[&a, &b], "circle");
+    let e = vm.load("A").unwrap_err();
+    let want = Kind::Exception("java.lang.ClassCircularityError", "A".into());
+    assert_eq!(e.kind, want);
+}
+
+#[test]
+fn the_class_path_cannot_replace_a_boot_class() {
+    // A class on the class path that says it is java/lang/Cloneable.
+    let fake = Asm::class(0x21, "java/lang/Cloneable", "java/lang/Object", &[]);
+    let mut vm = vm_of(&[&fake], "replace");
+    let id = vm.load("java/lang/Cloneable").unwrap();
+    assert!(vm.class(id).is_interface());
+    assert_eq!(vm.class(id).loader, crate::Loader::Boot);
 }

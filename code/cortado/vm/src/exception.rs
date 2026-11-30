@@ -9,7 +9,7 @@
 //! `message` number whose text the VM keeps, since there are no String
 //! objects yet.
 use crate::abort::{Abort, Kind};
-use crate::class::ClassId;
+use crate::class::{ClassId, Loader};
 use crate::heap::Ref;
 use crate::interp::{Frame, Thread};
 use crate::object;
@@ -48,10 +48,13 @@ impl Vm {
     /// Throws what `e` describes from the top frame: an exception the VM
     /// found (made into an object here) or one athrow threw. Ok when a
     /// handler caught it; the top frame is then at the handler.
+    /// Frames below `base` belong to a caller outside this run of the
+    /// interpreter (an initializer's, init.rs): the search stops there.
     pub(crate) fn throw(
         &mut self,
         t: &mut Thread,
         e: Abort,
+        base: usize,
     ) -> Result<(), Abort> {
         let mut e = e;
         loop {
@@ -67,7 +70,7 @@ impl Vm {
                 Kind::Thrown(r) => *r,
                 Kind::Unsupported(..) => return Err(e),
             };
-            match self.unwind(t, ex) {
+            match self.unwind(t, ex, base) {
                 Ok(()) => return Ok(()),
                 // A catch type that failed to load: that error is thrown
                 // instead, from the same place.
@@ -84,13 +87,14 @@ impl Vm {
     /// the class's constructor; the stand-ins' constructors do nothing the
     /// VM cannot do directly. None if there is no such class to load, or
     /// no room for it.
-    fn new_throwable(
+    pub(crate) fn new_throwable(
         &mut self,
         frames: &[Frame],
         name: &str,
         msg: &str,
     ) -> Option<Ref> {
-        let id = self.load(&name.replace('.', "/")).ok()?;
+        let id = self.load_with(Loader::Boot, &name.replace('.', "/")).ok()?;
+        self.link(id).ok()?;
         let f = self.throwable?;
         let r = self.new_object(id).ok()?;
         self.heap.put::<u32>(r, f.cause, r); // the JDK's "no cause yet"
@@ -112,7 +116,7 @@ impl Vm {
     pub(crate) fn fill_in_stack_trace(&mut self, frames: &[Frame], ex: Ref) {
         let Some(f) = self.throwable else { return };
         let class = self.heap.get::<u32>(ex, object::CLASS) as ClassId;
-        let own = |fr: &&Frame| self.is_subtype(class, Some(fr.method.class));
+        let own = |fr: &&Frame| self.is_subtype(class, fr.method.class);
         let picked: Vec<[u32; 3]> = frames
             .iter()
             .rev()
@@ -127,7 +131,7 @@ impl Vm {
                 [m.class as u32, index as u32, fr.pc as u32]
             })
             .collect();
-        let Ok(ints) = self.array_class("[I") else {
+        let Ok(ints) = self.array_class(Loader::Boot, "[I") else {
             return;
         };
         let Ok(a) = self.new_array(ints, 3 * picked.len() as i32) else {
@@ -164,8 +168,13 @@ impl Vm {
                     (Some(file), None) => file.to_string(),
                     (None, _) => "Unknown Source".to_string(),
                 };
+                // StackTraceElement.toString: the module first, for the
+                // JDK's classes (but not the version), as
+                // `java.base/java.util.Objects.requireNonNull`.
+                let module =
+                    class.module().map_or(String::new(), |m| format!("{m}/"));
                 let c = class.name.replace('/', ".");
-                format!("{c}.{}({place})", m.name)
+                format!("{module}{c}.{}({place})", m.name)
             })
             .collect()
     }
@@ -278,11 +287,12 @@ impl Vm {
         &mut self,
         t: &mut Thread,
         ex: Ref,
+        base: usize,
     ) -> Result<(), Abort> {
         let class = self.heap.get::<u32>(ex, object::CLASS) as ClassId;
-        while let Some(f) = t.frames.last() {
+        while t.frames.len() > base {
+            let f = t.frames.last().expect("a frame above base");
             let (m, cls, pc) = (f.method.clone(), f.class.clone(), f.pc);
-            let initializer = f.initializer;
             self.trace_exception(ex, &m.class_name, &m.name, &m.descriptor, pc);
             for h in m.handlers.iter() {
                 let range = usize::from(h.start_pc)..usize::from(h.end_pc);
@@ -310,10 +320,6 @@ impl Vm {
                 f.sp += 1;
                 return Ok(());
             }
-            if initializer {
-                let e = "an exception thrown out of a static initializer";
-                return Err(Abort::unsupported(e, 8));
-            }
             t.frames.pop();
         }
         Err(Abort {
@@ -321,6 +327,50 @@ impl Vm {
             stack: Vec::new(),
             depth: 0,
         })
+    }
+
+    /// Whether `ex` is a java.lang.Error, which JVMS 5.5 step 11 does not
+    /// wrap.
+    pub(crate) fn is_error(&mut self, ex: Ref) -> bool {
+        let class = self.heap.get::<u32>(ex, object::CLASS) as ClassId;
+        match self.load_with(Loader::Boot, "java/lang/Error") {
+            Ok(error) => self.is_subtype(class, error),
+            Err(_) => false,
+        }
+    }
+
+    pub(crate) fn set_cause(&mut self, ex: Ref, cause: Ref) {
+        if let Some(f) = self.throwable {
+            self.heap.put::<u32>(ex, f.cause, cause);
+        }
+    }
+
+    /// JVMS 5.5 step 11: `new ExceptionInInitializerError(ex)`, made where
+    /// the thread is now, at the instruction that needed the class.
+    pub(crate) fn wrap_in_initializer_error(
+        &mut self,
+        frames: &[Frame],
+        ex: Ref,
+    ) -> Option<Ref> {
+        let e = "java.lang.ExceptionInInitializerError";
+        let r = self.new_throwable(frames, e, "")?;
+        self.set_cause(r, ex);
+        Some(r)
+    }
+
+    /// What HotSpot keeps when an initializer fails
+    /// (java_lang_Throwable::create_initialization_error): a new
+    /// ExceptionInInitializerError whose message names the exception and
+    /// the thread, with the exception's own stack trace.
+    pub(crate) fn initialization_error(&mut self, ex: Ref) -> Option<Ref> {
+        let f = self.throwable?;
+        let d = self.describe(ex);
+        let msg = format!("Exception {d} [in thread \"main\"]");
+        let e = "java.lang.ExceptionInInitializerError";
+        let r = self.new_throwable(&[], e, &msg)?;
+        let backtrace = self.heap.get::<u32>(ex, f.backtrace);
+        self.heap.put::<u32>(r, f.backtrace, backtrace);
+        Some(r)
     }
 
     /// `-Xtrace:exceptions`, in the words of HotSpot's -Xlog:exceptions.

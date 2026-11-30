@@ -1,7 +1,9 @@
 //! cortado's virtual machine: classes from the class path, an interpreter,
 //! (from chapter 5) a heap of objects and arrays, and (from chapter 6)
-//! virtual and interface calls through vtables and itables, and (from
-//! chapter 7) exceptions. `unsafe` code lives in `heap` only.
+//! virtual and interface calls through vtables and itables, (from
+//! chapter 7) exceptions, and (from chapter 8) class loaders, java.base
+//! from lib/modules, linking and initialization. `unsafe` code lives in
+//! `heap` only.
 #![deny(unsafe_code)]
 
 mod abort;
@@ -9,8 +11,10 @@ pub mod arith;
 mod class;
 mod exception;
 mod heap;
+mod init;
 mod interp;
 mod link;
+mod loader;
 mod natives;
 mod npe;
 mod object;
@@ -18,7 +22,7 @@ mod op;
 mod runtime;
 
 pub use abort::{Abort, Kind};
-pub use class::{Class, ClassId, ClassPath, Method};
+pub use class::{BootPath, Class, ClassId, ClassPath, Loader, Method};
 pub use runtime::{DEFAULT_HEAP, Trace, Vm};
 
 #[cfg(test)]

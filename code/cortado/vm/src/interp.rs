@@ -6,7 +6,7 @@
 //! stack, and those slots become the first locals of the callee.
 use crate::abort::Abort;
 use crate::arith;
-use crate::class::{Class, ClassId, Entry, FieldRef, Method};
+use crate::class::{Class, ClassId, Entry, FieldRef, Loader, Method, State};
 use crate::heap::Ref;
 use crate::npe;
 use crate::object::{self, Kind};
@@ -35,9 +35,6 @@ pub(crate) struct Frame {
     pub lp: usize,
     /// The first free slot of its operand stack.
     pub sp: usize,
-    /// A `<clinit>` the VM pushed in front of the instruction that needed
-    /// its class initialized; when it returns, that instruction runs again.
-    pub initializer: bool,
 }
 
 /// A Java thread: its slots and the frames over them, innermost last.
@@ -154,7 +151,7 @@ impl Vm {
     /// Runs the thread until its outermost frame returns, and returns that
     /// frame's result. If the program stops, the abort carries the stack.
     pub(crate) fn interpret(&mut self, t: &mut Thread) -> Result<u64, Abort> {
-        self.run(t).map_err(|mut e| {
+        self.run(t, 0).map_err(|mut e| {
             e.depth = t.frames.len();
             e.stack = t
                 .frames
@@ -171,8 +168,27 @@ impl Vm {
         })
     }
 
-    fn run(&mut self, t: &mut Thread) -> Result<u64, Abort> {
+    /// Runs the frames above the first `base` until the frame at `base`
+    /// returns, and returns its result. An initializer runs this way, in
+    /// a Rust call of its own (init.rs); an exception that no frame above
+    /// `base` catches comes back as an `Abort` of kind `Thrown`.
+    pub(crate) fn run(
+        &mut self,
+        t: &mut Thread,
+        base: usize,
+    ) -> Result<u64, Abort> {
+        // A class the last instruction needs initialized (init! below).
+        let mut pending: Option<ClassId> = None;
         'frames: loop {
+            if let Some(id) = pending.take() {
+                // JVMS 5.5. When it returns, the class is initialized (or
+                // being initialized by this thread) and the instruction
+                // runs again; if it fails, the instruction throws.
+                if let Err(e) = self.initialize(t, id) {
+                    self.throw(t, e, base)?;
+                }
+                continue 'frames;
+            }
             let f = t.frames.last().expect("a frame to run");
             let m = f.method.clone();
             let cls = f.class.clone();
@@ -190,7 +206,7 @@ impl Vm {
                 ($e:expr) => {{
                     let e = $e;
                     t.frames.last_mut().expect("frame").pc = pc;
-                    match self.throw(t, e) {
+                    match self.throw(t, e, base) {
                         Ok(()) => continue 'frames,
                         Err(e) => return Err(e),
                     }
@@ -210,12 +226,10 @@ impl Vm {
                 ($v:expr, $n:expr) => {{
                     let v = $v;
                     let done = t.frames.pop().expect("frame");
-                    let Some(caller) = t.frames.last_mut() else {
+                    if t.frames.len() == base {
                         return Ok(v);
-                    };
-                    if done.initializer {
-                        continue 'frames;
                     }
+                    let caller = t.frames.last_mut().expect("frame");
                     r.s[done.lp] = v;
                     caller.sp = done.lp + $n;
                     caller.pc += invoke_len(caller.method.code[caller.pc]);
@@ -265,24 +279,31 @@ impl Vm {
                         sp: base + callee.max_locals,
                         method: callee,
                         class,
-                        initializer: false,
                     });
                     continue 'frames;
                 }};
             }
             // JVMS 5.5: before new, getstatic, putstatic or invokestatic
-            // uses class `id`, initialize it. If that pushes <clinit>
-            // frames, run them first; the instruction runs again after.
+            // uses class `id`, initialize it: leave this frame at the
+            // instruction, which runs again once the class is initialized
+            // or this thread is initializing it (step 3).
             macro_rules! init {
                 ($id:expr) => {
-                    if !self.classes[$id].initialized.get() {
+                    if !self.classes[$id].state.get().usable() {
                         let f = t.frames.last_mut().expect("frame");
                         f.pc = pc;
                         f.sp = r.sp;
-                        if check!(self.initialize(&mut t.frames, $id, r.sp)) {
-                            continue 'frames;
-                        }
+                        pending = Some($id);
+                        continue 'frames;
                     }
+                };
+            }
+            // Whether a resolved static member may be cached: only once its
+            // class is initialized, so that the next use checks again until
+            // then (HotSpot does the same).
+            macro_rules! settled {
+                ($id:expr) => {
+                    self.classes[$id].state.get() == State::Initialized
                 };
             }
             loop {
@@ -782,7 +803,9 @@ impl Vm {
                                 let m =
                                     check!(self.resolve_static(&cls, index));
                                 init!(m.class);
-                                let _ = slot.set(Entry::Method(m.clone()));
+                                if settled!(m.class) {
+                                    let _ = slot.set(Entry::Method(m.clone()));
+                                }
                                 m
                             }
                         };
@@ -811,14 +834,14 @@ impl Vm {
                         let rc = self.heap.get::<u32>(this, object::CLASS);
                         let rc = &self.classes[rc as ClassId];
                         let callee = match entry {
-                            Entry::Virtual(_, i) => &rc.vtable[*i],
+                            Entry::Virtual(_, i) => &rc.vtable()[*i],
                             // JVMS 6.5: the class of `this` must implement
                             // the interface the instruction names; the
                             // method is in its own interface's itable part.
                             Entry::Interface(_, named, at) => {
                                 let ok = *named == mr.class
                                     || rc.all_interfaces.contains(named);
-                                let mut parts = rc.itable.iter();
+                                let mut parts = rc.itable().iter();
                                 let part =
                                     parts.find(|p| p.interface == mr.class);
                                 match (part, at) {
@@ -848,12 +871,7 @@ impl Vm {
                             None => check!(self.resolve_special(&cls, index)),
                         };
                         let Entry::Method(callee) = callee else {
-                            // Object.<init>: pop `this`, nothing to do.
-                            if r.pop() == 0 {
-                                fail!(null_pointer(&cls, &m, pc));
-                            }
-                            pc += 3;
-                            continue;
+                            unreachable!("invokespecial resolves to a method")
                         };
                         let this = r.s[r.sp - callee.arg_slots] as Ref;
                         if this == 0 {
@@ -896,13 +914,15 @@ impl Vm {
                                 if is_static {
                                     init!(f.class);
                                 }
-                                let _ = cls.cache[usize::from(index)]
-                                    .set(Entry::Field(f));
+                                if !is_static || settled!(f.class) {
+                                    let _ = cls.cache[usize::from(index)]
+                                        .set(Entry::Field(f));
+                                }
                                 f
                             }
                         };
                         let base = if is_static {
-                            self.classes[f.class].statics
+                            self.classes[f.class].statics.get()
                         } else {
                             r.pop() as Ref
                         };
@@ -936,8 +956,10 @@ impl Vm {
                                 if is_static {
                                     init!(f.class);
                                 }
-                                let _ = cls.cache[usize::from(index)]
-                                    .set(Entry::Field(f));
+                                if !is_static || settled!(f.class) {
+                                    let _ = cls.cache[usize::from(index)]
+                                        .set(Entry::Field(f));
+                                }
                                 f
                             }
                         };
@@ -947,7 +969,7 @@ impl Vm {
                             r.pop()
                         };
                         let base = if is_static {
-                            self.classes[f.class].statics
+                            self.classes[f.class].statics.get()
                         } else {
                             r.pop() as Ref
                         };
@@ -989,16 +1011,7 @@ impl Vm {
                             r.push(u64::from(v));
                         } else {
                             let s = self.heap.get::<u32>(v, object::CLASS);
-                            let s = &self.classes[s as ClassId].name;
-                            let t = cls.pool().class_name(index).unwrap_or("");
-                            fail!(Abort::exception(
-                                "java.lang.ClassCastException",
-                                format!(
-                                    "class {} cannot be cast to class {}",
-                                    s.replace('/', "."),
-                                    t.replace('/', ".")
-                                )
-                            ));
+                            fail!(self.class_cast(s as ClassId, t));
                         }
                         pc += 3;
                     }
@@ -1010,14 +1023,15 @@ impl Vm {
                             fail!(Abort::exception("java.lang.VerifyError", e))
                         };
                         let name = format!("[{}", kind.letter());
-                        let class = check!(self.array_class(&name));
+                        let class =
+                            check!(self.array_class(Loader::Boot, &name));
                         let len = r.pop_i();
                         let a = check!(self.new_array(class, len));
                         r.push(u64::from(a));
                         pc += 2;
                     }
-                    // The component may be java.lang.Object, which cortado
-                    // cannot load yet: go by name, not by resolved class.
+                    // JVMS 5.3.3: the array class, by the name of its
+                    // component, with this class's loader.
                     op::ANEWARRAY => {
                         let index = u2(code, pc + 1);
                         let c = cls.pool().class_name(index).unwrap_or("");
@@ -1026,7 +1040,7 @@ impl Vm {
                         } else {
                             format!("[L{c};")
                         };
-                        let class = check!(self.array_class(&name));
+                        let class = check!(self.array_class(cls.loader, &name));
                         let len = r.pop_i();
                         let a = check!(self.new_array(class, len));
                         r.push(u64::from(a));
@@ -1127,111 +1141,6 @@ impl Vm {
         }
     }
 
-    /// JVMS 5.5, simplified: the class, and the superclasses and
-    /// superinterfaces it brings in (step 7), that are not initialized
-    /// yet are marked initialized, their ConstantValue statics set (step
-    /// 6), and their `<clinit>` methods pushed as frames, the first to run
-    /// on top. Marking first means an initializer that uses its own class
-    /// goes ahead, as step 3 says for the thread that is initializing it.
-    /// Chapter 8 implements the whole procedure: the lock, the erroneous
-    /// state, other threads.
-    pub(crate) fn initialize(
-        &mut self,
-        frames: &mut Vec<Frame>,
-        id: ClassId,
-        sp: usize,
-    ) -> Result<bool, Abort> {
-        let mut order = Vec::new();
-        self.init_order(id, &mut order);
-        for &k in &order {
-            self.classes[k].initialized.set(true);
-        }
-        let mut lp = sp;
-        let mut count = 0;
-        for &k in order.iter().rev() {
-            let class = self.classes[k].clone();
-            self.set_constants(&class)?;
-            let Some(m) = class.method("<clinit>", "()V").cloned() else {
-                continue;
-            };
-            let top = lp + m.max_locals + m.max_stack;
-            if top > STACK_SLOTS || frames.len() >= MAX_FRAMES {
-                let e = "java.lang.StackOverflowError";
-                return Err(Abort::exception(e, ""));
-            }
-            frames.push(Frame {
-                pc: 0,
-                lp,
-                sp: lp + m.max_locals,
-                method: m,
-                class,
-                initializer: true,
-            });
-            lp = top;
-            count += 1;
-        }
-        if self.trace.call {
-            // In the order they will run.
-            for f in frames.iter().rev().take(count) {
-                eprintln!("[call] {} (initializer)", f.method.full_name());
-            }
-        }
-        Ok(count > 0)
-    }
-
-    /// JVMS 5.5 step 7: the order initializers run in: the superclass's
-    /// (and what it brings in), then the superinterfaces that declare a
-    /// non-abstract, non-static method, each after its own such
-    /// superinterfaces, then the class's own. Initializing an interface
-    /// brings in nothing.
-    fn init_order(&self, id: ClassId, order: &mut Vec<ClassId>) {
-        let c = &self.classes[id];
-        if c.initialized.get() || order.contains(&id) {
-            return;
-        }
-        if !c.is_interface() {
-            if let Some(s) = c.super_class {
-                self.init_order(s, order);
-            }
-            for &i in &c.interfaces {
-                self.with_defaults(i, order);
-            }
-        }
-        order.push(id);
-    }
-
-    fn with_defaults(&self, i: ClassId, order: &mut Vec<ClassId>) {
-        let c = &self.classes[i];
-        for &j in &c.interfaces {
-            self.with_defaults(j, order);
-        }
-        let defaults =
-            c.methods.iter().any(|m| !m.is_abstract() && !m.is_static());
-        if defaults && !c.initialized.get() && !order.contains(&i) {
-            order.push(i);
-        }
-    }
-
-    /// JVMS 5.5 step 6: static final fields with a ConstantValue
-    /// attribute get their values before the initializer runs.
-    fn set_constants(&mut self, class: &Class) -> Result<(), Abort> {
-        for f in class.fields.iter().filter(|f| f.is_static()) {
-            let Some(index) = f.constant else { continue };
-            let v = match class.pool().get(index) {
-                Some(Constant::Integer(v)) => u64::from(*v as u32),
-                Some(Constant::Float(v)) => u64::from(v.to_bits()),
-                Some(Constant::Long(v)) => *v as u64,
-                Some(Constant::Double(v)) => v.to_bits(),
-                _ => {
-                    let e = "a static final String constant";
-                    return Err(Abort::unsupported(e, 10));
-                }
-            };
-            object::store(&mut self.heap, class.statics, f.offset, f.kind, v);
-        }
-        Ok(())
-    }
-
     /// `new`: an instance of `id`, its fields zero, its header written.
     pub(crate) fn new_object(&mut self, id: ClassId) -> Result<Ref, Abort> {
         let c = &self.classes[id];
@@ -1329,6 +1238,7 @@ impl Vm {
         }
         let array = self.heap.get::<u32>(a, object::CLASS) as usize;
         let to = self.classes[array].array.and_then(|a| a.component);
+        let to = to.expect("aastore stores into an array of references");
         let from = self.heap.get::<u32>(v, object::CLASS) as usize;
         if self.is_subtype(from, to) {
             return Ok(());
@@ -1347,12 +1257,36 @@ impl Vm {
         args: &[u64],
     ) -> Result<u64, Abort> {
         // JVMS 5.6: a native method with no implementation to bind to
-        // throws UnsatisfiedLinkError when it is called.
-        let f = m.native.ok_or_else(|| {
+        // throws UnsatisfiedLinkError when it is called. For java.base's
+        // natives that would be cortado's fault, not the program's: the
+        // natives the JDK needs arrive with chapter 10, monitors with 15.
+        let Some(f) = m.native else {
+            if m.loader == Loader::Boot {
+                let monitor =
+                    matches!(&*m.name, "wait0" | "notify" | "notifyAll");
+                let e = format!("the native method {}", m.java_name());
+                return Err(Abort::unsupported(
+                    e,
+                    if monitor { 15 } else { 10 },
+                ));
+            }
             let e = "java.lang.UnsatisfiedLinkError";
-            Abort::exception(e, format!("'{}'", m.java_name()))
-        })?;
+            return Err(Abort::exception(e, format!("'{}'", m.java_name())));
+        };
         f(self, frames, args)
+    }
+
+    /// checkcast's ClassCastException, with HotSpot's message
+    /// (SharedRuntime::generate_class_cast_message).
+    fn class_cast(&self, s: ClassId, t: ClassId) -> Abort {
+        let (sc, tc) = (&self.classes[s], &self.classes[t]);
+        let msg = format!(
+            "class {} cannot be cast to class {} ({})",
+            sc.name.replace('/', "."),
+            tc.name.replace('/', "."),
+            self.in_modules(sc, tc)
+        );
+        Abort::exception("java.lang.ClassCastException", msg)
     }
 }
 

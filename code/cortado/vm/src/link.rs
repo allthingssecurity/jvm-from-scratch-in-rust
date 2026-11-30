@@ -1,39 +1,16 @@
 //! Linking calls: method resolution (JVMS 5.4.3.3, 5.4.3.4), access
 //! control and nestmates (5.4.4), overriding (5.4.5) and selection
-//! (5.4.6). Selection is done once per class, when it is loaded, into a
+//! (5.4.6). Selection is done once per class, when it is linked, into a
 //! vtable and an itable; invokevirtual and invokeinterface then only
 //! index them. The subtype test of checkcast, instanceof and aastore
 //! lives here too.
 use crate::abort::Abort;
-use crate::class::{Class, ClassId, Entry, Itable, Method, java_signature};
-use crate::object::Kind;
+use crate::class::{Class, ClassId, Entry, Method, java_signature};
 use crate::op;
 use crate::runtime::Vm;
 use classfile::access;
 use classfile::descriptor;
 use std::rc::Rc;
-
-/// java.lang.Object's instance methods. Every class inherits them, but
-/// cortado cannot load Object before chapter 10.
-const OBJECT_METHODS: [(&str, &str); 11] = [
-    ("hashCode", "()I"),
-    ("equals", "(Ljava/lang/Object;)Z"),
-    ("toString", "()Ljava/lang/String;"),
-    ("getClass", "()Ljava/lang/Class;"),
-    ("notify", "()V"),
-    ("notifyAll", "()V"),
-    ("wait", "()V"),
-    ("wait", "(J)V"),
-    ("wait", "(JI)V"),
-    ("clone", "()Ljava/lang/Object;"),
-    ("finalize", "()V"),
-];
-
-fn object_method(name: &str, desc: &str) -> Option<Abort> {
-    let found = name == "<init>" || OBJECT_METHODS.contains(&(name, desc));
-    found
-        .then(|| Abort::unsupported("calling a method of java.lang.Object", 10))
-}
 
 fn icce(msg: String) -> Abort {
     Abort::exception("java.lang.IncompatibleClassChangeError", msg)
@@ -48,49 +25,13 @@ fn dotted(name: &str) -> String {
 }
 
 impl Vm {
-    /// Fills in what loading computes for calls: every superinterface,
-    /// the vtable and the itable. JVMS 5.4.2 already selects methods
-    /// (5.4.6) during preparation, to impose loading constraints; cortado
-    /// keeps the answers. `c` is not in the class table yet; its
-    /// superclass and superinterfaces are.
-    pub(crate) fn link_methods(&self, c: &mut Class) {
-        let mut all = match c.super_class {
-            Some(s) => self.classes[s].all_interfaces.clone(),
-            None => Vec::new(),
-        };
-        for &i in &c.interfaces {
-            let supers = &self.classes[i].all_interfaces;
-            for &j in supers.iter().chain([i].iter()) {
-                if !all.contains(&j) {
-                    all.push(j);
-                }
-            }
-        }
-        c.all_interfaces = all;
-        if c.is_interface() {
-            return;
-        }
-        c.vtable = self.vtable(c);
-        c.itable = c
-            .all_interfaces
-            .iter()
-            .map(|&i| Itable {
-                interface: i,
-                methods: self.classes[i]
-                    .itable_methods()
-                    .map(|im| self.select(c, &c.vtable, im))
-                    .collect(),
-            })
-            .collect();
-    }
-
     /// The superclass's vtable, each entry replaced by a method of `c`
     /// that overrides it (JVMS 5.4.5), the methods that override nothing
     /// appended; then an entry for each interface method no class in the
     /// chain declares, holding what JVMS 5.4.6 step 3 selects.
-    fn vtable(&self, c: &Class) -> Vec<Rc<Method>> {
+    pub(crate) fn vtable(&self, c: &Class) -> Vec<Rc<Method>> {
         let mut vt = match c.super_class {
-            Some(s) => self.classes[s].vtable.clone(),
+            Some(s) => self.classes[s].vtable().to_vec(),
             None => Vec::new(),
         };
         for m in c.methods.iter().filter(|m| m.is_virtual()) {
@@ -146,7 +87,7 @@ impl Vm {
                 break;
             }
             let k = &self.classes[k];
-            seen = k.vtable.get(i).is_some_and(|m| direct(m));
+            seen = k.vtable().get(i).is_some_and(|m| direct(m));
             s = k.super_class;
         }
         seen
@@ -155,7 +96,12 @@ impl Vm {
     /// JVMS 5.4.6: the method selected for `mr` in class `c`: the nearest
     /// class in the chain that declares an instance method overriding
     /// it, else the vtable entry the interfaces gave it.
-    fn select(&self, c: &Class, vt: &[Rc<Method>], mr: &Method) -> Rc<Method> {
+    pub(crate) fn select(
+        &self,
+        c: &Class,
+        vt: &[Rc<Method>],
+        mr: &Method,
+    ) -> Rc<Method> {
         let mut k = Some(c);
         while let Some(class) = k {
             let found = class
@@ -243,13 +189,7 @@ impl Vm {
             return Err(Abort::exception("java.lang.VerifyError", e));
         };
         let sig = || java_signature(class, name, desc);
-        if class == "java/lang/Object" {
-            return Err(object_method(name, desc).unwrap_or_else(|| {
-                let msg = format!("'{}'", sig());
-                Abort::exception("java.lang.NoSuchMethodError", msg)
-            }));
-        }
-        let id = self.load(class)?;
+        let id = self.load_with(from.loader, class)?;
         self.check_class_access(from, id)?;
         let c = self.classes[id].clone();
         let tag_is_interface = from.is_interface_ref(index);
@@ -266,12 +206,18 @@ impl Vm {
                     format!("Method '{s}' must be InterfaceMethodref constant");
                 return Err(icce(m));
             }
-            // JVMS 5.4.3.4: C itself, then Object's public methods, then
-            // the superinterfaces.
+            // JVMS 5.4.3.4: C itself, then Object's public instance
+            // methods, then the superinterfaces.
+            let object = c.super_class.map(|o| &self.classes[o]);
+            let public = |m: &&Rc<Method>| {
+                m.access & access::PUBLIC != 0 && !m.is_static()
+            };
             if let Some(m) = c.method(name, desc) {
                 Some(m.clone())
-            } else if let Some(e) = object_method(name, desc) {
-                return Err(e);
+            } else if let Some(m) =
+                object.and_then(|o| o.method(name, desc)).filter(public)
+            {
+                Some(m.clone())
             } else {
                 self.in_superinterfaces(&c, name, desc)
             }
@@ -288,14 +234,11 @@ impl Vm {
                     "Method '{s}' must be Methodref constant"
                 )));
             }
-            // JVMS 5.4.3.3: C and its superclasses, then (Object being
-            // the last superclass) Object, then the superinterfaces.
+            // JVMS 5.4.3.3: C and its superclasses, then the
+            // superinterfaces.
             match self.find_method(id, name, desc) {
                 Some(m) => Some(m),
-                None => match object_method(name, desc) {
-                    Some(e) => return Err(e),
-                    None => self.in_superinterfaces(&c, name, desc),
-                },
+                None => self.in_superinterfaces(&c, name, desc),
             }
         };
         let m = found.ok_or_else(|| {
@@ -339,6 +282,9 @@ impl Vm {
         opcode: u8,
     ) -> Result<Entry, Abort> {
         let (m, id) = self.resolve_method(from, index, opcode)?;
+        // The indexes below come from vtables, which linking makes.
+        self.link(id)?;
+        self.link(m.class)?;
         if m.is_static() {
             let s =
                 java_signature(&self.classes[id].name, &m.name, &m.descriptor);
@@ -360,10 +306,10 @@ impl Vm {
             // vtables of all its subclasses. One the class only inherits
             // from an interface sits where the named class put it.
             let at = if self.classes[m.class].is_interface() {
-                let named = &self.classes[id].vtable;
+                let named = self.classes[id].vtable();
                 named.iter().position(|x| same_sig(x, &m))
             } else {
-                let own = &self.classes[m.class].vtable;
+                let own = self.classes[m.class].vtable();
                 own.iter().position(|x| Rc::ptr_eq(x, &m))
             };
             Entry::Virtual(m, at.expect("a vtable entry for every method"))
@@ -382,12 +328,6 @@ impl Vm {
         from: &Class,
         index: u16,
     ) -> Result<Entry, Abort> {
-        if let Some(("java/lang/Object", "<init>", "()V")) =
-            from.member_ref(index)
-        {
-            let _ = from.cache[usize::from(index)].set(Entry::ObjectInit);
-            return Ok(Entry::ObjectInit);
-        }
         let (m, id) = self.resolve_method(from, index, op::INVOKESPECIAL)?;
         let named = self.classes[id].clone();
         let sig = || java_signature(&named.name, &m.name, &m.descriptor);
@@ -506,9 +446,10 @@ impl Vm {
             return Ok(());
         }
         let msg = format!(
-            "failed to access class {} from class {}",
+            "failed to access class {} from class {} ({})",
             dotted(&c.name),
-            dotted(&from.name)
+            dotted(&from.name),
+            self.in_modules(c, from)
         );
         Err(Abort::exception("java.lang.IllegalAccessError", msg))
     }
@@ -539,9 +480,10 @@ impl Vm {
         };
         let abs = if m.is_abstract() { "abstract " } else { "" };
         let mut msg = format!(
-            "class {} tried to access {abs}{kind}method '{}'",
+            "class {} tried to access {abs}{kind}method '{}' ({})",
             dotted(&from.name),
-            m.java_name()
+            m.java_name(),
+            self.in_modules(from, &self.classes[m.class])
         );
         // HotSpot adds why a nest host was not accepted.
         let why: Vec<String> = [from.id, m.class]
@@ -552,6 +494,21 @@ impl Vm {
             msg += &format!(", ({})", why.join(", "));
         }
         Err(Abort::exception("java.lang.IllegalAccessError", msg))
+    }
+
+    /// HotSpot's description of where two classes are, for its access
+    /// errors: `A and B are in unnamed module of loader 'app'` when they
+    /// share a module, else one `A is in ...` each, joined by "; "
+    /// (Klass::joint_in_module_of_loader, linkResolver.cpp).
+    pub(crate) fn in_modules(&self, a: &Class, b: &Class) -> String {
+        if (a.module(), a.loader) == (b.module(), b.loader) {
+            let first = dotted(&a.name);
+            format!("{first} and {}", b.in_module_of_loader(true))
+        } else {
+            let (x, y) =
+                (a.in_module_of_loader(false), b.in_module_of_loader(false));
+            format!("{x}; {y}")
+        }
     }
 
     /// The nestmate test of JVMS 5.4.4.
@@ -576,7 +533,7 @@ impl Vm {
                 ));
                 (id, None)
             }
-            Some(h) => match self.load(&h) {
+            Some(h) => match self.load_with(c.loader, &h) {
                 Err(e) => {
                     let why = format!(
                         "Nest host resolution of {me} with host {} failed: {e}",
@@ -603,9 +560,11 @@ impl Vm {
                         }
                         Some(e) => {
                             let why = format!(
-                                "Type {me} is not a nest member of type {}: \
-                                 {e}",
-                                dotted(&h)
+                                "Type {me} (loader: {}) is not a nest member \
+                                 of type {} (loader: {}): {e}",
+                                c.loader.name(),
+                                dotted(&h),
+                                host.loader.name()
                             );
                             (id, Some(why))
                         }
@@ -627,42 +586,28 @@ impl Vm {
     }
 
     /// The subtype test of checkcast, instanceof and aastore (JVMS 6.5
-    /// checkcast): may a value of class `s` be used as a `t`? `t` None is
-    /// java.lang.Object, which every class and array is.
-    pub(crate) fn is_subtype(&self, s: ClassId, t: Option<ClassId>) -> bool {
-        let Some(t) = t else { return true };
+    /// checkcast): may a value of class `s` be used as a `t`? An array's
+    /// superclass is Object and its interfaces Cloneable and Serializable,
+    /// so only array-to-array needs a rule of its own.
+    pub(crate) fn is_subtype(&self, s: ClassId, t: ClassId) -> bool {
         if s == t {
             return true;
         }
         let (sc, tc) = (&self.classes[s], &self.classes[t]);
         match (sc.array, tc.array) {
-            (None, None) if tc.is_interface() => sc.all_interfaces.contains(&t),
-            (None, None) => self.is_subclass(s, t),
-            // An array is an Object (above), a Cloneable and a
-            // Serializable (JLS 4.10.3); chapter 10 loads those two.
-            (Some(_), None) => {
-                tc.is_interface()
-                    && matches!(
-                        tc.name.as_str(),
-                        "java/lang/Cloneable" | "java/io/Serializable"
-                    )
-            }
+            (_, None) if tc.is_interface() => sc.all_interfaces.contains(&t),
+            (_, None) => self.is_subclass(s, t),
             // SC[] is a TC[] if SC is a TC; primitive arrays only match
             // themselves, which s == t caught.
-            (Some(a), Some(b)) => {
-                a.elem == Kind::Ref
-                    && b.elem == Kind::Ref
-                    && match (a.component, b.component) {
-                        (_, None) => true,
-                        (None, Some(_)) => false,
-                        (Some(x), y) => self.is_subtype(x, y),
-                    }
-            }
+            (Some(a), Some(b)) => match (a.component, b.component) {
+                (Some(x), Some(y)) => self.is_subtype(x, y),
+                _ => false,
+            },
             (None, Some(_)) => false,
         }
     }
 
-    /// `-Xtrace:vtable`: a class's vtable and itable, as loading built
+    /// `-Xtrace:vtable`: a class's vtable and itable, as linking built
     /// them.
     pub(crate) fn print_tables(&self, id: ClassId) {
         let c = &self.classes[id];
@@ -678,8 +623,8 @@ impl Vm {
                 format!("{}.{}", m.class_name, m.name)
             }
         };
-        eprintln!("[vtable] {}: {} entries", c.name, c.vtable.len());
-        for (i, m) in c.vtable.iter().enumerate() {
+        eprintln!("[vtable] {}: {} entries", c.name, c.vtable().len());
+        for (i, m) in c.vtable().iter().enumerate() {
             eprintln!(
                 "[vtable]  {i:3} {}{} -> {}",
                 m.name,
@@ -687,7 +632,7 @@ impl Vm {
                 who(m)
             );
         }
-        for t in &c.itable {
+        for t in c.itable() {
             let iface = &self.classes[t.interface];
             eprintln!("[itable] {}: interface {}", c.name, iface.name);
             for (i, (m, im)) in

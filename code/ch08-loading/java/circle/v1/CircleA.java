@@ -1,0 +1,2 @@
+class CircleA extends CircleB {
+}
