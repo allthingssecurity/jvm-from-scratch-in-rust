@@ -1,0 +1,23 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 02:17 UTC
+[gc] GC(0) Pause Full (Allocation Failure) 7M->7M(13M) 2.150ms
+[gc] GC(1) Pause Full (Allocation Failure) 63M->0M(8M) 5.263ms
+java.lang.OutOfMemoryError: Java heap space after 8111 arrays of 8 KB
+[gc] 2 collections, 7.413ms in all, longest 5.263ms; heap 653K of 8192K used, -Xmx 65536K; 0 frames without a map
+java.lang.OutOfMemoryError: Java heap space after 7758 arrays of 8 KB
+[gc] Using Serial
+[gc] GC(0) Pause Young (Allocation Failure) 3M->3M(7M) 2.407ms
+[gc] GC(1) Pause Young (Allocation Failure) 5M->5M(7M) 2.465ms
+[gc] GC(2) Pause Young (Allocation Failure) 7M->7M(9M) 2.166ms
+[gc] GC(3) Pause Full (Allocation Failure) 7M->7M(17M) 3.016ms
+[gc] GC(4) Pause Young (Allocation Failure) 11M->11M(17M) 5.717ms
+[gc] GC(5) Pause Young (Allocation Failure) 16M->16M(21M) 5.525ms
+[gc] GC(6) Pause Full (Allocation Failure) 16M->16M(38M) 3.517ms
+[gc] GC(7) Pause Young (Allocation Failure) 26M->26M(38M) 12.151ms
+[gc] GC(8) Pause Young (Allocation Failure) 37M->37M(48M) 12.493ms
+[gc] GC(9) Pause Full (Allocation Failure) 37M->37M(61M) 5.082ms
+[gc] GC(10) Pause Young (Allocation Failure) 53M->53M(61M) 0.033ms
+[gc] GC(11) Pause Full (Allocation Failure) 53M->53M(61M) 18.900ms
+[gc] GC(12) Pause Full (Allocation Failure) 61M->61M(61M) 7.029ms
+[gc] GC(13) Pause Full (Allocation Failure) 61M->61M(61M) 4.459ms
+[gc] GC(14) Pause Full (Allocation Failure) 61M->61M(61M) 8.512ms
+[gc] GC(15) Pause Full (Allocation Failure) 61M->1M(61M) 4.610ms
