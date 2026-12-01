@@ -1,0 +1,23 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 07:27 UTC
+    Finished `release` profile [optimized] target(s) in 44.57s
+Benchmark 1: chapter 14 Fib
+  Time (mean ± σ):     341.7 ms ±   1.9 ms    [User: 315.9 ms, System: 25.6 ms]
+  Range (min … max):   339.5 ms … 344.4 ms    5 runs
+Benchmark 2: chapter 15 Fib
+  Time (mean ± σ):     335.3 ms ±   3.1 ms    [User: 311.1 ms, System: 27.9 ms]
+  Range (min … max):   331.3 ms … 339.8 ms    5 runs
+Benchmark 1: chapter 14 Sieve
+  Time (mean ± σ):     10.294 s ±  0.125 s    [User: 10.235 s, System: 0.057 s]
+  Range (min … max):   10.197 s … 10.510 s    5 runs
+Benchmark 2: chapter 15 Sieve
+  Time (mean ± σ):     10.842 s ±  0.050 s    [User: 10.778 s, System: 0.066 s]
+  Range (min … max):   10.785 s … 10.903 s    5 runs
+Benchmark 1: chapter 14 Churn
+  Time (mean ± σ):      3.065 s ±  0.018 s    [User: 3.036 s, System: 0.028 s]
+  Range (min … max):    3.047 s …  3.093 s    5 runs
+Benchmark 2: chapter 15 Churn
+  Time (mean ± σ):      2.976 s ±  0.004 s    [User: 2.950 s, System: 0.030 s]
+  Range (min … max):    2.971 s …  2.981 s    5 runs
+== Counter on chapter 14s cortado
+with synchronized: 0
+without: lost some

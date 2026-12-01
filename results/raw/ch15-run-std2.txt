@@ -1,0 +1,139 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 07:33 UTC
+== Counter: two threads, a lock and a race
+[thread] started "Reference Handler"
+[thread] started "Finalizer"
+[thread] started "Signal Dispatcher"
+[thread] started "Common-Cleaner"
+[thread] started "a"
+[thread] started "b"
+with synchronized: 2000000
+without: lost some
+== the JDK's own threads
+[thread] started "Reference Handler"
+[thread] started "Finalizer"
+[thread] started "Signal Dispatcher"
+[thread] started "Common-Cleaner"
+Hello
+== SleepGc: a thread sleeps while another collects
+[gc] heap: eden 4416K, survivors 2 x 512K, old 10944K of 10944K
+[gc] GC(0) Pause Young (Allocation Failure) 4M->0M(15M) 3.963ms
+[safepoint] Safepoint "Collect", Reaching safepoint: 1088 ns, At safepoint: 4035146 ns, Total: 4036234 ns; 5 other thread(s) stopped
+[gc] GC(1) Pause Young (Allocation Failure) 4M->0M(15M) 4.037ms
+[gc] 15 collections (15 young, 0 full), 23.265ms in all, longest 4.037ms; heap 2106K of 15871K used, -Xmx 16384K; 399K promoted; 717 dirty cards scanned; references cleared: 0 soft, 8 weak, 0 phantom
+== this chapter's programs on both
+same      Hello: 1 lines, exit status 0
+same      Counter: 2 lines, exit status 0
+same      WaitNotify: 2 lines, exit status 0
+same      InitRace: 1 lines, exit status 0
+same      SleepGc: 1 lines, exit status 0
+same      Clean: 1 lines, exit status 0
+same      Pools: 11 lines, exit status 0
+same      StreamIter: 1 lines, exit status 0
+DIFFERENT SystemThreads: exit status 0 (HotSpot) and 0 (cortado)
+4d3
+< Notification Thread (daemon)
+same: 8, different: 1
+== what Pools and Clean printed on cortado
+processors: 2, common pool parallelism: 1
+fixed pool, 16 tasks: 62000600000
+ThreadPoolExecutor: true, 100 tasks, completed true
+ConcurrentHashMap: 1000 keys, 80000 increments
+ScheduledThreadPoolExecutor: scheduled after at least 50 ms: true, ticks >= 5
+CompletableFuture: 42, own pool
+parallel stream: 499999500000, 500500
+invokeAll with a timeout: quick, second cancelled true
+timed waits of 30 ms: wait true, parkNanos true, sleep true
+interrupted while sleeping
+terminated: true true true
+cleaner action ran: true
+== SystemThreads on HotSpot
+Cleaner-0 (daemon)
+Common-Cleaner (daemon)
+Finalizer (daemon)
+Notification Thread (daemon)
+Reference Handler (daemon)
+Signal Dispatcher (daemon)
+main
+== the classes of Hello
+classes loaded: HotSpot 479, cortado 479, both 479
+== HotSpot only, by package
+== cortado only
+== where Hello came from
+[class,load] Hello source: file:/home/user/code/ch15-threads/out/tests/
+[class,load] Hello source: file:/home/user/code/ch15-threads/out/tests/
+== signals and the Signal Dispatcher
+== kill -HUP, java
+exit status 0
+waiting
+SIGHUP handled in "SIGHUP handler"
+signal arrived: true
+shutdown hook ran
+== kill -HUP, ../cortado/target/release/cortado
+exit status 0
+waiting
+SIGHUP handled in "SIGHUP handler"
+signal arrived: true
+shutdown hook ran
+== kill -HUP, java, HUP ignored
+exit status 0
+waiting
+signal arrived: false
+shutdown hook ran
+== kill -HUP, ../cortado/target/release/cortado, HUP ignored
+exit status 0
+waiting
+signal arrived: false
+shutdown hook ran
+== kill -TERM, java
+exit status 143
+waiting
+shutdown hook ran
+== kill -TERM, ../cortado/target/release/cortado
+exit status 1
+waiting
+cortado: in thread 5: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+	at sun.nio.fs.UnixNativeDispatcher.<clinit>(pc 5)
+	at sun.nio.fs.UnixFileSystem.<init>(pc 79)
+== what the stores compile to
+store_plain:
+    mov	dword ptr [rdi], esi
+    ret
+store_release:
+    mov	dword ptr [rdi], esi
+    ret
+store_volatile:
+    xchg	dword ptr [rdi], esi
+    ret
+load_volatile:
+    mov	eax, dword ptr [rdi]
+    ret
+cas:
+    mov	eax, esi
+    lock		cmpxchg	dword ptr [rdi], edx
+    sete	al
+    ret
+== store buffering
+== HotSpot -Xint, plain
+plain fields, 2048000 tests: (0, 0) 58, (0, 1) 1411468, (1, 0) 631427, (1, 1) 5047
+== HotSpot (C2), plain
+plain fields, 2048000 tests: (0, 0) 7754, (0, 1) 1612991, (1, 0) 426886, (1, 1) 369
+== cortado, plain
+plain fields, 2048000 tests: (0, 0) 0, (0, 1) 1300289, (1, 0) 618309, (1, 1) 129402
+== HotSpot -Xint, volatile
+volatile fields, 2048000 tests: (0, 0) 0, (0, 1) 774641, (1, 0) 1241900, (1, 1) 31459
+== HotSpot (C2), volatile
+volatile fields, 2048000 tests: (0, 0) 0, (0, 1) 1733502, (1, 0) 310395, (1, 1) 4103
+== cortado, volatile
+volatile fields, 2048000 tests: (0, 0) 0, (0, 1) 1571284, (1, 0) 437279, (1, 1) 39437
+== cortado -Xjmm:release, volatile
+volatile fields, 2048000 tests: (0, 0) 0, (0, 1) 1606384, (1, 0) 417192, (1, 1) 24424
+== earlier chapters' programs, compared
+same: 7, different: 0
+same: 51, different: 0
+same: 11, different: 0
+same: 8, different: 0
+same: 5, different: 1
+same: 8, different: 1
+== and under -Xgc:stress,verify
+under -Xgc:stress,verify, the same as HotSpot: 76, different: 0
+threads under -Xgc:stress,verify, the same as HotSpot: 6, different: 0

@@ -1,0 +1,9 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 07:43 UTC
+== cortado -Xjmm:release, volatile
+volatile fields, 102400000 tests: (0, 0) 32, (0, 1) 80820624, (1, 0) 20475068, (1, 1) 1104276
+== cortado, plain
+plain fields, 102400000 tests: (0, 0) 8, (0, 1) 65037362, (1, 0) 29637892, (1, 1) 7724738
+== cortado, volatile
+volatile fields, 102400000 tests: (0, 0) 0, (0, 1) 78287259, (1, 0) 22336232, (1, 1) 1776509
+875.36user 0.34system 7:21.78elapsed 198%CPU (0avgtext+0avgdata 51476maxresident)k
+0inputs+0outputs (0major+36549minor)pagefaults 0swaps

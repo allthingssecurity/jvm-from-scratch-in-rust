@@ -1,0 +1,25 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 05:20 UTC
+Benchmark 1: chapter 13
+  Time (mean ± σ):      5.119 s ±  0.068 s    [User: 5.091 s, System: 0.026 s]
+  Range (min … max):    5.062 s …  5.231 s    5 runs
+Benchmark 2: chapter 14
+  Time (mean ± σ):      5.822 s ±  0.091 s    [User: 5.795 s, System: 0.025 s]
+  Range (min … max):    5.718 s …  5.921 s    5 runs
+Benchmark 3: chapter 14, no card mark
+  Time (mean ± σ):      6.239 s ±  0.032 s    [User: 6.211 s, System: 0.027 s]
+  Range (min … max):    6.208 s …  6.282 s    5 runs
+    1.14 ± 0.02 times faster than chapter 14
+    1.22 ± 0.02 times faster than chapter 14, no card mark
+    88.73%  [.] <vm::runtime::Vm>::run
+     2.10%  [.] <vm::runtime::Vm>::new_object
+     1.57%  [.] <vm::heap::Heap>::alloc_young
+     1.51%  [.] <vm::runtime::Vm>::not_callable
+... the collector's functions:
+     0.61%  [.] <vm::gc::Roots>::each
+     0.12%  [.] <vm::gc::Copier>::statics
+     0.04%  [.] <vm::gc::Copier>::evacuate
+     0.02%  [.] <vm::gc::Copier>::scan
+     0.01%  [.] <vm::gc::Roots>::each::{closure#0}
+     0.01%  [.] vm::gc::object_size
+     0.00%  [.] vm::gc::layout
+     0.00%  [.] <vm::heap::Heap>::forward
