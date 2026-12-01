@@ -1,0 +1,41 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 09:42 UTC
+== collections and pauses, 16 MB
+program JVM      collections and pauses; elapsed
+Churn  HotSpot    53 GCs,     11.7 ms in all, longest   1.03 ms; 0.85 s
+Churn  cortado    10 GCs,    177.2 ms in all, longest  18.60 ms; 3.42 s
+Churn  HotSpot    53 GCs,     10.9 ms in all, longest   0.75 ms; 0.84 s
+Churn  cortado    10 GCs,    172.7 ms in all, longest  18.01 ms; 3.39 s
+Churn  HotSpot    53 GCs,     11.4 ms in all, longest   0.71 ms; 0.85 s
+Churn  cortado    10 GCs,    176.5 ms in all, longest  18.66 ms; 3.46 s
+Trees  HotSpot     9 GCs,     11.6 ms in all, longest   8.99 ms; 0.30 s
+Trees  cortado     3 GCs,     65.6 ms in all, longest  22.62 ms; 1.02 s
+Trees  HotSpot     9 GCs,     11.6 ms in all, longest   8.77 ms; 0.29 s
+Trees  cortado     3 GCs,     63.0 ms in all, longest  21.67 ms; 1.01 s
+Trees  HotSpot     9 GCs,     11.9 ms in all, longest   9.33 ms; 0.30 s
+Trees  cortado     3 GCs,     63.3 ms in all, longest  22.13 ms; 1.01 s
+Roots  HotSpot    53 GCs,     12.4 ms in all, longest   0.84 ms; 0.31 s
+Roots  cortado    15 GCs,    142.4 ms in all, longest   9.99 ms; 1.30 s
+Roots  HotSpot    53 GCs,     12.7 ms in all, longest   0.87 ms; 0.30 s
+Roots  cortado    15 GCs,    135.5 ms in all, longest   9.68 ms; 1.30 s
+Roots  HotSpot    53 GCs,     12.3 ms in all, longest   0.88 ms; 0.30 s
+Roots  cortado    15 GCs,    139.8 ms in all, longest   9.96 ms; 1.29 s
+== collections and pauses, 64 MB
+program JVM      collections and pauses; elapsed
+Churn  HotSpot    13 GCs,      5.8 ms in all, longest   0.71 ms; 0.84 s
+Churn  cortado     2 GCs,    136.7 ms in all, longest  68.83 ms; 3.39 s
+Churn  HotSpot    13 GCs,      5.7 ms in all, longest   0.67 ms; 0.84 s
+Churn  cortado     2 GCs,    136.7 ms in all, longest  68.75 ms; 3.38 s
+Churn  HotSpot    13 GCs,      5.7 ms in all, longest   0.67 ms; 0.85 s
+Churn  cortado     2 GCs,    134.6 ms in all, longest  67.37 ms; 3.37 s
+Trees  HotSpot     2 GCs,     13.4 ms in all, longest   8.35 ms; 0.31 s
+Trees  cortado     0 GCs,      0.0 ms in all, longest   0.00 ms; 0.95 s
+Trees  HotSpot     2 GCs,     13.2 ms in all, longest   8.30 ms; 0.31 s
+Trees  cortado     0 GCs,      0.0 ms in all, longest   0.00 ms; 0.94 s
+Trees  HotSpot     2 GCs,     13.2 ms in all, longest   8.24 ms; 0.31 s
+Trees  cortado     0 GCs,      0.0 ms in all, longest   0.00 ms; 0.93 s
+Roots  HotSpot    13 GCs,      6.7 ms in all, longest   0.81 ms; 0.29 s
+Roots  cortado     3 GCs,     91.1 ms in all, longest  31.40 ms; 1.28 s
+Roots  HotSpot    13 GCs,      7.0 ms in all, longest   0.92 ms; 0.29 s
+Roots  cortado     3 GCs,     89.5 ms in all, longest  30.27 ms; 1.27 s
+Roots  HotSpot    13 GCs,      6.6 ms in all, longest   0.80 ms; 0.30 s
+Roots  cortado     3 GCs,     93.0 ms in all, longest  32.32 ms; 1.28 s
