@@ -5,8 +5,8 @@ walked object by object and reuses freed memory through free lists. The work is 
 interpreter's frames (from the verifier's types), chapter 12's JNI handles, and the VM's own tables. New flags:
 `-Xms`, `-Xtrace:gc` (HotSpot's `-Xlog:gc` format) and `-Xgc:stress`, which collects at every GC point.
 
-**VM:** an e2-standard-2 (chapter 2's machine table). The chapter's Try it output is from an e2-micro, and
-`gcs.sh` measured on jvm1, an e2-standard-2.
+**VM:** the free e2-micro (chapter 2's machine table); the chapter's Try it output is from one. `gcs.sh`
+measured on jvm1, an e2-standard-2.
 
 ## Run it
 

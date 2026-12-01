@@ -13,8 +13,8 @@ In `code/lab/` of tag `ch15` on your machine; from `cd` on, on the VM. `run.sh` 
 `signals.sh`, `fences.sh`, `jmm.sh`, `earlier.sh` and `stress.sh`; the last three lines are the rest.
 
 ```
-$ ./push.sh jvm1
-$ ./on.sh jvm1
+$ ./push.sh jvm2
+$ ./on.sh jvm2
 $ cd ~/code/ch15-threads && ./build.sh && ./run.sh
 $ ./locks.sh
 $ ./profile.sh
@@ -25,7 +25,7 @@ $ ./sb.sh 100000
 from `main`'s `code/lab/`, the second on the VM, after `run.sh` (it compiles the programs `speed.sh` runs):
 
 ```
-$ ./push-tag.sh jvm1 ch14
+$ ./push-tag.sh jvm2 ch14
 $ cd ~/code/ch15-threads && ./baseline.sh && ./speed.sh
 ```
 

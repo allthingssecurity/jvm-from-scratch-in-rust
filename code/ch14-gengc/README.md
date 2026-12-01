@@ -5,7 +5,7 @@ survivors and forgets the rest. Copying moves objects, so every root must be fou
 and a write barrier tell a young collection which old objects point into the young generation. At the end come
 `java.lang.ref`'s weak, soft and phantom references. New flag: `-Xgc:verify`.
 
-**VM:** an e2-standard-2 (chapter 2's machine table). The chapter's Try it output is from an e2-micro; `gcs.sh`
+**VM:** the free e2-micro (chapter 2's machine table); the chapter's Try it output is from one. `gcs.sh`
 measured on jvm1 and `bench.sh` on jvm2, both e2-standard-2.
 
 ## Run it

@@ -50,8 +50,8 @@ and 564.7 ± 5.9 ms.
 ## Results to compare with, and time
 
 `results/raw/ch08-build-micro.txt`, `ch08-run-micro.txt` (`ch08-run-std2.txt`, `ch08-build-std2.txt` on jvm2),
-`ch08-diff-std2.txt`, `ch08-load-std2.txt`. `ch08-jimage-time-std2.txt` (`cjimage list` 99.3 ms, `jimage list`
-948.0 ms) and `ch08-circle-ch07-std2.txt` (chapter 7's cortado on the class circle) are quoted in the chapter,
-but no script in this folder makes them.
+`ch08-diff-std2.txt`, `ch08-load-std2.txt`, `ch08-jimage-time-std2.txt` (`jimage-time.sh`: `cjimage list`
+99.3 ms, `jimage list` 948.0 ms) and `ch08-circle-ch07-std2.txt` (`circle.sh`, chapter 7's cortado on the class
+circle, after `./push-tag.sh jvm2 ch07`).
 `build.sh` took 133 s on the e2-micro. `diff.sh` takes about 85 s on the e2-standard-2 (javap 78.1 s, cjavap
 4.8 s).

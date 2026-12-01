@@ -23,7 +23,7 @@ $ ./pools.sh
 $ ./warstories.sh
 ```
 
-`awfy-setup.sh` clones Are We Fast Yet from GitHub and compiles it into `~/awfy`. For the counters, a spot C4
+`awfy-setup.sh` clones Are We Fast Yet from GitHub at commit 23a67e7 and compiles it into `~/awfy`. For the counters, a spot C4
 from `code/lab/`, measured from `cd` on, then deleted from your machine once the stress job is done:
 
 ```
@@ -35,6 +35,7 @@ $ ./on.sh jvm-c4
 $ cd ~/code/ch16-template-jit && ./build.sh && ./awfy-setup.sh && ./counters.sh
 $ EVENT=cycles ./profile.sh Fib 30 20
 $ EVENT=cycles ./profile.sh Loops 20000
+$ EVENT=cycles ./annotate.sh Fib 30 20
 $ nohup ./stressjobs.sh > out/stressjobs.log 2>&1 &
 $ gcloud compute instances delete jvm-c4 --zone=us-central1-a --quiet
 $ gcloud compute instances list --filter=name=jvm-c4
@@ -54,6 +55,6 @@ compiled, 113.8 ms on `java -Xint`, 49.2 ms on C1. `pools.sh`: `50 of 50 the sam
 
 `results/raw/ch16-build-std2.txt`, `ch16-run-std2.txt`, `ch16-bench-std2.txt`, `ch16-difftest-std2.txt`,
 `ch16-pools-std2.txt`, `ch16-warstories-std2.txt`; from the C4 `ch16-c4-create.txt`, `ch16-counters-c4.txt`,
-`ch16-profile-c4.txt`, `ch16-stress-c4.txt`, `ch16-c4-delete.txt` (`ch16-annotate-c4.txt` has no script). A build
+`ch16-profile-c4.txt`, `ch16-annotate-c4.txt`, `ch16-stress-c4.txt`, `ch16-c4-delete.txt`. A build
 from nothing with tests takes about 110 s on a fresh e2-standard-2, `setup-vm.sh` about 3 minutes on the C4
 (`results/verify/ch16-build-jvmv-std.txt`, `ch16-setup-jvmv-c4.txt`). The long jobs' times are not recorded.
