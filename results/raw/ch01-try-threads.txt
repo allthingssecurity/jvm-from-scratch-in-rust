@@ -1,0 +1,21 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 01:56 UTC
+=== threads
+$ java -XX:+UseSerialGC Sleep &
+$ jcmd Sleep Thread.print | grep '^"'
+"main" #1 [52171] prio=5 os_prio=0 cpu=39.38ms elapsed=1.98s tid=0x000079beec019050 nid=52171 waiting on condition  [0x000079bef0dfe000]
+"Reference Handler" #4 [52174] daemon prio=10 os_prio=0 cpu=0.43ms elapsed=1.95s tid=0x000079beec0638e0 nid=52174 waiting on condition  [0x000079bed47fe000]
+"Finalizer" #5 [52175] daemon prio=8 os_prio=0 cpu=0.30ms elapsed=1.95s tid=0x000079beec064e30 nid=52175 in Object.wait()  [0x000079bed43fe000]
+"Signal Dispatcher" #6 [52176] daemon prio=9 os_prio=0 cpu=0.83ms elapsed=1.95s tid=0x000079beec0665b0 nid=52176 waiting on condition  [0x0000000000000000]
+"Service Thread" #7 [52177] daemon prio=9 os_prio=0 cpu=0.14ms elapsed=1.95s tid=0x000079beec067bd0 nid=52177 runnable  [0x0000000000000000]
+"Monitor Deflation Thread" #8 [52178] daemon prio=9 os_prio=0 cpu=0.46ms elapsed=1.95s tid=0x000079beec069150 nid=52178 runnable  [0x0000000000000000]
+"C2 CompilerThread0" #9 [52179] daemon prio=9 os_prio=0 cpu=8.75ms elapsed=1.95s tid=0x000079beec06ac70 nid=52179 waiting on condition  [0x0000000000000000]
+"C1 CompilerThread0" #10 [52180] daemon prio=9 os_prio=0 cpu=1.96ms elapsed=1.95s tid=0x000079beec06c310 nid=52180 waiting on condition  [0x0000000000000000]
+"Notification Thread" #11 [52181] daemon prio=9 os_prio=0 cpu=0.18ms elapsed=1.94s tid=0x000079beec080180 nid=52181 runnable  [0x0000000000000000]
+"Common-Cleaner" #12 [52182] daemon prio=8 os_prio=0 cpu=0.52ms elapsed=1.94s tid=0x000079beec082830 nid=52182 waiting on condition  [0x000079be92c2d000]
+"Attach Listener" #13 [52203] daemon prio=9 os_prio=0 cpu=0.72ms elapsed=0.10s tid=0x000079be7c000fe0 nid=52203 waiting on condition  [0x0000000000000000]
+"VM Thread" os_prio=0 cpu=0.85ms elapsed=1.96s tid=0x000079beec057dd0 nid=52173 runnable  
+"VM Periodic Task Thread" os_prio=0 cpu=3.34ms elapsed=1.96s tid=0x000079beec046f80 nid=52172 waiting on condition  
+$ java -XX:+UseSerialGC -XX:+PrintCompilation Empty
+34    1     n 0       jdk.internal.misc.Unsafe::getReferenceVolatile (native)   
+34    2       3       java.lang.Object::<init> (1 bytes)
+37    3       3       java.lang.String::coder (15 bytes)

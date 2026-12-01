@@ -1,0 +1,34 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 01:55 UTC
+=== time
+$ time java -XX:+UseSerialGC Hello
+Hello
+
+real	0m0.050s
+user	0m0.039s
+sys	0m0.021s
+$ time java -XX:+UseSerialGC -Xshare:off Hello
+Hello
+
+real	0m0.102s
+user	0m0.109s
+sys	0m0.024s
+$ time java -XX:+UseSerialGC -Xint Hello
+Hello
+
+real	0m0.044s
+user	0m0.017s
+sys	0m0.028s
+$ hyperfine -N --warmup 3 'java -XX:+UseSerialGC Hello' 'java -XX:+UseSerialGC -Xshare:off Hello'
+Benchmark 1: java -XX:+UseSerialGC Hello
+  Time (mean ± σ):      54.6 ms ±  15.7 ms    [User: 35.6 ms, System: 27.5 ms]
+  Range (min … max):    46.7 ms … 126.2 ms    59 runs
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+ 
+Benchmark 2: java -XX:+UseSerialGC -Xshare:off Hello
+  Time (mean ± σ):     111.2 ms ±   9.4 ms    [User: 116.3 ms, System: 27.1 ms]
+  Range (min … max):    99.4 ms … 138.9 ms    27 runs
+ 
+Summary
+  java -XX:+UseSerialGC Hello ran
+    2.04 ± 0.61 times faster than java -XX:+UseSerialGC -Xshare:off Hello

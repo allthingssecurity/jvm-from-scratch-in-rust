@@ -1,0 +1,30 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 01:55 UTC
+=== startup
+$ java -XX:+UseSerialGC -Xshare:off -Xlog:startuptime Hello
+[0.003s][info][startuptime] StubRoutines generation initial stubs, 0.0003626 secs
+[0.005s][info][startuptime] Genesis, 0.0012133 secs
+[0.005s][info][startuptime] StubRoutines generation continuation stubs, 0.0000346 secs
+[0.020s][info][startuptime] Interpreter generation, 0.0010255 secs
+[0.021s][info][startuptime] StubRoutines generation final stubs, 0.0001755 secs
+[0.021s][info][startuptime] MethodHandles adapters generation, 0.0000282 secs
+[0.022s][info][startuptime] Start VMThread, 0.0002731 secs
+[0.042s][info][startuptime] Initialize java.lang classes, 0.0197513 secs
+[0.045s][info][startuptime] StubRoutines generation compiler stubs, 0.0018784 secs
+[0.046s][info][startuptime] Initialize java.lang.invoke classes, 0.0038384 secs
+[0.084s][info][startuptime] Initialize module system, 0.0376915 secs
+[0.086s][info][startuptime] Create VM, 0.0849679 secs
+Hello
+$ java -XX:+UseSerialGC -Xlog:startuptime Hello
+[0.003s][info][startuptime] StubRoutines generation initial stubs, 0.0004029 secs
+[0.019s][info][startuptime] Genesis, 0.0159030 secs
+[0.019s][info][startuptime] StubRoutines generation continuation stubs, 0.0000534 secs
+[0.022s][info][startuptime] Interpreter generation, 0.0010996 secs
+[0.023s][info][startuptime] StubRoutines generation final stubs, 0.0001932 secs
+[0.023s][info][startuptime] MethodHandles adapters generation, 0.0000299 secs
+[0.023s][info][startuptime] Start VMThread, 0.0003112 secs
+[0.030s][info][startuptime] Initialize java.lang classes, 0.0067793 secs
+[0.033s][info][startuptime] Initialize java.lang.invoke classes, 0.0016152 secs
+[0.034s][info][startuptime] StubRoutines generation compiler stubs, 0.0020502 secs
+[0.038s][info][startuptime] Initialize module system, 0.0053841 secs
+[0.039s][info][startuptime] Create VM, 0.0380667 secs
+Hello

@@ -1,0 +1,20 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 01:56 UTC
+=== classes
+$ java -XX:+UseSerialGC -Xlog:class+load:file=load.txt Hello
+Hello
+$ wc -l load.txt
+444 load.txt
+$ grep -c "shared objects file" load.txt
+440
+$ java -XX:+UseSerialGC -Xshare:off -Xlog:class+load:file=load-off.txt Hello
+Hello
+$ wc -l load-off.txt
+479 load-off.txt
+$ head -3 load-off.txt
+[0.007s][info][class,load] java.lang.Object source: jrt:/java.base
+[0.007s][info][class,load] java.io.Serializable source: jrt:/java.base
+[0.007s][info][class,load] java.lang.Comparable source: jrt:/java.base
+$ java -XX:+UseSerialGC -Xshare:off -Xlog:class+init=info:file=init.txt Hello
+Hello
+$ grep -c Initializing init.txt
+359

@@ -1,0 +1,14 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 01:55 UTC
+=== setup
+$ java -version
+openjdk version "21.0.13.1" 2026-11-17
+OpenJDK Runtime Environment (build 21.0.13.1+2-1-24.04.1-Ubuntu)
+OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-24.04.1-Ubuntu, mixed mode, sharing)
+$ javac *.java
+$ ls *.class
+Concat.class
+Empty.class
+Hello.class
+Hot.class
+Lambda.class
+Sleep.class

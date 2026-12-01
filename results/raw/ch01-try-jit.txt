@@ -1,0 +1,103 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 01:56 UTC
+=== jit
+$ java -XX:+UseSerialGC -XX:+PrintCompilation Hot 20000
+35    1     n 0       jdk.internal.misc.Unsafe::getReferenceVolatile (native)   
+36    2       3       java.lang.Object::<init> (1 bytes)
+40    3       3       java.lang.String::coder (15 bytes)
+42    4       3       java.lang.String::hashCode (60 bytes)
+44    5 %     3       Hot::sum @ 4 (24 bytes)
+45    6       3       Hot::sum (24 bytes)
+45    7 %     4       Hot::sum @ 4 (24 bytes)
+51    5 %     3       Hot::sum @ 4 (24 bytes)   made not entrant
+52    8       4       Hot::sum (24 bytes)
+56    6       3       Hot::sum (24 bytes)   made not entrant
+9990000000
+$ javap -c Hot
+Compiled from "Hot.java"
+public class Hot {
+  public Hot();
+    Code:
+       0: aload_0
+       1: invokespecial #1                  // Method java/lang/Object."<init>":()V
+       4: return
+
+  static int sum(int[]);
+    Code:
+       0: iconst_0
+       1: istore_1
+       2: iconst_0
+       3: istore_2
+       4: iload_2
+       5: aload_0
+       6: arraylength
+       7: if_icmpge     22
+      10: iload_1
+      11: aload_0
+      12: iload_2
+      13: iaload
+      14: iadd
+      15: istore_1
+      16: iinc          2, 1
+      19: goto          4
+      22: iload_1
+      23: ireturn
+
+  public static void main(java.lang.String[]);
+    Code:
+       0: sipush        1000
+       3: newarray       int
+       5: astore_1
+       6: iconst_0
+       7: istore_2
+       8: iload_2
+       9: aload_1
+      10: arraylength
+      11: if_icmpge     24
+      14: aload_1
+      15: iload_2
+      16: iload_2
+      17: iastore
+      18: iinc          2, 1
+      21: goto          8
+      24: lconst_0
+      25: lstore_2
+      26: aload_0
+      27: arraylength
+      28: ifle          40
+      31: aload_0
+      32: iconst_0
+      33: aaload
+      34: invokestatic  #7                  // Method java/lang/Integer.parseInt:(Ljava/lang/String;)I
+      37: goto          43
+      40: sipush        20000
+      43: istore        4
+      45: iconst_0
+      46: istore        5
+      48: iload         5
+      50: iload         4
+      52: if_icmpge     69
+      55: lload_2
+      56: aload_1
+      57: invokestatic  #13                 // Method sum:([I)I
+      60: i2l
+      61: ladd
+      62: lstore_2
+      63: iinc          5, 1
+      66: goto          48
+      69: getstatic     #19                 // Field java/lang/System.out:Ljava/io/PrintStream;
+      72: lload_2
+      73: invokevirtual #25                 // Method java/io/PrintStream.println:(J)V
+      76: return
+}
+$ time java -XX:+UseSerialGC -Xint Hot 20000
+9990000000
+
+real	0m0.337s
+user	0m0.314s
+sys	0m0.023s
+$ time java -XX:+UseSerialGC Hot 20000
+9990000000
+
+real	0m0.079s
+user	0m0.073s
+sys	0m0.029s

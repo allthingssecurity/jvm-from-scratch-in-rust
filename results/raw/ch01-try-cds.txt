@@ -1,0 +1,17 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 01:58 UTC
+=== cds
+$ java -XX:+UseSerialGC -Xlog:cds,cds+reloc=debug:file=cds.txt Hello
+Hello
+$ grep -E "Mapped static|archive relocation|heap +region|module graph" cds.txt
+[0.005s][info][cds] Mapped static  region #0 at base 0x0000726497000000 top 0x0000726497482000 (ReadWrite)
+[0.005s][info][cds] Mapped static  region #1 at base 0x0000726497482000 top 0x0000726497c9e000 (ReadOnly)
+[0.005s][debug][cds,reloc] runtime archive relocation start
+[0.005s][info ][cds      ] Mapped static  region #2 at base 0x00007264f4cc2000 top 0x00007264f4d00000 (Bitmap)
+[0.019s][debug][cds,reloc] runtime archive relocation done
+[0.020s][info ][cds      ] Loaded heap    region #3 at base 0x00000000ad550000 top 0x00000000ad65c8f0 size 1100016 delta -1384841216
+[0.020s][info ][cds      ] full module graph: enabled
+$ java -XX:+UseSerialGC -XX:+UnlockDiagnosticVMOptions \
+  -XX:ArchiveRelocationMode=0 -Xlog:startuptime Hello |
+  grep -E "Genesis|Create VM"
+[0.007s][info][startuptime] Genesis, 0.0034704 secs
+[0.032s][info][startuptime] Create VM, 0.0306139 secs
