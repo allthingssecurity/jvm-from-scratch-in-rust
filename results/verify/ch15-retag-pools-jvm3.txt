@@ -1,0 +1,15 @@
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 15:01 UTC
+== Pools 50 times on the retagged ch15 cortado, -Xmx16m, against java -Xint -XX:+UseSerialGC -Xmx16m
+Pools: 50 of 50 the same as HotSpot (exit 0), 0 different, 90 s
+== the last run's output
+processors: 2, common pool parallelism: 1
+fixed pool, 16 tasks: 62000600000
+ThreadPoolExecutor: true, 100 tasks, completed true
+ConcurrentHashMap: 1000 keys, 80000 increments
+ScheduledThreadPoolExecutor: scheduled after at least 50 ms: true, ticks >= 5
+CompletableFuture: 42, own pool
+parallel stream: 499999500000, 500500
+invokeAll with a timeout: quick, second cancelled true
+timed waits of 30 ms: wait true, parkNanos true, sleep true
+interrupted while sleeping
+terminated: true true true

@@ -1,0 +1,13 @@
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 15:03 UTC
+same      Hello: 1 lines, exit status 0
+same      Counter: 2 lines, exit status 0
+same      WaitNotify: 2 lines, exit status 0
+same      InitRace: 1 lines, exit status 0
+same      SleepGc: 1 lines, exit status 0
+same      Clean: 1 lines, exit status 0
+same      Pools: 11 lines, exit status 0
+same      StreamIter: 1 lines, exit status 0
+DIFFERENT SystemThreads: exit status 0 (HotSpot) and 0 (cortado)
+4d3
+< Notification Thread (daemon)
+same: 8, different: 1

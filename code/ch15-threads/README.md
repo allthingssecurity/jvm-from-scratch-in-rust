@@ -21,17 +21,16 @@ $ ./profile.sh
 $ ./sb.sh 100000
 ```
 
-`speed.sh` compares with chapter 14's cortado in `~/ch14`. `push-tag.sh` is not in tag `ch15`: run the first line
-from `main`'s `code/lab/`, the second on the VM, after `run.sh` (it compiles the programs `speed.sh` runs):
+`speed.sh` compares with chapter 14's cortado in `~/ch14`. Run the first line
+in `code/lab/` on your machine, the second on the VM, after `run.sh` (it compiles the programs `speed.sh` runs):
 
 ```
 $ ./push-tag.sh jvm2 ch14
 $ cd ~/code/ch15-threads && ./baseline.sh && ./speed.sh
 ```
 
-`profile.sh` sets `kernel.perf_event_paranoid` with sudo. `main`'s `signals.sh` starts the JVMs through `env
---ignore-signal=HUP` or `env --default-signal=HUP`; the tag's copy, run under nohup, leaves SIGHUP ignored in
-every case. The results were made with `main`'s copy.
+`profile.sh` sets `kernel.perf_event_paranoid` with sudo. `signals.sh` starts the JVMs through `env
+--ignore-signal=HUP` or `env --default-signal=HUP`, so it gives the same result when run under nohup.
 
 ## What you should see
 

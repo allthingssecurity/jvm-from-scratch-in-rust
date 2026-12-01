@@ -18,8 +18,8 @@ $ ./on.sh jvm1
 $ cd ~/code/ch14-gengc && ./build.sh && ./run.sh
 ```
 
-`gcs.sh` and `bench.sh` also run chapter 13's cortado, from `~/ch13` on the VM. `push-tag.sh` is not in tag
-`ch14`: run it from `main`'s `code/lab/` (first line), then, on the VM, build the copy with `baseline.sh`:
+`gcs.sh` and `bench.sh` also run chapter 13's cortado, from `~/ch13` on the VM. Run the first line
+in `code/lab/` on your machine, then, on the VM, build the copy with `baseline.sh`:
 
 ```
 $ ./push-tag.sh jvm1 ch13

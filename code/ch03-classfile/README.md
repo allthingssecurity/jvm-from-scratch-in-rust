@@ -32,7 +32,6 @@ $ ./features.sh
 $ ./time.sh
 ```
 
-`layout.py` on `main` prints an `offset   size  part` header line that the tag's copy lacks; the rest is the same.
 
 ## What you should see
 

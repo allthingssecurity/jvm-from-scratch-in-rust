@@ -27,8 +27,7 @@ $ cd ~/code/ch13-gc && ./build.sh && ./run.sh
 ```
 
 `run.sh` includes `sizing.sh`, `gcs.sh` (16 MB and `SIZE=64m`), `stress.sh` and `profile.sh`, which sets
-`kernel.perf_event_paranoid` with sudo. `main`'s `gcs.sh` adds `ms += 0` to its awk: the tag's copy compares
-pause times as strings, so its "longest" can be wrong. The results were made with `main`'s copy.
+`kernel.perf_event_paranoid` with sudo.
 
 ## What you should see
 

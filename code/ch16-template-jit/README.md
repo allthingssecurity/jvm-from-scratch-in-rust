@@ -41,8 +41,7 @@ $ gcloud compute instances delete jvm-c4 --zone=us-central1-a --quiet
 $ gcloud compute instances list --filter=name=jvm-c4
 ```
 
-`counters.sh` and `main`'s `profile.sh` set `kernel.perf_event_paranoid` with sudo (the tag's `profile.sh` lacks
-that line). The jobs write `out/log/difftest.txt` and `out/log/stress.txt`.
+`counters.sh` and `profile.sh` set `kernel.perf_event_paranoid` with sudo. The jobs write `out/log/difftest.txt` and `out/log/stress.txt`.
 
 ## What you should see
 

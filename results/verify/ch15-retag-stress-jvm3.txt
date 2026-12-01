@@ -1,0 +1,18 @@
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 15:02 UTC
+== Counter 5 times under -Xgc:stress,verify
+run 1: exit 0, 1 s
+  with synchronized: 2000000
+  without: lost some
+run 2: exit 0, 1 s
+  with synchronized: 2000000
+  without: lost some
+run 3: exit 0, 1 s
+  with synchronized: 2000000
+  without: lost some
+run 4: exit 0, 1 s
+  with synchronized: 2000000
+  without: lost some
+run 5: exit 0, 1 s
+  with synchronized: 2000000
+  without: lost some
+Counter under -Xgc:stress,verify: 5 of 5 the same as HotSpot

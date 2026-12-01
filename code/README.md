@@ -71,22 +71,16 @@ $ cd ~/code/ch05-objects && ./build.sh && ./run.sh
 ```
 
 The last line runs on the VM. `git checkout ch05` in place works too (`git checkout main` to come back). Each
-`chNN-*/README.md` gives that chapter's folders to push and its extra steps. These READMEs live on `main` only.
+`chNN-*/README.md` gives that chapter's folders to push and its extra steps.
 
 - From chapter 8 on, a chapter's scripts compile programs from earlier chapters' folders, so their READMEs push
   all of `code/` (`./push.sh NAME`, no folder names).
 - `push.sh` never deletes anything on the VM; `~/code` keeps the files of snapshots pushed before. cortado's own
   `Cargo.toml` and module declarations decide what cargo builds.
-- Tags `ch02` to `ch15` carry an older `push.sh` that keeps the files' own modification times. git gives a new
-  worktree's files the time of the checkout, so make the worktree after the VM's last build, or cargo can keep
-  the build of a later chapter.
-- `push-tag.sh` first appears in tag `ch16`. For chapters 14 and 15, run it from `main`'s `code/lab/`: it reads
-  the tag from git and needs no checkout.
-- `record.sh` in tags `ch02` to `ch11` merges standard output and standard error as two ssh streams on your
-  machine, so error lines can land out of order; from `ch12` on it merges them on the VM, in the order written.
-- A few scripts were fixed on `main` after their tag, and the results were made with `main`'s copy:
-  `ch03-classfile/layout.py`, `ch13-gc/gcs.sh`, `ch14-gengc/gcs.sh`, `ch15-threads/signals.sh`,
-  `ch16-template-jit/profile.sh`. The chapter READMEs say what changed.
+- Each tag `chNN` is the chapter's code plus one commit on top, "snapshot fixes from verification": the current
+  lab scripts (`push.sh`, `push-tag.sh`, `record.sh`), these READMEs, and the chapter scripts fixed after the
+  chapter was written. `git show chNN` lists them. Tag `ch15` also carries two concurrency fixes that chapter 16
+  tells the story of. So a checked-out tag runs as the book shows.
 
 Every output the book quotes is in `results/raw/chNN-*.txt`; the first line names the VM (`jvm-micro*` are
 e2-micro, `jvm1` and `jvm2` e2-standard-2, `jvm-c4` the C4). `results/verify/` holds reruns on fresh VMs.
