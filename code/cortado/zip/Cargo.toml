@@ -1,0 +1,7 @@
+[package]
+name = "zip"
+description = "Inflate (RFC 1951), zlib's wrapper, CRC-32, Adler-32, jar files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true

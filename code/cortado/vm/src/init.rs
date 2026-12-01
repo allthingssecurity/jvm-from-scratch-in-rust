@@ -203,7 +203,8 @@ impl Vm {
                 // A String constant is the interned literal (JVMS 5.1).
                 Some(Constant::String { utf8 }) => {
                     let units = class.pool().utf8_entry(*utf8);
-                    let units = units.map_or(&[][..], |u| &u.units);
+                    let units = units.map(|u| u.units());
+                    let units = units.as_deref().unwrap_or(&[]);
                     u64::from(self.intern_units(units)?)
                 }
                 _ => {

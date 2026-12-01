@@ -8,10 +8,40 @@ use crate::reader::Reader;
 /// A CONSTANT_Utf8 string. Java strings are UTF-16 and may hold a
 /// surrogate without its partner, which a Rust string cannot, so we keep
 /// the exact UTF-16 units and, for names and lookups, a Rust string.
+/// Chapter 20: the units only when the text cannot give them back (a
+/// lone surrogate); a copy of every constant in UTF-16 was 25 MB for
+/// Spring's 5,500 classes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Utf8 {
-    pub units: Box<[u16]>,
+    units: Box<[u16]>,
     pub text: Box<str>,
+}
+
+impl Utf8 {
+    pub fn new(units: Vec<u16>) -> Utf8 {
+        let text = crate::mutf8::to_string_lossy(&units).into_boxed_str();
+        let exact = text.encode_utf16().eq(units.iter().copied());
+        let units = if exact {
+            Box::default()
+        } else {
+            units.into_boxed_slice()
+        };
+        Utf8 { units, text }
+    }
+
+    /// The exact UTF-16 units, as javac wrote them.
+    pub fn units(&self) -> std::borrow::Cow<'_, [u16]> {
+        if self.units.is_empty() {
+            self.text.encode_utf16().collect::<Vec<u16>>().into()
+        } else {
+            self.units[..].into()
+        }
+    }
+
+    /// The bytes of the UTF-16 copy it keeps (chapter 20's census).
+    pub fn held_units(&self) -> usize {
+        self.units.len() * 2
+    }
 }
 
 /// One constant pool entry. Indexes into the pool are u16, as in the file.
@@ -398,11 +428,7 @@ fn parse_entry(r: &mut Reader) -> Result<Constant> {
             let bytes = r.bytes(len)?;
             let units = mutf8::decode(bytes)
                 .map_err(|i| Error::new(start + i, Reason::BadUtf8))?;
-            let text = mutf8::to_string_lossy(&units).into_boxed_str();
-            Constant::Utf8(Utf8 {
-                units: units.into_boxed_slice(),
-                text,
-            })
+            Constant::Utf8(Utf8::new(units))
         }
         3 => Constant::Integer(r.u4()? as i32),
         4 => Constant::Float(f32::from_bits(r.u4()?)),
@@ -446,4 +472,21 @@ fn parse_entry(r: &mut Reader) -> Result<Constant> {
         _ => return Err(Error::new(tag_at, Reason::BadTag(tag))),
     };
     Ok(c)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Utf8;
+
+    #[test]
+    fn utf8_gives_back_its_exact_units() {
+        // ASCII, a lone high surrogate, a pair (an emoji), nothing.
+        let cases =
+            [vec![0x48, 0x69], vec![0xd800, 0x41], vec![0xd83d, 0xde00]];
+        for units in cases.into_iter().chain([Vec::new()]) {
+            assert_eq!(&*Utf8::new(units.clone()).units(), &units[..]);
+        }
+        assert_eq!(Utf8::new(vec![0x41]).held_units(), 0);
+        assert_eq!(Utf8::new(vec![0xd800]).held_units(), 2);
+    }
 }

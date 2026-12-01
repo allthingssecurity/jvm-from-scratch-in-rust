@@ -318,7 +318,27 @@ impl Vm {
         class: &str,
         args: &[String],
     ) -> Result<i32, Abort> {
-        let thrown = match self.call_main(t, class, args) {
+        self.launch(t, Main::Class(class), args)
+    }
+
+    /// `java -jar`: the main class is the one the jar's manifest names
+    /// (Main-Class), which LauncherHelper reads in Java (chapter 20).
+    pub fn run_jar(
+        &mut self,
+        t: &mut Thread,
+        jar: &str,
+        args: &[String],
+    ) -> Result<i32, Abort> {
+        self.launch(t, Main::Jar(jar), args)
+    }
+
+    fn launch(
+        &mut self,
+        t: &mut Thread,
+        main: Main,
+        args: &[String],
+    ) -> Result<i32, Abort> {
+        let thrown = match self.call_main(t, main, args) {
             Ok(()) => None,
             Err(e) => match e.kind {
                 Kind::Thrown(ex) => Some(ex),
@@ -364,17 +384,24 @@ impl Vm {
     fn call_main(
         &mut self,
         t: &mut Thread,
-        class: &str,
+        main: Main,
         args: &[String],
     ) -> Result<(), Abort> {
-        let what = self.new_string(&class.replace('/', "."))?;
+        // printToStderr: true; mode 1, LM_CLASS, a class name, or mode
+        // 2, LM_JAR, a jar file (LauncherHelper.java).
+        let (mode, what) = match main {
+            Main::Class(c) => (1, c.replace('/', ".")),
+            Main::Jar(j) => (2, j.to_string()),
+        };
+        let what = self.new_string(&what)?;
         let d = "(ZILjava/lang/String;)Ljava/lang/Class;";
-        // printToStderr: true; mode 1, LM_CLASS: a class name.
-        let a = [1, 1, u64::from(what)];
+        let a = [1, mode, u64::from(what)];
         let mirror = self.call_static(t, HELPER, "checkAndLoadMain", d, &a)?;
         let id = self
             .class_of_mirror(mirror as Ref)
             .expect("LauncherHelper returns a class");
+        let class = self.classes[id].name.clone();
+        let class = class.as_str();
         let mut strings = Vec::new();
         for a in args {
             strings.push(self.new_string(a)?);
@@ -399,3 +426,10 @@ impl Vm {
 }
 
 const HELPER: &str = "sun/launcher/LauncherHelper";
+
+/// What the launcher was told to run.
+#[derive(Clone, Copy)]
+enum Main<'a> {
+    Class(&'a str),
+    Jar(&'a str),
+}

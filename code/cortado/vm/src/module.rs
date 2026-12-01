@@ -102,6 +102,9 @@ impl Vm {
             Loader::Boot => 0,
             Loader::Platform => self.loaders_static("PLATFORM_LOADER"),
             Loader::App => self.app_loader_object(),
+            Loader::Program(i) => {
+                self.program_loaders.lock().unwrap()[i as usize]
+            }
         }
     }
 
@@ -138,7 +141,8 @@ impl Vm {
     }
 
     /// Which loader a class loader object stands for: null is the boot
-    /// loader, the JDK's application loader is cortado's class path.
+    /// loader, the JDK's application loader is cortado's class path, and
+    /// a loader of the program's own is one the VM has met (chapter 20).
     pub(crate) fn loader_of_object(&self, o: Ref) -> Option<Loader> {
         if o == 0 {
             Some(Loader::Boot)
@@ -147,8 +151,27 @@ impl Vm {
         } else if o == self.loaders_static("PLATFORM_LOADER") {
             Some(Loader::Platform)
         } else {
-            None
+            let all = self.program_loaders.lock().unwrap();
+            let i = all.iter().position(|&l| l == o)?;
+            Some(Loader::Program(i as u32))
         }
+    }
+
+    /// The loader that object `o` stands for, a new `Loader::Program`
+    /// if the VM has not met it: what defineClass1 and defineClass2 do
+    /// with a loader of the program's own (HotSpot makes its
+    /// ClassLoaderData then, java_lang_ClassLoader::loader_data).
+    pub(crate) fn loader_of_object_or_new(&mut self, o: Ref) -> Loader {
+        if let Some(l) = self.loader_of_object(o) {
+            return l;
+        }
+        let class = self.classes[self.class_id_of(o)].name.replace('/', ".");
+        let hash = self.identity_hash(o);
+        let mut all = self.program_loaders.lock().unwrap();
+        let i = all.len() as u32;
+        all.push(o);
+        Loader::set_program_name(i, format!("'{class}' @{hash:x}"));
+        Loader::Program(i)
     }
 
     /// The Module object of class `id`: its package's module in its

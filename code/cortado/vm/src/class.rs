@@ -98,8 +98,9 @@ impl std::ops::Index<ClassId> for ClassTable {
 /// The class loaders cortado has (JVMS 5.3). A class is named by its
 /// name and its defining loader together: the boot loader's
 /// java/lang/Object and an application class called java/lang/Object
-/// would be two classes. With these loaders that cannot happen, since
-/// each asks its parent first, as the JDK's built-in loaders do.
+/// would be two classes. With the first three that cannot happen, since
+/// each asks its parent first, as the JDK's built-in loaders do; a
+/// program's own loader decides for itself, in Java.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Loader {
     /// The bootstrap loader of JVMS 5.3.1: java.base, from lib/modules.
@@ -109,42 +110,140 @@ pub enum Loader {
     Platform,
     /// The JDK's application class loader: the class path.
     App,
+    /// A class loader of the program's own (JVMS 5.3.2, chapter 20): a
+    /// ClassLoader object that defined a class, numbered in the order
+    /// the VM met it. The objects are in `Shared::program_loaders`.
+    Program(u32),
 }
 
+/// The names of the program's loaders, for messages: each is fixed when
+/// the VM first meets the loader, and never changes.
+static PROGRAM_LOADER_NAMES: std::sync::RwLock<Vec<String>> =
+    std::sync::RwLock::new(Vec::new());
+
 impl Loader {
-    /// HotSpot's name for it in messages (loader_name_and_id).
-    pub fn name(self) -> &'static str {
+    /// HotSpot's name for it in messages (loader_name_and_id): a
+    /// program's loader is its class and identity hash,
+    /// `'demo.MyLoader' @1b6d3586`.
+    pub fn name(self) -> String {
         match self {
-            Loader::Boot => "'bootstrap'",
-            Loader::Platform => "'platform'",
-            Loader::App => "'app'",
+            Loader::Boot => "'bootstrap'".into(),
+            Loader::Platform => "'platform'".into(),
+            Loader::App => "'app'".into(),
+            Loader::Program(i) => {
+                let names = PROGRAM_LOADER_NAMES.read().expect("names");
+                names.get(i as usize).cloned().unwrap_or_default()
+            }
         }
+    }
+
+    /// Records the name of the program's loader number `i`.
+    pub(crate) fn set_program_name(i: u32, name: String) {
+        let mut names = PROGRAM_LOADER_NAMES.write().expect("names");
+        if names.len() <= i as usize {
+            names.resize(i as usize + 1, String::new());
+        }
+        names[i as usize] = name;
     }
 }
 
-/// Where classes come from: the directories of `-cp`, searched in order.
+/// Where classes come from: the directories and jar files of `-cp`,
+/// searched in order (jars since chapter 20).
 #[derive(Debug, Clone, Default)]
 pub struct ClassPath {
-    dirs: Vec<PathBuf>,
+    elements: Vec<Element>,
+}
+
+#[derive(Clone)]
+enum Element {
+    Dir(PathBuf),
+    /// A jar's directory is read once, when the class path is made.
+    Jar(PathBuf, std::sync::Arc<zip::Archive>),
+}
+
+impl std::fmt::Debug for Element {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Element::Dir(d) => write!(f, "Dir({})", d.display()),
+            Element::Jar(j, _) => write!(f, "Jar({})", j.display()),
+        }
+    }
 }
 
 impl ClassPath {
-    /// `a:b:c`, as for `java -cp`.
+    /// `a:b.jar:c`, as for `java -cp`. A file is read as a jar; one
+    /// that is not a zip file is left out, as the JDK's URLClassPath
+    /// leaves it out.
     pub fn parse(s: &str) -> ClassPath {
-        let dirs = s.split(':').filter(|d| !d.is_empty()).map(PathBuf::from);
+        let elements = s
+            .split(':')
+            .filter(|d| !d.is_empty())
+            .map(PathBuf::from)
+            .filter_map(|p| {
+                if !p.is_file() {
+                    return Some(Element::Dir(p));
+                }
+                let jar = zip::Archive::open(&p).ok()?;
+                Some(Element::Jar(p, std::sync::Arc::new(jar)))
+            });
         ClassPath {
-            dirs: dirs.collect(),
+            elements: elements.collect(),
         }
     }
 
+    /// The java launcher's wildcard: an element `dir/*` stands for the
+    /// jar files in `dir` (JLI_WildcardExpandClasspath), here sorted by
+    /// name; the launcher expands it before the VM or the JDK sees it.
+    pub fn expand(s: &str) -> String {
+        let mut out = Vec::new();
+        for e in s.split(':') {
+            let Some(dir) = e.strip_suffix("*") else {
+                out.push(e.to_string());
+                continue;
+            };
+            let d = if dir.is_empty() { "." } else { dir };
+            let mut jars: Vec<String> = std::fs::read_dir(d)
+                .into_iter()
+                .flatten()
+                .filter_map(|x| x.ok())
+                .map(|x| x.file_name().to_string_lossy().into_owned())
+                .filter(|n| n.ends_with(".jar") || n.ends_with(".JAR"))
+                .map(|n| format!("{dir}{n}"))
+                .collect();
+            jars.sort();
+            out.extend(jars);
+        }
+        out.join(":")
+    }
+
+    /// The bytes of the jar files it holds in memory (chapter 20).
+    pub fn held_bytes(&self) -> usize {
+        self.elements
+            .iter()
+            .map(|e| match e {
+                Element::Jar(_, jar) => jar.held_bytes(),
+                Element::Dir(_) => 0,
+            })
+            .sum()
+    }
+
     /// The bytes of `name.class` (`name` in internal form, `a/b/C`) and
-    /// where they came from, as a URL (`file:/home/user/out/`), the way
-    /// HotSpot's -Xlog:class+load names it.
+    /// where they came from, as a URL (`file:/home/user/out/`, or the
+    /// jar's `file:` URL), the way HotSpot's -Xlog:class+load names it.
     pub fn find(&self, name: &str) -> Option<(Vec<u8>, String)> {
-        self.dirs.iter().find_map(|d| {
-            let bytes = std::fs::read(d.join(format!("{name}.class"))).ok()?;
-            let abs = std::path::absolute(d).unwrap_or_else(|_| d.clone());
-            Some((bytes, format!("file:{}/", abs.display())))
+        self.elements.iter().find_map(|e| match e {
+            Element::Dir(d) => {
+                let file = d.join(format!("{name}.class"));
+                let bytes = std::fs::read(file).ok()?;
+                let abs = std::path::absolute(d).unwrap_or_else(|_| d.clone());
+                Some((bytes, format!("file:{}/", abs.display())))
+            }
+            Element::Jar(j, jar) => {
+                let entry = jar.find(&format!("{name}.class"))?;
+                let bytes = jar.read(entry).ok()?;
+                let abs = std::path::absolute(j).unwrap_or_else(|_| j.clone());
+                Some((bytes, format!("file:{}", abs.display())))
+            }
         })
     }
 }

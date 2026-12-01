@@ -11,3 +11,4 @@ classfile.workspace = true
 jimage.workspace = true
 jit.workspace = true
 libc.workspace = true
+zip.workspace = true

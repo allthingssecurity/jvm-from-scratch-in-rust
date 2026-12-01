@@ -2,7 +2,8 @@
 //! JVM_FindLoadedClass): the JDK's own class loader objects, written in
 //! Java, ask the VM what they have loaded and give it the bytes of a
 //! class to define. cortado's Boot, Platform and App loaders stand
-//! behind the three built-in loader objects.
+//! behind the three built-in loader objects, and (chapter 20) a
+//! `Loader::Program` behind each loader of the program's own.
 use super::{Native, r, reference};
 use crate::abort::Abort;
 use crate::class::Loader;
@@ -40,22 +41,8 @@ pub(super) fn lookup(class: &str, name: &str, _desc: &str) -> Option<Native> {
         // defineClass1(ClassLoader loader, String name, byte[] b, int off,
         //              int len, ProtectionDomain pd, String source)
         (CL, "defineClass1") => |vm, _, a| {
-            let Some(l) = vm.loader_of_object(r(a[0])) else {
-                let e = "a class loader of the program's own";
-                return Err(Abort::unsupported(e, 0));
-            };
-            let name = match r(a[1]) {
-                0 => None,
-                s => Some(vm.string(s).replace('.', "/")),
-            };
             let bytes = vm.byte_array(r(a[2]), a[3] as i32, a[4] as i32)?;
-            let source = match r(a[6]) {
-                0 => "__JVM_DefineClass__".to_string(),
-                s => vm.string(s),
-            };
-            let id =
-                vm.define_by_loader(l, name.as_deref(), &bytes, &source)?;
-            Ok(reference(vm.mirror(id)?))
+            define(vm, a, &bytes)
         },
         // No -ea or -esa: no assertion directives
         // (JVM_AssertionStatusDirectives).
@@ -92,6 +79,33 @@ pub(super) fn lookup(class: &str, name: &str, _desc: &str) -> Option<Native> {
         _ => return None,
     };
     Some(f)
+}
+
+/// defineClass1 and defineClass2 once they have the bytes: `a` holds
+/// the loader, the name, the bytes' place, the ProtectionDomain and the
+/// source. A loader of the program's own becomes a `Loader::Program`
+/// the first time it defines a class (chapter 20; until then cortado
+/// had only the JDK's three).
+pub(super) fn define(
+    vm: &mut crate::runtime::Vm,
+    a: &[u64],
+    bytes: &[u8],
+) -> Result<u64, Abort> {
+    let l = vm.loader_of_object_or_new(r(a[0]));
+    let name = match r(a[1]) {
+        0 => None,
+        s => Some(vm.string(s).replace('.', "/")),
+    };
+    let source = match r(a[6]) {
+        0 => "__JVM_DefineClass__".to_string(),
+        s => vm.string(s),
+    };
+    let id = vm.define_by_loader(l, name.as_deref(), bytes, &source)?;
+    let pd = r(a[5]);
+    if pd != 0 {
+        vm.protection_domains.lock().unwrap().insert(id, pd);
+    }
+    Ok(reference(vm.mirror(id)?))
 }
 
 const NL: &str = "jdk/internal/loader/NativeLibraries";

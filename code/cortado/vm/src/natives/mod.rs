@@ -13,17 +13,41 @@ use crate::heap::Ref;
 use crate::interp::Thread;
 use crate::runtime::Vm;
 
+mod array;
+mod buffers;
+mod fs;
+#[cfg(test)]
+mod gap;
 mod invoke;
 mod io;
 mod lang;
 mod loader;
+mod members;
 mod misc;
 mod module;
+mod nio;
 mod props;
 mod reflect;
+mod stackwalk;
+mod system;
 mod thread;
 mod throwable;
 mod unsafe_;
+mod zip;
+
+/// What chapter 20's natives keep between calls: Inflater streams,
+/// open directories, and the descriptor closing sockets are dup2'ed onto.
+#[derive(Default)]
+pub(crate) struct State {
+    pub inflaters: zip::Inflaters,
+    pub dirs: fs::Dirs,
+    pub pre_close: Option<i32>,
+    /// Files getNativeMap mapped: address and length, by path.
+    pub maps: std::collections::HashMap<String, (u64, u64)>,
+    /// StackWalker's walks in progress: anchor, next frame index.
+    pub walks: std::collections::HashMap<u64, usize>,
+    pub walk_count: u64,
+}
 
 /// A native method gets the VM, the calling thread and its argument
 /// slots (`this` first, a long or double in two), and returns its value
@@ -43,6 +67,14 @@ pub fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
         .or_else(|| invoke::lookup(class, name, desc))
         .or_else(|| module::lookup(class, name, desc))
         .or_else(|| loader::lookup(class, name, desc))
+        .or_else(|| zip::lookup(class, name, desc))
+        .or_else(|| fs::lookup(class, name, desc))
+        .or_else(|| nio::lookup(class, name, desc))
+        .or_else(|| buffers::lookup(class, name, desc))
+        .or_else(|| system::lookup(class, name, desc))
+        .or_else(|| stackwalk::lookup(class, name, desc))
+        .or_else(|| array::lookup(class, name, desc))
+        .or_else(|| members::lookup(class, name, desc))
 }
 
 /// The registerNatives of the classes that have one: HotSpot binds

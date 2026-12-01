@@ -65,6 +65,9 @@ pub struct Trace {
     /// `-Xtrace:ir`: the optimizing JIT's graph of each method it
     /// compiles (chapter 17).
     pub ir: bool,
+    /// `-Xtrace:metadata`: what the classes take in Rust's heap, at the
+    /// end, like `jcmd VM.metaspace` (chapter 20).
+    pub metadata: bool,
 }
 
 impl Trace {
@@ -91,6 +94,7 @@ impl Trace {
                 "safepoint" => t.safepoint = true,
                 "jit" => t.jit = true,
                 "ir" => t.ir = true,
+                "metadata" => t.metadata = true,
                 _ => return None,
             }
         }
@@ -181,6 +185,21 @@ pub struct Shared {
         RwLock<HashMap<(usize, usize), crate::invoke::Linked>>,
     /// The files FileInputStream has open, by descriptor (natives/io.rs).
     pub(crate) files: Mutex<HashMap<i32, Arc<std::fs::File>>>,
+    /// Chapter 20's natives' own state (natives/mod.rs).
+    pub(crate) native: Mutex<crate::natives::State>,
+    /// Chapter 20: the class loader objects of the program's own, by
+    /// `Loader::Program` number (roots: cortado unloads no class, so it
+    /// keeps every loader that defined one, as HotSpot keeps a loader
+    /// while any of its classes lives).
+    pub(crate) program_loaders: Mutex<Vec<Ref>>,
+    /// Each class's ProtectionDomain, as defineClass1 and defineClass2
+    /// pass it or getProtectionDomain0 made it (HotSpot keeps it in the
+    /// mirror; roots).
+    pub(crate) protection_domains: Mutex<HashMap<ClassId, Ref>>,
+    /// Where cortado's own class path search found each class it
+    /// defined for the application loader, as a URL: what its
+    /// ProtectionDomain's CodeSource names.
+    pub(crate) app_sources: Mutex<HashMap<ClassId, String>>,
     /// JNI's global handles and the libraries loaded (jni.rs).
     pub(crate) globals: Arc<Mutex<crate::jni::Globals>>,
     /// `-Xjni:jdk`: open the JDK's own native libraries for real and
@@ -263,6 +282,10 @@ pub struct Vm {
     pub(crate) recording: Option<HashMap<usize, crate::gc::Slots>>,
     /// Chapter 16: this thread's side of the JIT (jit.rs).
     pub(crate) jit_thread: crate::jit::JitThread,
+    /// Chapter 20: slot arrays for Java code that the VM runs where it
+    /// has no thread's frames at hand (a program loader's loadClass,
+    /// asked for during resolution: loader.rs), kept for reuse.
+    pub(crate) spare_stacks: Vec<Thread>,
 }
 
 impl std::ops::Deref for Vm {
@@ -325,6 +348,10 @@ impl Vm {
             },
             gc_enabled: AtomicBool::new(false),
             files: Mutex::new(HashMap::new()),
+            native: Mutex::new(Default::default()),
+            program_loaders: Mutex::new(Vec::new()),
+            protection_domains: Mutex::new(HashMap::new()),
+            app_sources: Mutex::new(HashMap::new()),
             globals: Default::default(),
             jdk_libraries: false,
             threads: Default::default(),
@@ -371,6 +398,7 @@ impl Vm {
             trusting: false,
             recording: None,
             jit_thread: Default::default(),
+            spare_stacks: Vec::new(),
         }
     }
 

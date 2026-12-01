@@ -547,7 +547,8 @@ impl Vm {
                                     Some(Entry::Ref(v)) => v.get(),
                                     _ => {
                                         let u = cls.pool().utf8_entry(*utf8);
-                                        let u = u.map_or(&[][..], |u| &u.units);
+                                        let u = u.map(|u| u.units());
+                                        let u = u.as_deref().unwrap_or(&[]);
                                         let v = check!(self.intern_units(u));
                                         let _ = cls.cache[usize::from(index)]
                                             .set(Entry::Ref(v.into()));

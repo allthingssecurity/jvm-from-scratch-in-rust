@@ -7,15 +7,17 @@
 //! objects, the natives in Rust, real exceptions, and (from chapter 11)
 //! invokedynamic and method handles, and (from chapter 12) modules,
 //! reflection and JNI, and (from chapter 13) a garbage collector, (from
-//! chapter 15) threads, and (from chapter 16) a template JIT, and (from
-//! chapter 17) an optimizing JIT. `unsafe` code lives in `heap`, `jni`,
-//! `safepoint`, `signals` and `jit_rt` only.
+//! chapter 15) threads, (from chapter 16) a template JIT, (from chapter
+//! 17) an optimizing JIT, and (chapter 20) jar files, java.util.zip and
+//! NIO's sockets and epoll. `unsafe` code lives in `heap`, `jni`,
+//! `safepoint`, `signals`, `jit_rt` and `os` only.
 #![deny(unsafe_code)]
 
 mod abort;
 pub mod arith;
 mod boot;
 mod call;
+mod census;
 mod class;
 mod exception;
 mod gc;
@@ -39,6 +41,7 @@ mod npe;
 mod object;
 mod op;
 mod opt;
+mod os;
 mod reflect;
 mod runtime;
 mod safepoint;

@@ -303,10 +303,13 @@ fn class_natives(class: &str, name: &str, desc: &str) -> Option<Native> {
                 None => Ok(0),
             }
         },
-        (
-            "getProtectionDomain0" | "getSigners" | "getRawTypeAnnotations",
-            _,
-        ) => |_, _, _| Ok(0),
+        // Chapter 20: what defineClass was given, or for a class cortado
+        // found on the class path itself, what URLClassLoader would have
+        // given it (until chapter 20 a stub that answered null).
+        ("getProtectionDomain0", _) => {
+            |vm, t, a| Ok(reference(vm.protection_domain(t, r(a[0]))?))
+        }
+        ("getSigners" | "getRawTypeAnnotations", _) => |_, _, _| Ok(0),
         // Chapter 12: reflection (reflect.rs).
         ("getDeclaredMethods0", _) => |vm, _, a| {
             Ok(reference(vm.declared_methods(r(a[0]), a[1] != 0, false)?))
@@ -481,6 +484,46 @@ impl Vm {
             }
             _ => None,
         })
+    }
+
+    /// Class.getProtectionDomain0: the ProtectionDomain defineClass1 or
+    /// defineClass2 passed, or, for a class that cortado's own class
+    /// path search defined (chapter 8), the one the application loader
+    /// gives every class from that place: SecureClassLoader's, for a
+    /// CodeSource of the jar's or directory's URL, made the first time
+    /// it is asked for. Spring Boot's launcher finds its jar this way
+    /// (Launcher.class.getProtectionDomain().getCodeSource()).
+    fn protection_domain(
+        &mut self,
+        t: &mut Thread,
+        mirror: Ref,
+    ) -> Result<Ref, Abort> {
+        let Some(id) = self.class_of_mirror(mirror) else {
+            return Ok(0);
+        };
+        if let Some(&pd) = self.protection_domains.lock().unwrap().get(&id) {
+            return Ok(pd);
+        }
+        let url = self.app_sources.lock().unwrap().get(&id).cloned();
+        let Some(url) = url else { return Ok(0) };
+        let loader = self.app_loader_object();
+        let boot = |vm: &mut Vm, n| vm.load_with(Loader::Boot, n);
+        let url_class = boot(self, "java/net/URL")?;
+        let s = self.new_string(&url)?;
+        let d = "(Ljava/lang/String;)V";
+        let u = self.construct(t, url_class, d, &[u64::from(s)])?;
+        let cs_class = boot(self, "java/security/CodeSource")?;
+        let d = "(Ljava/net/URL;[Ljava/security/CodeSigner;)V";
+        let cs = self.construct(t, cs_class, d, &[u64::from(u), 0])?;
+        let scl = boot(self, "java/security/SecureClassLoader")?;
+        let d = "(Ljava/security/CodeSource;)Ljava/security/ProtectionDomain;";
+        let m = *self.classes[scl]
+            .method("getProtectionDomain", d)
+            .expect("SecureClassLoader.getProtectionDomain");
+        let args = [u64::from(loader), u64::from(cs)];
+        let pd = self.call_java(t, m, &args)? as Ref;
+        self.protection_domains.lock().unwrap().insert(id, pd);
+        Ok(pd)
     }
 
     /// Class.forName(name, initialize, loader, caller): with the loader

@@ -7,6 +7,11 @@
 //! that contains it, so Java code with an address in hand can reach only
 //! the blocks it was given. Chapter 12, which passes memory to C, is the
 //! first to need real addresses.
+//!
+//! Chapter 20 adds blocks that are files mapped into memory (os.rs), so
+//! that the JDK's own jimage reader can read lib/modules through a
+//! direct ByteBuffer, as it does in HotSpot.
+use crate::os::Mapping;
 use std::collections::BTreeMap;
 
 /// The first address handed out: far from 0, so that a null base with a
@@ -15,20 +20,50 @@ const FIRST: u64 = 0x10_0000_0000;
 
 #[derive(Default)]
 pub(crate) struct Memory {
-    blocks: BTreeMap<u64, Vec<u8>>,
+    blocks: BTreeMap<u64, Block>,
     next: u64,
+}
+
+enum Block {
+    Owned(Vec<u8>),
+    Mapped(Mapping),
+}
+
+impl Block {
+    fn bytes(&self) -> &[u8] {
+        match self {
+            Block::Owned(v) => v,
+            Block::Mapped(m) => m.bytes(),
+        }
+    }
+
+    fn bytes_mut(&mut self) -> &mut [u8] {
+        match self {
+            Block::Owned(v) => v,
+            Block::Mapped(m) => m.bytes_mut(),
+        }
+    }
 }
 
 impl Memory {
     /// A block of `size` zeroed bytes; its address is 16-byte aligned.
     pub fn allocate(&mut self, size: u64) -> u64 {
+        self.insert(Block::Owned(vec![0; size as usize]))
+    }
+
+    /// A mapped file as a block (chapter 20).
+    pub fn map(&mut self, m: Mapping) -> u64 {
+        self.insert(Block::Mapped(m))
+    }
+
+    fn insert(&mut self, b: Block) -> u64 {
         if self.next == 0 {
             self.next = FIRST;
         }
         let at = self.next;
-        let n = size.max(1).next_multiple_of(16);
+        let n = (b.bytes().len() as u64).max(1).next_multiple_of(16);
         self.next += n + 16; // a gap, so blocks never touch
-        self.blocks.insert(at, vec![0; size as usize]);
+        self.blocks.insert(at, b);
         at
     }
 
@@ -39,18 +74,17 @@ impl Memory {
     /// A new block with the old one's bytes (and zeroes after them).
     pub fn reallocate(&mut self, address: u64, size: u64) -> Option<u64> {
         let old = self.blocks.remove(&address)?;
-        let at = self.allocate(size);
-        let new = self.blocks.get_mut(&at).expect("just allocated");
-        let n = old.len().min(new.len());
-        new[..n].copy_from_slice(&old[..n]);
-        Some(at)
+        let mut new = vec![0; size as usize];
+        let n = old.bytes().len().min(new.len());
+        new[..n].copy_from_slice(&old.bytes()[..n]);
+        Some(self.insert(Block::Owned(new)))
     }
 
     /// The `n` bytes at `address`, if they lie inside one block.
     pub fn bytes(&mut self, address: u64, n: usize) -> Option<&mut [u8]> {
         let (&start, block) = self.blocks.range_mut(..=address).next_back()?;
         let off = usize::try_from(address - start).ok()?;
-        block.get_mut(off..off.checked_add(n)?)
+        block.bytes_mut().get_mut(off..off.checked_add(n)?)
     }
 }
 

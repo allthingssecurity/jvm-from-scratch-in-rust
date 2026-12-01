@@ -24,6 +24,11 @@ fn parse(bytes: &[u8], name: &str) -> Result<ClassFile, Abort> {
     })
 }
 
+/// The slots of a stack for a program loader's loadClass: 64K, enough
+/// for URLClassLoader's few dozen frames; the JDK's own frames for a
+/// Java thread get chapter 4's million.
+const SPARE_SLOTS: usize = 1 << 16;
+
 /// JVMS 5.3: no loader found the class. HotSpot names it in the internal
 /// form, `pkg/Gone`; when one of the JDK's Java class loaders looked (the
 /// platform and application loaders), the ClassNotFoundException it
@@ -71,6 +76,9 @@ impl Vm {
         }
         if name.starts_with('[') {
             return self.array_class(loader, name);
+        }
+        if let Loader::Program(_) = loader {
+            return self.load_by_program(loader, name);
         }
         // The JDK's application loader delegates to its parent (through
         // the platform loader, which cortado does not have) before it
@@ -121,7 +129,67 @@ impl Vm {
             .class_path
             .find(name)
             .ok_or_else(|| not_found(name, loader))?;
-        self.define(Loader::App, name, &bytes, &source)
+        let id = self.define(Loader::App, name, &bytes, &source)?;
+        // For its ProtectionDomain, made when Java asks (chapter 20).
+        self.app_sources.lock().unwrap().insert(id, source);
+        Ok(id)
+    }
+
+    /// JVMS 5.3.2: a class whose initiating loader is a loader of the
+    /// program's own is what that loader's `loadClass(String)` returns,
+    /// in Java (HotSpot: SystemDictionary::load_instance_class_impl). The
+    /// resolution code that asks has no thread's frames at hand, so
+    /// loadClass runs on a stack of its own; Java code that Rust calls
+    /// never meets a collection (chapters 13 and 15), so the collector
+    /// need not know that stack. The answer is recorded under this
+    /// loader, which then has the class as an initiating loader.
+    fn load_by_program(
+        &mut self,
+        loader: Loader,
+        name: &str,
+    ) -> Result<ClassId, Abort> {
+        let o = self.loader_object(loader);
+        let s = self.new_string(&name.replace('/', "."))?;
+        let d = "(Ljava/lang/String;)Ljava/lang/Class;";
+        let mut t = self
+            .spare_stacks
+            .pop()
+            .unwrap_or_else(|| crate::interp::Thread::new(SPARE_SLOTS));
+        let r = self.call_virtual(&mut t, o, "loadClass", d, &[u64::from(s)]);
+        t.frames.clear();
+        self.spare_stacks.push(t);
+        // A ClassNotFoundException becomes the NoClassDefFoundError of
+        // the instruction that resolves, with the name as the class file
+        // writes it and a ClassNotFoundException as its cause, as for the
+        // application loader (chapter 19's not_found).
+        let cnfe = "java/lang/ClassNotFoundException";
+        let ncdfe = || not_found(name, loader);
+        let mirror = match r {
+            Ok(m) => m as crate::heap::Ref,
+            Err(e) => match e.kind {
+                crate::abort::Kind::Thrown(x)
+                    if self.classes[self.class_id_of(x)].name == cnfe =>
+                {
+                    return Err(ncdfe());
+                }
+                _ => return Err(e),
+            },
+        };
+        let Some(id) = self.class_of_mirror(mirror) else {
+            return Err(ncdfe());
+        };
+        // JVMS 5.3.2: the loader must return a class of that name.
+        if self.classes[id].name != name {
+            let e = format!(
+                "loader {} returned class {} for {}",
+                loader.name(),
+                self.classes[id].name.replace('/', "."),
+                name.replace('/', ".")
+            );
+            return Err(Abort::exception("java.lang.LinkageError", e));
+        }
+        self.record(loader, name, id);
+        Ok(id)
     }
 
     /// JVMS 5.3.5: derive a class from its bytes. Its superclass and
@@ -155,7 +223,7 @@ impl Vm {
         let module = match loader {
             Loader::Boot => self.mods().boot_module_of(pkg),
             Loader::Platform => self.platform_module_of(pkg),
-            Loader::App => None,
+            Loader::App | Loader::Program(_) => None,
         };
         // Chapter 15: another thread may have defined the class while
         // this one loaded its supers. The class table and the names
@@ -488,7 +556,9 @@ impl Vm {
         // names. A class that fails stays loaded, not linked.
         let verify = match c.loader {
             Loader::Boot => self.verify.local,
-            Loader::App | Loader::Platform => self.verify.remote,
+            Loader::App | Loader::Platform | Loader::Program(_) => {
+                self.verify.remote
+            }
         };
         if verify {
             self.verify(id)?;

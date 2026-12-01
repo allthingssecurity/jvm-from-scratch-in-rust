@@ -183,9 +183,15 @@ impl Vm {
         let sp = &shared.safepoint;
         let mut s = sp.lock();
         if s.collecting || sp.requested.load(Ordering::Acquire) {
-            // Someone else is collecting: be stopped for it instead.
+            // Someone else is collecting: be stopped for it instead, but
+            // only where a thread may stop. Chapter 17's handshake asks
+            // from class initialization, which may be Java code that Rust
+            // called (and chapter 20's loadClass runs on a stack the
+            // collector does not know): there the thread only waits, as
+            // a blocked one that is not safe, and that collection gives
+            // up.
             drop(s);
-            self.block_safely(t, || ());
+            self.blocking(t, || ());
             return None;
         }
         let start = Instant::now();

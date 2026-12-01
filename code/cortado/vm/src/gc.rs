@@ -918,6 +918,8 @@ struct Roots<'a> {
     modules: MutexGuard<'a, crate::module::Modules>,
     globals: MutexGuard<'a, crate::jni::Globals>,
     threads: MutexGuard<'a, Vec<Option<Arc<crate::thread::ThreadEntry>>>>,
+    program_loaders: MutexGuard<'a, Vec<Ref>>,
+    protection_domains: MutexGuard<'a, HashMap<ClassId, Ref>>,
 }
 
 impl<'a> Roots<'a> {
@@ -933,6 +935,8 @@ impl<'a> Roots<'a> {
             modules: sh.modules.lock().expect("modules"),
             globals: sh.globals.lock().expect("JNI globals"),
             threads: sh.threads.table.lock().expect("threads"),
+            program_loaders: sh.program_loaders.lock().expect("loaders"),
+            protection_domains: sh.protection_domains.lock().expect("pds"),
         }
     }
 
@@ -942,7 +946,8 @@ impl<'a> Roots<'a> {
     /// types, call site appendices); the primitive types' Class objects;
     /// the interned Strings; ResolvedMethodNames; linked call sites; the
     /// preallocated OutOfMemoryError and the pending-Reference list; the
-    /// module graph's objects; and JNI's strong global handles.
+    /// module graph's objects; JNI's strong global handles; and (chapter
+    /// 20) the program's class loaders and the ProtectionDomains.
     fn each(&mut self, f: &mut dyn FnMut(&mut Ref)) {
         let mut each = |r: &mut Ref| {
             if *r != 0 {
@@ -980,6 +985,8 @@ impl<'a> Roots<'a> {
             each(&mut v);
             e.object.set(v);
         }
+        self.program_loaders.iter_mut().for_each(&mut each);
+        self.protection_domains.values_mut().for_each(&mut each);
     }
 }
 

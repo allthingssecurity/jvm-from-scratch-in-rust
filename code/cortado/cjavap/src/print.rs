@@ -158,7 +158,7 @@ impl<'a> Javap<'a> {
             None => "???".into(),
         };
         match *c {
-            Constant::Utf8(ref u) => jfmt::utf8(&u.units),
+            Constant::Utf8(ref u) => jfmt::utf8(&u.units()),
             Constant::Integer(v) => v.to_string(),
             Constant::Float(v) => format!("{}f", jfmt::float(v)),
             Constant::Long(v) => format!("{v}l"),

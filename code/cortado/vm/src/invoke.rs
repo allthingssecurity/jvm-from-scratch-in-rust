@@ -729,6 +729,24 @@ impl Vm {
         Ok(())
     }
 
+    /// A MemberName for the method of a stack frame (chapter 20's
+    /// StackWalker; java_lang_StackFrameInfo::set_method_and_bci), with
+    /// a direct call's CallInfo, as HotSpot makes it.
+    pub(crate) fn frame_member(
+        &mut self,
+        mn: Ref,
+        m: crate::class::MethodRef,
+    ) -> Result<(), Abort> {
+        let (kind, ref_kind) = if m.name == "<init>" {
+            (IS_CONSTRUCTOR, REF_INVOKE_SPECIAL)
+        } else if m.is_static() {
+            (IS_METHOD, REF_INVOKE_STATIC)
+        } else {
+            (IS_METHOD, REF_INVOKE_SPECIAL)
+        };
+        self.set_member(mn, &m, NONVIRTUAL, m.class, kind, ref_kind)
+    }
+
     /// MethodHandleNatives.expand: fill in a MemberName's class, name and
     /// type from what the VM knows (MethodHandles::expand_MemberName).
     pub(crate) fn expand_member_name(&mut self, mn: Ref) -> Result<(), Abort> {
@@ -957,9 +975,8 @@ impl Vm {
                 return self.box_value(t, Kind::Double, v.to_bits());
             }
             Some(Constant::String { utf8 }) => {
-                let u = pool.utf8_entry(utf8).map_or(&[][..], |u| &u.units);
-                let u = u.to_vec();
-                self.intern_units(&u)?
+                let u = pool.utf8_entry(utf8).map(|u| u.units().into_owned());
+                self.intern_units(&u.unwrap_or_default())?
             }
             Some(Constant::Class { .. }) => {
                 let id = self.resolve_class(cls, index)?;

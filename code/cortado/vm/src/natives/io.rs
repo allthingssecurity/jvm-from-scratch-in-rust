@@ -133,13 +133,15 @@ fn files(class: &str, name: &str) -> Option<Native> {
             let at = vm.off("java/io/FileDescriptor", "fd");
             let fd = vm.heap.get::<i32>(r(a[0]), at);
             if fd > 2 {
-                vm.files.lock().unwrap().remove(&fd); // dropping the File closes it
+                // A File of Rust's (dropping it closes it), or a raw
+                // descriptor from NIO (chapter 20).
+                super::nio::close_fd(vm, fd)?;
             }
             vm.heap.put::<i32>(r(a[0]), at, -1);
             Ok(0)
         },
         ("java/io/FileCleanable", "cleanupClose0") => |vm, _, a| {
-            vm.files.lock().unwrap().remove(&(a[0] as i32));
+            super::nio::close_fd(vm, a[0] as i32)?;
             Ok(0)
         },
         // canonicalize_md.c: the real path of the longest part that
@@ -233,7 +235,7 @@ fn canonical(p: &str) -> String {
 
 impl Vm {
     /// The open file behind descriptor `fd`.
-    fn file(
+    pub(super) fn file(
         &mut self,
         fd: i32,
     ) -> Result<std::sync::Arc<std::fs::File>, Abort> {
@@ -242,7 +244,7 @@ impl Vm {
         })
     }
 
-    fn set_fd(&mut self, stream: Ref, fd: i32) {
+    pub(super) fn set_fd(&mut self, stream: Ref, fd: i32) {
         let desc = "Ljava/io/FileDescriptor;";
         let f = self.find_field(self.class_id_of(stream), "fd", desc);
         let Some((_, f)) = f else { return };
@@ -252,14 +254,14 @@ impl Vm {
     }
 
     /// File.path.
-    fn file_path(&self, file: Ref) -> String {
+    pub(super) fn file_path(&self, file: Ref) -> String {
         let p = self.heap.get::<u32>(file, self.off("java/io/File", "path"));
         self.string(p)
     }
 
     /// The file descriptor of a FileInputStream or FileOutputStream:
     /// its `fd` object's `fd` int.
-    fn fd_of(&self, stream: Ref) -> i32 {
+    pub(super) fn fd_of(&self, stream: Ref) -> i32 {
         let desc = "Ljava/io/FileDescriptor;";
         let f = self.find_field(self.class_id_of(stream), "fd", desc);
         let Some((_, f)) = f else { return -1 };

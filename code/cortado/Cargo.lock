@@ -64,4 +64,9 @@ dependencies = [
  "jimage",
  "jit",
  "libc",
+ "zip",
 ]
+
+[[package]]
+name = "zip"
+version = "0.1.0"

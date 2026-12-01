@@ -11,6 +11,7 @@ members = [
     "cjimage",
     "jit",
     "cfuzz",
+    "zip",
 ]
 
 [workspace.package]
@@ -24,6 +25,7 @@ classfile = { path = "classfile" }
 vm = { path = "vm" }
 jimage = { path = "jimage" }
 jit = { path = "jit" }
+zip = { path = "zip" }
 # dlopen and dlsym for JNI (chapter 12), mmap and mremap for the
 # code cache (chapter 16): the only crate from outside.
 libc = "0.2"
