@@ -1,0 +1,13 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 08:46 UTC
+repeat.sh, N=10: each threaded program 10 times as compare.sh runs it, 10 times under -Xgc:stress,verify
+Pools: 10 of 10 the same as HotSpot, 0 different (16 s)
+WaitNotify: 10 of 10 the same as HotSpot, 0 different (6 s)
+InitRace: 10 of 10 the same as HotSpot, 0 different (3 s)
+SleepGc: 10 of 10 the same as HotSpot, 0 different (8 s)
+Counter: 10 of 10 the same as HotSpot, 0 different (8 s)
+Clean: 10 of 10 the same as HotSpot, 0 different (3 s)
+Counter under -Xgc:stress,verify: 10 of 10 the same, 0 different (12 s)
+WaitNotify 2000 under -Xgc:stress,verify: 10 of 10 the same, 0 different (155 s)
+InitRace under -Xgc:stress,verify: 10 of 10 the same, 0 different (7 s)
+SleepGc under -Xgc:stress,verify: 10 of 10 the same, 0 different (45 s)
+Clean under -Xgc:stress,verify: 10 of 10 the same, 0 different (6 s)

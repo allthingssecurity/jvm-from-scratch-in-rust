@@ -14,10 +14,12 @@ for how in HUP nohup TERM; do
     note=""
     [ $how = nohup ] && note=", HUP ignored"
     echo "== kill -$sig, ${jvm%% *}$note"
+    # env sets SIGHUP for the JVM either way: a script run under nohup
+    # (as long runs are) inherits it ignored, and sh cannot reset that.
     if [ $how = nohup ]; then
-      (trap '' HUP; exec $jvm -cp out/tests Hup > out/hup.txt 2>&1) &
+      env --ignore-signal=HUP $jvm -cp out/tests Hup > out/hup.txt 2>&1 &
     else
-      $jvm -cp out/tests Hup > out/hup.txt 2>&1 &
+      env --default-signal=HUP $jvm -cp out/tests Hup > out/hup.txt 2>&1 &
     fi
     pid=$!
     sleep 2

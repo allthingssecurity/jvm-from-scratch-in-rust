@@ -1,0 +1,2 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 09:35 UTC
+/home/user/fix15/target/release/cortado Pools: 300 of 300 the same as HotSpot, 0 different

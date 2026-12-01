@@ -1,0 +1,19 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 08:40 UTC
+Benchmark 1: chapter 14 Fib
+  Time (mean ± σ):     349.7 ms ±   3.8 ms    [User: 326.0 ms, System: 23.4 ms]
+  Range (min … max):   346.4 ms … 356.3 ms    5 runs
+Benchmark 2: chapter 15 Fib
+  Time (mean ± σ):     362.5 ms ±  12.8 ms    [User: 335.9 ms, System: 30.5 ms]
+  Range (min … max):   347.2 ms … 377.9 ms    5 runs
+Benchmark 1: chapter 14 Sieve
+  Time (mean ± σ):     10.574 s ±  0.096 s    [User: 10.502 s, System: 0.067 s]
+  Range (min … max):   10.473 s … 10.724 s    5 runs
+Benchmark 2: chapter 15 Sieve
+  Time (mean ± σ):     11.564 s ±  0.233 s    [User: 11.486 s, System: 0.077 s]
+  Range (min … max):   11.368 s … 11.968 s    5 runs
+Benchmark 1: chapter 14 Churn
+  Time (mean ± σ):      3.189 s ±  0.053 s    [User: 3.158 s, System: 0.029 s]
+  Range (min … max):    3.147 s …  3.272 s    5 runs
+Benchmark 2: chapter 15 Churn
+  Time (mean ± σ):      3.309 s ±  0.062 s    [User: 3.277 s, System: 0.035 s]
+  Range (min … max):    3.211 s …  3.369 s    5 runs

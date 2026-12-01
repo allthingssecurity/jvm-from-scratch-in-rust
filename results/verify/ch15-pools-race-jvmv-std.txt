@@ -1,0 +1,19 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 09:21 UTC
+== the first hang, in repeat.sh N=50, run 5 of Pools (hung 23 min, all 9 threads in futex wait):
+processors: 2, common pool parallelism: 1
+fixed pool, 16 tasks: 62000600000
+ThreadPoolExecutor: true, 100 tasks, completed true
+
+thread '<unnamed>' (17867) panicked at vm/src/loader.rs:335:29:
+cortado: no class 747
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (17866) panicked at vm/src/loader.rs:335:29:
+cortado: no class 747
+== Pools 100 times, cortado at tag ch15
+run 91: exit 137
+thread '<unnamed>' (21968) panicked at vm/src/mirror.rs:32:29:
+cortado: no class 736
+../cortado/target/release/cortado Pools: 99 of 100 the same as HotSpot, 1 different
+== Pools 100 times, loader.rs fixed (record the name after the class is in the table)
+/home/user/fix15/target/release/cortado Pools: 100 of 100 the same as HotSpot, 0 different

@@ -1,0 +1,71 @@
+# VM jvmv-micro, e2-micro, kernel 7.0.0-1018-gcp, 2026-12-01 08:57 UTC
+== the generations of a 16 MB heap
+def new generation   total 4928K, used 441K
+eden space 4416K,  10% used
+from space 512K,   0% used
+to   space 512K,   0% used
+tenured generation   total 10944K, used 1074K
+[gc] heap: eden 4416K, survivors 2 x 512K, old 10944K of 10944K
+== Churn, 10 million objects, 16 MB: -Xtrace:gc
+[gc] heap: eden 4416K, survivors 2 x 512K, old 10944K of 10944K
+0
+[gc] GC(0) Pause Young (Allocation Failure) 4M->0M(15M) 2.255ms
+[gc] 35 collections (35 young, 0 full), 31.814ms in all, longest 2.578ms; heap 2423K of 15871K used, -Xmx 16384K; 326K promoted; 608 dirty cards scanned; references cleared: 0 soft, 0 weak, 0 phantom
+== the same with HotSpot's -Xlog:gc, Serial, -Xint
+[0.223s][info][gc] Using Serial
+[0.491s][info][gc] GC(0) Pause Young (Allocation Failure) 5M->1M(15M) 0.712ms
+[0.726s][info][gc] GC(1) Pause Young (Allocation Failure) 5M->1M(15M) 0.524ms
+[7.226s][info][gc] GC(52) Pause Young (Allocation Failure) 5M->1M(15M) 0.121ms
+== Trees, 16 MB: the long-lived tree is promoted
+[gc] heap: eden 4416K, survivors 2 x 512K, old 10944K of 10944K
+[gc] GC(0) Pause Young (Allocation Failure) 4M->3M(15M) 238.358ms
+[gc] GC(1) Pause Young (Allocation Failure) 7M->3M(15M) 226.662ms
+[gc] GC(2) Pause Young (Allocation Failure) 7M->3M(15M) 1.940ms
+[gc] GC(3) Pause Young (Allocation Failure) 7M->3M(15M) 1.409ms
+[gc] GC(4) Pause Young (Allocation Failure) 7M->3M(15M) 1.329ms
+[gc] GC(5) Pause Young (Allocation Failure) 7M->3M(15M) 1.403ms
+[gc] GC(6) Pause Young (Allocation Failure) 7M->3M(15M) 1.418ms
+[gc] 9 collections (9 young, 0 full), 475.211ms in all, longest 238.358ms; heap 6209K of 15871K used, -Xmx 16384K; 3484K promoted; 6899 dirty cards scanned; references cleared: 0 soft, 0 weak, 0 phantom
+== Cache, 16 MB: young objects stored into an old array
+[gc] heap: eden 4416K, survivors 2 x 512K, old 10944K of 10944K
+[gc] GC(0) Pause Young (Allocation Failure) 4M->4M(15M) 241.345ms
+[gc] GC(1) Pause Young (Allocation Failure) 8M->6M(15M) 255.087ms
+[gc] GC(2) Pause Full (Allocation Failure) 11M->4M(15M) 496.885ms
+[gc] 19 collections (4 young, 15 full), 8715.240ms in all, longest 721.618ms; heap 7127K of 15871K used, -Xmx 16384K; 50282K promoted; 26560 dirty cards scanned; references cleared: 1 soft, 0 weak, 0 phantom
+== Refs, 16 MB: -Xtrace:gc
+[gc] heap: eden 2176K, survivors 2 x 256K, old 5504K of 13696K
+enqueued: [phantom, weak]; nothing else: true
+weak cleared: true, phantom cleared: true, strongly held kept: true, soft kept: true
+WeakHashMap: 1 entry, held
+soft referent cleared before OutOfMemoryError: true (after some arrays)
+[gc] 29 collections (4 young, 25 full), 500.979ms in all, longest 222.564ms; heap 603K of 7935K used, -Xmx 16384K; 8420K promoted; 291 dirty cards scanned; references cleared: 13 soft, 49 weak, 1 phantom
+== this chapter's programs on both, 16 MB heaps
+same      Hello: 1 lines, exit status 0
+same      Churn: 11 lines, exit status 0
+same      Trees: 2 lines, exit status 0
+same      Roots: 2 lines, exit status 0
+same      Cache: 1 lines, exit status 0
+same      Weak: 1 lines, exit status 0
+same      Refs: 4 lines, exit status 0
+DIFFERENT Clean: exit status 0 (HotSpot) and 0 (cortado)
+1c1
+< cleaner action ran: true
+---
+> cleaner action ran: false
+DIFFERENT Full: exit status 0 (HotSpot) and 0 (cortado)
+1c1
+< java.lang.OutOfMemoryError: Java heap space after 1836 arrays of 8 KB
+---
+> java.lang.OutOfMemoryError: Java heap space after 1966 arrays of 8 KB
+same: 7, different: 2
+== earlier chapters' programs, compared
+same: 7, different: 0
+same: 51, different: 0
+same: 11, different: 0
+same: 8, different: 0
+< java.lang.OutOfMemoryError: Java heap space after 1836 arrays of 8 KB
+---
+> java.lang.OutOfMemoryError: Java heap space after 1966 arrays of 8 KB
+same: 5, different: 1
+== and again under -Xgc:stress,verify
+under -Xgc:stress,verify, the same as HotSpot: 76, different: 0

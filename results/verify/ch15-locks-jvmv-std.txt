@@ -1,0 +1,46 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 08:40 UTC
+== HotSpot -Xint, run 1
+synchronized, 1 thread      48 ns per lock, count 2000000
+synchronized, 2 threads    134 ns per lock, count 4000000
+ReentrantLock, 1 thread    537 ns per lock, count 2000000
+ReentrantLock, 2 threads   1093 ns per lock, count 4000000
+== cortado, run 1
+synchronized, 1 thread     148 ns per lock, count 2000000
+synchronized, 2 threads    287 ns per lock, count 4000000
+ReentrantLock, 1 thread    1409 ns per lock, count 2000000
+ReentrantLock, 2 threads   2933 ns per lock, count 4000000
+== HotSpot -Xint, run 2
+synchronized, 1 thread      48 ns per lock, count 2000000
+synchronized, 2 threads    131 ns per lock, count 4000000
+ReentrantLock, 1 thread    505 ns per lock, count 2000000
+ReentrantLock, 2 threads   1053 ns per lock, count 4000000
+== cortado, run 2
+synchronized, 1 thread     135 ns per lock, count 2000000
+synchronized, 2 threads    261 ns per lock, count 4000000
+ReentrantLock, 1 thread    1373 ns per lock, count 2000000
+ReentrantLock, 2 threads   2911 ns per lock, count 4000000
+== HotSpot -Xint, run 3
+synchronized, 1 thread      48 ns per lock, count 2000000
+synchronized, 2 threads    135 ns per lock, count 4000000
+ReentrantLock, 1 thread    552 ns per lock, count 2000000
+ReentrantLock, 2 threads   1070 ns per lock, count 4000000
+== cortado, run 3
+synchronized, 1 thread     133 ns per lock, count 2000000
+synchronized, 2 threads    262 ns per lock, count 4000000
+ReentrantLock, 1 thread    1373 ns per lock, count 2000000
+ReentrantLock, 2 threads   2925 ns per lock, count 4000000
+== profile.sh
+    43.13%  [.] <vm::runtime::Vm>::run
+    13.42%  [.] <vm::runtime::Vm>::monitor_of
+     8.24%  [.] <vm::runtime::Vm>::monitor_enter
+     5.18%  [.] <std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&i32>
+     4.56%  [.] <vm::runtime::Vm>::monitor_exit
+     4.13%  [.] <vm::runtime::Vm>::cas_lock_bits
+     3.98%  [.] <vm::monitor::Monitor>::release
+     3.45%  [.] <vm::runtime::Vm>::try_enter
+     2.23%  [.] <core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write
+     1.46%  [.] <vm::runtime::Vm>::inflate
+     1.06%  [.] malloc
+     0.91%  [.] <std::sys::sync::rwlock::futex::RwLock>::read_contended
+     0.85%  [.] _int_malloc
+     0.63%  [.] _int_free

@@ -1,0 +1,34 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 08:42 UTC
+signals.sh with the env fix, run under nohup
+== kill -HUP, java
+exit status 0
+waiting
+SIGHUP handled in "SIGHUP handler"
+signal arrived: true
+shutdown hook ran
+== kill -HUP, ../cortado/target/release/cortado
+exit status 0
+waiting
+SIGHUP handled in "SIGHUP handler"
+signal arrived: true
+shutdown hook ran
+== kill -HUP, java, HUP ignored
+exit status 0
+waiting
+signal arrived: false
+shutdown hook ran
+== kill -HUP, ../cortado/target/release/cortado, HUP ignored
+exit status 0
+waiting
+signal arrived: false
+shutdown hook ran
+== kill -TERM, java
+exit status 143
+waiting
+shutdown hook ran
+== kill -TERM, ../cortado/target/release/cortado
+exit status 1
+waiting
+cortado: in thread 5: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+	at sun.nio.fs.UnixNativeDispatcher.<clinit>(pc 5)
+	at sun.nio.fs.UnixFileSystem.<init>(pc 79)

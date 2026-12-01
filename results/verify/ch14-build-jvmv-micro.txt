@@ -1,0 +1,99 @@
+# VM jvmv-micro, e2-micro, kernel 7.0.0-1018-gcp, 2026-12-01 08:17 UTC
+    Finished `release` profile [optimized] target(s) in 6m 38s
+    Finished `release` profile [optimized] target(s) in 6m 26s
+test sha256::tests::known_digests ... ok
+test tests::dates ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test bytecode::tests::bad_code_is_an_error ... ok
+test bytecode::tests::hello_main ... ok
+test bytecode::tests::switches_and_wide ... ok
+test descriptor::tests::fields ... ok
+test descriptor::tests::methods ... ok
+test jfmt::tests::doubles_like_java ... ok
+test jfmt::tests::floats_like_java ... ok
+test jfmt::tests::names ... ok
+test mutf8::tests::ascii_and_the_two_byte_zero ... ok
+test mutf8::tests::malformed_bytes_are_located ... ok
+test mutf8::tests::supplementary_characters_are_surrogate_pairs ... ok
+test tests::a_minimal_class_parses ... ok
+test tests::attribute_lengths_are_enforced ... ok
+test tests::bad_constant_pool_indexes ... ok
+test tests::bad_modified_utf8 ... ok
+test tests::bad_descriptor ... ok
+test tests::bad_tags_and_wide_constants ... ok
+test tests::bytes_after_the_end_are_an_error ... ok
+test tests::deep_nesting_is_an_error_not_a_stack_overflow ... ok
+test tests::every_truncation_is_an_error ... ok
+test tests::invokedynamic_needs_a_bootstrap_method ... ok
+test tests::magic_and_version ... ok
+test tests::every_single_byte_change_is_handled ... ok
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test tests::a_bad_header_is_an_error ... ok
+test tests::every_truncation_is_an_error ... ok
+test tests::finds_every_resource_in_either_byte_order ... ok
+test tests::names_are_hashed_as_modified_utf8 ... ok
+test tests::no_corruption_makes_it_panic ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test arith::tests::float_compares_and_nan ... ok
+test arith::tests::float_to_int_saturates_and_nan_is_zero ... ok
+test arith::tests::idiv_rounds_toward_zero_and_overflows_quietly ... ok
+test arith::tests::narrowing_int_conversions ... ok
+test arith::tests::irem_takes_the_sign_of_the_dividend ... ok
+test arith::tests::shift_counts_are_masked ... ok
+test arith::tests::zero_divisors_are_arithmetic_exceptions ... ok
+test gc::tests::the_threshold_is_where_half_the_survivor_space_fills ... ok
+test heap::tests::a_full_heap_says_so ... ok
+test heap::tests::a_forwarded_object_says_where_it_went ... ok
+test heap::tests::a_larger_chunk_is_split ... ok
+test heap::tests::a_sweep_frees_unmarked_objects_and_merges_neighbours ... ok
+test heap::tests::bump_allocation_is_aligned_and_zeroed ... ok
+test heap::tests::garbage_at_the_top_goes_back_to_the_bump_region ... ok
+test heap::tests::generations_have_hotspots_proportions ... ok
+test heap::tests::reading_through_null_panics - should panic ... ok
+test heap::tests::the_barrier_dirties_the_objects_card_and_cards_list_starts ... ok
+test heap::tests::the_capacity_grows_up_to_the_maximum ... ok
+test jni::tests::arguments_fill_registers_then_the_stack_in_order ... ok
+test jni::tests::handles_say_whether_they_are_local_or_global ... ok
+test jni::tests::jni_names_are_mangled_as_the_specification_says ... ok
+test jni::tests::modified_utf8_encodes_nul_in_two_bytes ... ok
+test memory::tests::addresses_reach_only_their_blocks ... ok
+test object::tests::booleans_keep_one_bit_and_bytes_sign_extend ... ok
+test object::tests::largest_fields_first_each_aligned ... ok
+test heap::tests::reading_past_the_allocated_part_panics - should panic ... ok
+test tests::a_constructor_must_call_super ... ok
+test tests::a_class_cannot_be_its_own_superclass ... ok
+test tests::a_handler_catches_and_an_uncaught_throw_ends_the_thread ... ok
+test tests::a_full_heap_is_out_of_memory ... ok
+test tests::a_native_with_no_implementation ... ok
+test tests::a_subclass_keeps_the_vtable_indexes ... ok
+test tests::a_null_pointer_says_what_was_null ... ok
+test tests::an_identity_hash_is_kept_in_the_mark_word ... ok
+test tests::an_intrinsic_takes_the_slots_of_its_call_site ... ok
+test tests::arithmetic ... ok
+test tests::an_initializer_that_throws_makes_the_class_erroneous ... ok
+test tests::array_bounds_and_sizes ... ok
+test tests::boolean_arrays_keep_one_bit ... ok
+test tests::defaults_the_most_specific_and_conflicts ... ok
+test tests::division_by_zero_throws_with_the_stack ... ok
+test tests::entering_a_null_monitor_throws ... ok
+test tests::longs_take_two_slots ... ok
+test tests::lookupswitch ... ok
+test tests::package_access_is_overridden_only_in_the_package ... ok
+test tests::recursion_through_invokestatic ... ok
+test tests::strings_are_latin1_when_they_can_be ... ok
+test tests::subtypes_of_classes_interfaces_and_arrays ... ok
+test tests::tableswitch ... ok
+test tests::the_class_path_cannot_replace_a_boot_class ... ok
+test tests::the_verifier_accepts_good_code ... ok
+test tests::the_verifier_refuses_bad_code ... ok
+test tests::what_is_missing_names_its_chapter ... ok
+test tests::wide_locals_and_iinc ... ok
+test tests::frames_that_take_no_slots_still_overflow ... ok
+test result: ok. 55 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+build and tests: 795.294121672 s
+EXIT 0

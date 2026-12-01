@@ -11,8 +11,10 @@ CH13=$HOME/ch13/code/cortado/target/release/cortado
 S=${SIZE:-16m}
 # The pause lines of a log: young and full, the sum, the largest pause.
 pauses() {
+  # ms += 0: after sub() ms is a string, and awk would compare strings
+  # ("9.1" > "19.2").
   awk '/Pause/ { if (/Full/) f++; else y++; ms = $NF; sub("ms", "", ms);
-         t += ms; if (ms > m) m = ms }
+         ms += 0; t += ms; if (ms > m) m = ms }
        END { printf "%4d young %3d full, %7.1f ms in all, longest %6.2f ms",
              y, f, t, m }' "$1"
 }

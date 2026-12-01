@@ -1,0 +1,8 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 09:35 UTC
+./sb.sh 20000 (a fifth of the book s 100000)
+== cortado -Xjmm:release, volatile
+volatile fields, 20480000 tests: (0, 0) 24, (0, 1) 16030675, (1, 0) 4071571, (1, 1) 377730
+== cortado, plain
+plain fields, 20480000 tests: (0, 0) 4, (0, 1) 12403889, (1, 0) 5982826, (1, 1) 2093281
+== cortado, volatile
+volatile fields, 20480000 tests: (0, 0) 0, (0, 1) 15663055, (1, 0) 4251824, (1, 1) 565121
