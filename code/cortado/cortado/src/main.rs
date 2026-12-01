@@ -24,7 +24,7 @@ const USAGE: &str = "usage: cortado [-cp DIR[:DIR...]] [-Dname=value] \
                      [-Xtrace:WHAT[,WHAT...]] CLASS [ARGS...] | \
                      -Xload:FILE\n\
                      OPTION: threshold=N sync perfmap dump opt opt=N \
-                     noinline noosr\n\
+                     noinline noosr nopasses noregs\n\
                      WHAT: class+load class+init call layout heap vtable \
                      nest exceptions natives startuptime threads indy \
                      module gc safepoint jit ir";

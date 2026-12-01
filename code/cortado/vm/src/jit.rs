@@ -429,11 +429,14 @@ pub struct JitOptions {
     /// Chapter 17: `opt` compiles hot methods again with the optimizing
     /// JIT, at 25 times the template threshold (HotSpot's tier 4 at 5000
     /// calls against tier 3's 200), or at `opt=N` calls; `noinline` turns
-    /// its inlining off, `noosr` its on-stack replacement.
+    /// its inlining off, `noosr` its on-stack replacement. Chapter 18:
+    /// `nopasses` its check elimination, `noregs` its registers.
     pub opt: bool,
     pub opt_threshold: Option<u32>,
     pub inline: bool,
     pub osr: bool,
+    pub passes: bool,
+    pub registers: bool,
 }
 
 impl Default for JitOptions {
@@ -447,6 +450,8 @@ impl Default for JitOptions {
             opt_threshold: None,
             inline: true,
             osr: true,
+            passes: true,
+            registers: true,
         }
     }
 }
@@ -464,6 +469,8 @@ impl JitOptions {
                 None if what == "opt" => o.opt = true,
                 None if what == "noinline" => o.inline = false,
                 None if what == "noosr" => o.osr = false,
+                None if what == "nopasses" => o.passes = false,
+                None if what == "noregs" => o.registers = false,
                 None if what == "sync" => o.sync = true,
                 None if what == "perfmap" => o.perf_map = true,
                 None if what == "dump" => o.dump = true,
@@ -509,6 +516,8 @@ impl Vm {
         p.threshold = o.opt_threshold.unwrap_or(o.threshold.saturating_mul(25));
         p.inline = o.inline;
         p.osr = p.on && o.osr;
+        p.optimize = o.passes;
+        p.registers = o.registers;
     }
 
     /// The compiled code of `m`, 0 if it has none. Counts the call, and

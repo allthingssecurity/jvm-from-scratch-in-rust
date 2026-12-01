@@ -158,6 +158,8 @@ pub enum Sse {
     Mul = 0x59,
     Sub = 0x5c,
     Div = 0x5e,
+    /// `sqrtss/sqrtsd` (chapter 18's Math.sqrt).
+    Sqrt = 0x51,
 }
 
 /// Single (`ss`, prefix F3) or double (`sd`, prefix F2) precision.

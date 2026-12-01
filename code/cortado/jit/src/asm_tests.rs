@@ -388,6 +388,8 @@ const CASES: &[Case] = cases! {
         [0x0f, 0x57, 0xc0];
     "xorps xmm15, xmm15" => |a| a.xorps(X15, X15),
         [0x45, 0x0f, 0x57, 0xff];
+    "sqrtsd xmm1, xmm9" => |a| a.farith(Sse::Sqrt, Fp::D, X1, X9),
+        [0xf2, 0x41, 0x0f, 0x51, 0xc9];
 };
 
 #[test]

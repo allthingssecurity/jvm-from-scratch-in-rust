@@ -236,6 +236,24 @@ fn a_small_static_method_is_inlined() {
 }
 
 #[test]
+fn more_live_values_than_registers_spill() {
+    // Locals 1..=12 = x + k, all live at once, then summed.
+    let mut code = Vec::new();
+    for k in 1..=12u8 {
+        code.extend_from_slice(&[ILOAD_0, BIPUSH, k, IADD, ISTORE, k]);
+    }
+    code.extend_from_slice(&[ILOAD, 1]);
+    for k in 2..=12u8 {
+        code.extend_from_slice(&[ILOAD, k, IADD]);
+    }
+    code.push(IRETURN);
+    let mut env = one(&code, &[Ty::I], Ty::I, 13);
+    let c = compile_opt(&mut env, 0, Options::default()).unwrap();
+    assert!(c.spill_slots > 0);
+    assert_eq!(run(&mut env, 0, &[int(5)]), (DONE, int(12 * 5 + 78)));
+}
+
+#[test]
 fn doubles_in_a_loop() {
     // double s = 0; for (int i = 1; i <= n; i++) s += 1.0 / i;
     let code = [

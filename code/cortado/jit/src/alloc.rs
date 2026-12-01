@@ -3,8 +3,9 @@
 //! whole method. No register holds a value from one instruction to the
 //! next, so a call destroys nothing, and deoptimization and the
 //! collector find every value in memory. Chapter 18 replaces this with
-//! linear-scan register allocation; the code generator (emit.rs) takes
-//! either, through `Alloc`.
+//! linear-scan register allocation (lsra.rs; `-Xjit:opt,noregs` keeps
+//! this one); the code generator (emit.rs) takes either, through
+//! `Alloc`.
 //!
 //! The collector's map at every place the code calls out is then every
 //! slot that holds a reference. A slot holds its value from the
@@ -55,6 +56,42 @@ pub struct Alloc {
     /// Slots the prologue sets to 0 (null), so that an oop map may list
     /// them before their value is computed.
     pub zero: Vec<u16>,
+}
+
+/// Where each value went, for -Xtrace:ir (chapter 18).
+pub fn describe(f: &Func, al: &Alloc) -> String {
+    let (mut regs, mut slots) = (Vec::new(), Vec::new());
+    for &b in &al.order {
+        for &v in &f.blocks[b as usize].insts {
+            match al.at[v as usize] {
+                Where::Gpr(r) => {
+                    let name = format!("{r:?}").to_lowercase();
+                    regs.push(format!("v{v} {name}"));
+                }
+                Where::Xmm(x) => regs.push(format!("v{v} xmm{x}")),
+                Where::Slot(s) => slots.push(format!("v{v} {s}")),
+                Where::Nowhere => {}
+            }
+        }
+    }
+    let mut saved: Vec<(V, u16)> =
+        al.save.iter().map(|(v, s)| (*v, *s)).collect();
+    saved.sort_unstable();
+    let saved: Vec<String> =
+        saved.iter().map(|(v, s)| format!("v{v} {s}")).collect();
+    let none = |l: &[String]| {
+        if l.is_empty() {
+            "none".to_string()
+        } else {
+            l.join(", ")
+        }
+    };
+    format!(
+        "  registers: {}\n  stack slots: {}\n  save slots: {}\n",
+        none(&regs),
+        none(&slots),
+        none(&saved)
+    )
 }
 
 /// Whether the instruction `v` calls out: an `Op::Bin(Rem)` only for

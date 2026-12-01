@@ -118,6 +118,7 @@ pub struct OptCompiled {
     pub deps: Vec<u64>,
     pub notes: Vec<String>,
     pub ir: Option<String>,
+    pub stats: crate::passes::Stats,
     /// The slots values live in, above the method's locals.
     pub spill_slots: usize,
     pub osr_pc: Option<u32>,
@@ -245,9 +246,13 @@ pub fn generate(
     let mut max_out = 0;
     for &b in &al.order {
         for &v in &f.blocks[b as usize].insts {
-            if let Op::Call { args, .. } = f.op(v) {
-                let n: usize = args.iter().map(|x| f.ty(*x).slots()).sum();
-                max_out = max_out.max(n + 2);
+            match f.op(v) {
+                Op::Call { args, .. } => {
+                    let n: usize = args.iter().map(|x| f.ty(*x).slots()).sum();
+                    max_out = max_out.max(n + 2);
+                }
+                Op::Intrinsic(Intr::ArrayCopy, ..) => max_out = max_out.max(5),
+                _ => {}
             }
         }
     }
@@ -862,6 +867,7 @@ impl Gen<'_> {
                 self.a.load(D, d, mem(Rax, 0));
                 self.done_g(v, d);
             }
+            Op::Intrinsic(x, args, state) => self.intrinsic(v, x, &args, state),
             Op::Monitor { obj, enter, state } => {
                 let site = self.site(Some(v), state, SiteKind::Lock);
                 let l = self.stub(site, Some(BAIL));
@@ -1300,6 +1306,134 @@ impl Gen<'_> {
             self.a.load(width(ret), d, m);
             self.done_g(v, d);
         }
+    }
+
+    fn intrinsic(&mut self, v: V, x: Intr, args: &[V], s: Option<S>) {
+        match x {
+            Intr::MinI | Intr::MaxI | Intr::MinJ | Intr::MaxJ => {
+                let w = if matches!(x, Intr::MinI | Intr::MaxI) {
+                    D
+                } else {
+                    Q
+                };
+                let d = self.dst_g(v);
+                self.load_g(w, d, args[0]);
+                let rb = self.reg_g(w, args[1], Rcx);
+                self.a.alu_rr(Alu::Cmp, w, d, rb);
+                let c = if matches!(x, Intr::MinI | Intr::MinJ) {
+                    Cond::G
+                } else {
+                    Cond::L
+                };
+                self.a.cmov(c, w, d, rb);
+                self.done_g(v, d);
+            }
+            Intr::AbsI | Intr::AbsJ => {
+                // abs(MIN) is MIN, as Math.abs says.
+                let w = if x == Intr::AbsI { D } else { Q };
+                let d = self.dst_g(v);
+                self.load_g(w, d, args[0]);
+                self.a.mov_rr(w, Rcx, d);
+                self.a.shift_ri(
+                    Shift::Sar,
+                    w,
+                    Rcx,
+                    if w == D { 31 } else { 63 },
+                );
+                self.a.alu_rr(Alu::Xor, w, d, Rcx);
+                self.a.alu_rr(Alu::Sub, w, d, Rcx);
+                self.done_g(v, d);
+            }
+            Intr::AbsD => {
+                let xa = self.reg_x(Fp::D, args[0], X14);
+                self.a.mov_rx(Q, Rax, xa);
+                self.a.mov_ri(Q, Rcx, i64::MAX);
+                self.a.alu_rr(Alu::And, Q, Rax, Rcx);
+                let d = self.dst_x(v);
+                self.a.mov_xr(Q, d, Rax);
+                self.done_x(v, d);
+            }
+            Intr::Sqrt => {
+                let xa = self.reg_x(Fp::D, args[0], X14);
+                let d = self.dst_x(v);
+                self.a.farith(Sse::Sqrt, Fp::D, d, xa);
+                self.done_x(v, d);
+            }
+            Intr::BytesEqual => self.bytes_equal(v, args[0], args[1]),
+            Intr::ArrayCopy => {
+                let s = s.expect("arraycopy has a state");
+                let site = self.site(Some(v), s, SiteKind::Gc);
+                let l = self.stub(site, Some(BAIL));
+                for (k, &x) in args.iter().enumerate() {
+                    let m = self.frame(self.out + k);
+                    self.store_to(m, x);
+                }
+                self.save_live(v);
+                let tag = self.tag(site);
+                let at = [Arg::I(self.out as i64)];
+                self.call_helper(self.h.arraycopy, tag, &at);
+                self.restore_live(v);
+                self.a.test_rr(D, Rax, Rax);
+                self.a.jcc(Cond::Ne, l);
+            }
+        }
+    }
+
+    /// Two byte arrays, the same length and bytes: eight at a time, then
+    /// one at a time. Treated as a call, so every register is free.
+    fn bytes_equal(&mut self, v: V, x: V, y: V) {
+        self.save_live(v);
+        self.load_g(D, Rax, x);
+        self.load_g(D, Rdx, y);
+        self.a.mov_rr(D, Rsi, Rax);
+        self.a.mov_rr(D, Rdi, Rdx);
+        let (no, yes, l8, l1, end) = (
+            self.a.new_label(),
+            self.a.new_label(),
+            self.a.new_label(),
+            self.a.new_label(),
+            self.a.new_label(),
+        );
+        let a = &mut self.a;
+        a.lea(Rsi, mem_index(HEAP, Rsi, 1, 0));
+        a.lea(Rdi, mem_index(HEAP, Rdi, 1, 0));
+        a.load(D, Rcx, mem(Rsi, 8));
+        a.alu_rm(Alu::Cmp, D, Rcx, mem(Rdi, 8));
+        a.jcc(Cond::Ne, no);
+        a.alu_ri(Alu::Add, Q, Rsi, 12);
+        a.alu_ri(Alu::Add, Q, Rdi, 12);
+        a.bind(l8);
+        a.alu_ri(Alu::Cmp, D, Rcx, 8);
+        a.jcc(Cond::B, l1);
+        a.load(Q, Rax, mem(Rsi, 0));
+        a.alu_rm(Alu::Cmp, Q, Rax, mem(Rdi, 0));
+        a.jcc(Cond::Ne, no);
+        a.alu_ri(Alu::Add, Q, Rsi, 8);
+        a.alu_ri(Alu::Add, Q, Rdi, 8);
+        a.alu_ri(Alu::Sub, D, Rcx, 8);
+        a.jmp(l8);
+        a.bind(l1);
+        a.test_rr(D, Rcx, Rcx);
+        a.jcc(Cond::E, yes);
+        a.load_u8(Rax, mem(Rsi, 0));
+        a.load_u8(Rdx, mem(Rdi, 0));
+        a.alu_rr(Alu::Cmp, D, Rax, Rdx);
+        a.jcc(Cond::Ne, no);
+        a.alu_ri(Alu::Add, Q, Rsi, 1);
+        a.alu_ri(Alu::Add, Q, Rdi, 1);
+        a.alu_ri(Alu::Sub, D, Rcx, 1);
+        a.jmp(l1);
+        a.bind(yes);
+        a.mov_ri(D, Rax, 1);
+        a.jmp(end);
+        a.bind(no);
+        a.alu_rr(Alu::Xor, D, Rax, Rax);
+        a.bind(end);
+        a.mov_rr(D, R11, Rax);
+        self.restore_live(v);
+        let d = self.dst_g(v);
+        self.a.mov_rr(D, d, R11);
+        self.done_g(v, d);
     }
 
     // Terminators.

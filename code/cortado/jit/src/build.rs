@@ -1066,6 +1066,23 @@ impl<'e> Builder<'e> {
         let ret = inv.ret;
         let (target, dep, this) = match inv.target {
             Target::Unsupported => return Ok(self.leave(fr, st)),
+            // Chapter 18: a few instructions instead of a call.
+            Target::Intrinsic(x) => {
+                let state = match x {
+                    Intr::BytesEqual => {
+                        self.null_check(fr, args[0], st);
+                        self.null_check(fr, args[1], st);
+                        None
+                    }
+                    Intr::ArrayCopy => Some(st),
+                    _ => None,
+                };
+                let v = self.f.push(fr.cur, Op::Intrinsic(x, args, state), ret);
+                if ret != Ty::V {
+                    push(fr, v, ret);
+                }
+                return Ok(Flow::Next);
+            }
             Target::Static(t) => (t, None, false),
             Target::Special(t) => (t, None, true),
             Target::Virtual {
@@ -1329,7 +1346,9 @@ pub fn rewrite(op: &mut Op, r: impl Fn(&mut V)) {
         | Op::GetStatic { .. }
         | Op::New { .. }
         | Op::Poll(_) => {}
-        Op::Phi(v) | Op::Call { args: v, .. } => v.iter_mut().for_each(r),
+        Op::Phi(v) | Op::Call { args: v, .. } | Op::Intrinsic(_, v, _) => {
+            v.iter_mut().for_each(r)
+        }
         Op::Bin(_, a, b) | Op::Cmp3 { a, b, .. } => {
             r(a);
             r(b);

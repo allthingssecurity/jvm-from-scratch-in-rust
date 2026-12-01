@@ -236,6 +236,12 @@ extern "sysv64" fn monitor(ctx: *mut Ctx, _: u64, o: u64, enter: u64) -> u64 {
     vm.opt_monitor(o, enter)
 }
 
+extern "sysv64" fn arraycopy(ctx: *mut Ctx, _: u64, out: u64) -> u64 {
+    // SAFETY: compiled code passes the Ctx enter_compiled made.
+    let (vm, t) = unsafe { vm_and_thread(ctx) };
+    vm.opt_arraycopy(t, out)
+}
+
 /// The addresses of the helpers optimized code calls.
 pub(crate) fn opt_helpers() -> Helpers {
     Helpers {
@@ -247,5 +253,6 @@ pub(crate) fn opt_helpers() -> Helpers {
         may_store: may_store as *const () as usize,
         safepoint: safepoint as *const () as usize,
         monitor: monitor as *const () as usize,
+        arraycopy: arraycopy as *const () as usize,
     }
 }

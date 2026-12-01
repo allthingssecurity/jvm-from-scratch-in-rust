@@ -39,7 +39,7 @@ use crate::runtime::{Shared, Vm};
 use classfile::Constant as PoolConstant;
 use classfile::access;
 use classfile::descriptor::{self, FieldType};
-use jit::ir::{CallKind, MethodId, Ty};
+use jit::ir::{CallKind, Intr, MethodId, Ty};
 use jit::opt::{
     CallReq, Constant, Helpers, Invoke, Loc, MethodInfo, OptEnv, Options,
     SiteKind, Target,
@@ -121,6 +121,10 @@ pub(crate) struct Opt {
     pub inline: bool,
     /// `-Xjit:noosr` turns on-stack replacement off.
     pub osr: bool,
+    /// Chapter 18: `-Xjit:nopasses` turns off the check elimination,
+    /// `noregs` the register allocator (chapter 17's slots instead).
+    pub optimize: bool,
+    pub registers: bool,
     /// Every compilation, by its number; None while it is compiled, and
     /// for one that failed.
     codes: RwLock<Vec<Option<&'static OptCode>>>,
@@ -162,6 +166,27 @@ fn ty_of(t: &FieldType) -> Ty {
 
 fn u2(code: &[u8], at: usize) -> u16 {
     u16::from_be_bytes([code[at], code[at + 1]])
+}
+
+/// The methods the compiler replaces with its own code (chapter 18).
+fn intrinsic(m: MethodRef) -> Option<Intr> {
+    Some(
+        match (&*m.class_name, m.name.as_str(), m.descriptor.as_str()) {
+            ("java/lang/Math", "min", "(II)I") => Intr::MinI,
+            ("java/lang/Math", "max", "(II)I") => Intr::MaxI,
+            ("java/lang/Math", "abs", "(I)I") => Intr::AbsI,
+            ("java/lang/Math", "min", "(JJ)J") => Intr::MinJ,
+            ("java/lang/Math", "max", "(JJ)J") => Intr::MaxJ,
+            ("java/lang/Math", "abs", "(J)J") => Intr::AbsJ,
+            ("java/lang/Math", "abs", "(D)D") => Intr::AbsD,
+            ("java/lang/Math" | "java/lang/StrictMath", "sqrt", "(D)D") => {
+                Intr::Sqrt
+            }
+            ("java/lang/StringLatin1", "equals", "([B[B)Z") => Intr::BytesEqual,
+            ("java/lang/System", "arraycopy", _) => Intr::ArrayCopy,
+            _ => return None,
+        },
+    )
 }
 
 /// Whether `sub` is `sup` or a subclass of it.
@@ -301,6 +326,13 @@ impl OptEnv for VmOpt<'_> {
             (t, Target::Special(self.id(t)))
         } else {
             match *class.cache[index].get()? {
+                // Chapter 18: a few library methods are instructions.
+                Entry::Method(t)
+                    if opcode == op::INVOKESTATIC && intrinsic(t).is_some() =>
+                {
+                    let x = intrinsic(t).expect("an intrinsic");
+                    (t, Target::Intrinsic(x))
+                }
                 Entry::Method(t) if direct(t) => {
                     if opcode == op::INVOKESTATIC {
                         (t, Target::Static(self.id(t)))
@@ -498,6 +530,8 @@ pub(crate) fn compile_opt(
     let options = Options {
         osr_pc: osr.map(|p| p as usize),
         print_ir: shared.trace.ir,
+        optimize: o.optimize,
+        registers: o.registers,
         ..Options::default()
     };
     let mut env = VmOpt {
@@ -606,12 +640,22 @@ pub(crate) fn compile_opt(
     o.compiled.fetch_add(1, Relaxed);
     o.bytes.fetch_add(c.code.len(), Relaxed);
     crate::jit::perf_map(shared, entry, c.code.len(), m, " [opt]");
+    if shared.jit.dump {
+        // Chapter 18: -Xjit:dump writes optimized code too.
+        let name = format!(
+            "jit-dump/{id}-opt-{}.{}.bin",
+            m.class_name.replace('/', "."),
+            m.name.replace(['<', '>'], "_")
+        );
+        let _ = std::fs::create_dir_all("jit-dump");
+        let _ = std::fs::write(name, &c.code);
+    }
     if shared.trace.jit {
         let (calls, loops) = (j.calls.load(Relaxed), j.backedges.load(Relaxed));
         eprintln!(
             "[jit] {:8.3} {:5} opt {}::{}{} ({} bytes) after {calls} calls \
              and {loops} back edges: {} bytes of code in {} us, frame {} \
-             slots, {} sites",
+             slots, {} sites; checks removed: {} null, {} range",
             shared.jit.ms(start),
             id,
             m.class_name.replace('/', "."),
@@ -622,6 +666,8 @@ pub(crate) fn compile_opt(
             start.elapsed().as_micros(),
             c.frame_slots,
             c.sites.len(),
+            c.stats.null_checks,
+            c.stats.range_checks,
         );
         for n in &c.notes {
             eprintln!("[jit]   {n}");
@@ -1121,6 +1167,23 @@ impl Vm {
             return BAIL;
         }
         DONE
+    }
+
+    /// System.arraycopy from compiled code (chapter 18): its five
+    /// arguments are in the frame's slots from `out`. 1 sends it to the
+    /// interpreter, which throws with HotSpot's messages.
+    pub(crate) fn opt_arraycopy(&mut self, t: &mut Thread, out: u64) -> u64 {
+        let lp = t.frames.last().expect("the compiled frame").lp;
+        let a = |i: usize| t.stack[lp + out as usize + i];
+        let (src, sp, dst, dp, len) = (a(0), a(1), a(2), a(3), a(4));
+        let r = self.arraycopy(
+            src as Ref,
+            sp as u32 as i32,
+            dst as Ref,
+            dp as u32 as i32,
+            len as u32 as i32,
+        );
+        u64::from(r.is_err())
     }
 
     /// What `-Xtrace:jit` says about this tier at the end.

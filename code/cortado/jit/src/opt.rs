@@ -1,12 +1,13 @@
-//! The optimizing JIT (chapter 17): what it asks the VM, what it gives
-//! back, and the pipeline from bytecode to machine code.
+//! The optimizing JIT (chapters 17 and 18): what it asks the VM, what
+//! it gives back, and the pipeline from bytecode to machine code.
 //!
 //! ```text
 //! bytecode --build--> SSA graph, small methods inlined (build.rs)
-//!          --passes--> no unreachable blocks, no critical edges
-//!                      (passes.rs)
-//!          --alloc-->  a stack slot for every value (alloc.rs;
-//!                      chapter 18 allocates registers)
+//!          --passes--> no unreachable blocks or critical edges, fewer
+//!                      null and range checks, no dead code (passes.rs)
+//!          --lsra-->   a register or a stack slot for every value
+//!                      (lsra.rs, Poletto and Sarkar's linear scan;
+//!                      alloc.rs has chapter 17's slot for every value)
 //!          --emit-->   x86-64, with the metadata deoptimization and the
 //!                      collector need at each call and trap (emit.rs)
 //! ```
@@ -15,7 +16,7 @@
 //! methods, classes and constant pool entries reach it as numbers and
 //! the answers to `OptEnv`'s questions.
 use crate::Field;
-use crate::ir::{Func, MethodId, Ty};
+use crate::ir::{Func, Intr, MethodId, Ty};
 
 pub use crate::emit::{Loc, OptCompiled, ScopeFrame, Site, SiteKind};
 
@@ -64,6 +65,8 @@ pub enum Target {
         unique: Option<(MethodId, u64)>,
     },
     Interface,
+    /// A method the compiler replaces with its own code (chapter 18).
+    Intrinsic(Intr),
     /// Something compiled code leaves to the interpreter (a method
     /// handle intrinsic, a signature polymorphic call).
     Unsupported,
@@ -112,6 +115,8 @@ pub struct Helpers {
     pub safepoint: usize,
     /// `monitor(ctx, 0, obj, enter) -> 0 (done) or 1 (leave)`.
     pub monitor: usize,
+    /// `arraycopy(ctx, tag, args) -> 0 (done) or 1 (leave)` (chapter 18).
+    pub arraycopy: usize,
 }
 
 pub trait OptEnv {
@@ -149,6 +154,10 @@ pub struct Options {
     pub osr_pc: Option<usize>,
     /// Keep the IR's text (-Xtrace:ir).
     pub print_ir: bool,
+    /// Chapter 18: run the optimizations of passes.rs (off: the plain
+    /// graph), and allocate registers (off: chapter 17's slots).
+    pub optimize: bool,
+    pub registers: bool,
 }
 
 impl Default for Options {
@@ -159,6 +168,8 @@ impl Default for Options {
             inline_budget: 2000,
             osr_pc: None,
             print_ir: false,
+            optimize: true,
+            registers: true,
         }
     }
 }
@@ -170,12 +181,24 @@ pub fn compile_opt(
     o: Options,
 ) -> Result<OptCompiled, String> {
     let (mut f, b) = crate::build::Builder::new(env, o).build(m)?;
-    let notes = b.notes;
+    let (notes, nonnull) = (b.notes, b.nonnull);
     crate::passes::split_critical_edges(&mut f);
-    let ir = o.print_ir.then(|| f.print());
-    let alloc = crate::alloc::every_value_a_slot(&f);
+    let mut stats = crate::passes::Stats::default();
+    if o.optimize {
+        stats = crate::passes::optimize(&mut f, &nonnull);
+    }
+    let mut ir = o.print_ir.then(|| f.print());
+    let alloc = if o.registers {
+        crate::lsra::allocate(&f)
+    } else {
+        crate::alloc::every_value_a_slot(&f)
+    };
+    if let Some(text) = &mut ir {
+        text.push_str(&crate::alloc::describe(&f, &alloc));
+    }
     let mut out = crate::emit::generate(&f, &alloc, env)?;
     out.notes = notes;
+    out.stats = stats;
     out.ir = ir;
     out.deps = f.deps.clone();
     Ok(out)
@@ -187,7 +210,10 @@ pub fn build_only(
     m: MethodId,
     o: Options,
 ) -> Result<Func, String> {
-    let (mut f, _) = crate::build::Builder::new(env, o).build(m)?;
+    let (mut f, b) = crate::build::Builder::new(env, o).build(m)?;
     crate::passes::split_critical_edges(&mut f);
+    if o.optimize {
+        crate::passes::optimize(&mut f, &b.nonnull);
+    }
     Ok(f)
 }

@@ -155,6 +155,24 @@ impl Cmp {
     }
 }
 
+/// Methods the compiler knows better than their bytecode (chapter 18;
+/// HotSpot's vmIntrinsics.hpp): a few instructions instead of a call.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Intr {
+    MinI,
+    MaxI,
+    AbsI,
+    MinJ,
+    MaxJ,
+    AbsJ,
+    AbsD,
+    Sqrt,
+    /// StringLatin1.equals: two byte[] of the same length and bytes.
+    BytesEqual,
+    /// System.arraycopy.
+    ArrayCopy,
+}
+
 /// What a call names, as the builder found it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CallKind {
@@ -278,6 +296,8 @@ pub enum Op {
     },
     /// The reference in the word at `cell` (an ldc'd String or Class).
     LoadCell(u64),
+    /// An intrinsic (chapter 18), with a state if it may leave.
+    Intrinsic(Intr, Vec<V>, Option<S>),
     /// monitorenter or monitorexit of a non-null `obj`, through the VM;
     /// leaves if the lock is another thread's (the interpreter waits).
     Monitor {
@@ -495,7 +515,7 @@ impl Func {
             Op::CheckCast { obj, .. } | Op::InstanceOf { obj, .. } => {
                 vec![*obj]
             }
-            Op::Call { args, .. } => args.clone(),
+            Op::Call { args, .. } | Op::Intrinsic(_, args, _) => args.clone(),
             Op::Monitor { obj, .. } => vec![*obj],
             Op::Poll(_) => vec![],
         }
@@ -512,6 +532,7 @@ impl Func {
             | Op::CheckCast { state, .. }
             | Op::Call { state, .. }
             | Op::Monitor { state, .. } => Some(*state),
+            Op::Intrinsic(_, _, s) => *s,
             _ => None,
         }
     }
@@ -528,6 +549,7 @@ impl Func {
                 | Op::InstanceOf { .. }
                 | Op::Monitor { .. }
                 | Op::Bin(BinOp::Rem, ..)
+                | Op::Intrinsic(Intr::BytesEqual | Intr::ArrayCopy, ..)
         )
     }
 
@@ -549,6 +571,19 @@ impl Func {
                 | Op::LoadElem { .. }
                 | Op::LoadCell(_)
                 | Op::InstanceOf { .. }
+        ) || matches!(
+            op,
+            Op::Intrinsic(
+                Intr::MinI
+                    | Intr::MaxI
+                    | Intr::AbsI
+                    | Intr::MinJ
+                    | Intr::MaxJ
+                    | Intr::AbsJ
+                    | Intr::AbsD
+                    | Intr::Sqrt,
+                ..
+            )
         )
     }
 
@@ -733,6 +768,7 @@ impl Func {
                 format!("call {k} ({}){}", ops(args), st(state))
             }
             Op::LoadCell(c) => format!("loadcell {c:#x}"),
+            Op::Intrinsic(x, args, _) => format!("{x:?} ({})", ops(args)),
             Op::Monitor { obj, enter, state } => format!(
                 "monitor{} v{obj}{}",
                 if *enter { "enter" } else { "exit" },

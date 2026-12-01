@@ -20,7 +20,8 @@
 //!
 //! Chapter 17 adds the optimizing JIT beside it: an SSA graph built from
 //! bytecode with small methods inlined (`ir`, `build`, `passes`), a
-//! place for every value (`alloc`) and a code generator (`emit`) that
+//! place for every value (`alloc`; chapter 18's `lsra` puts values in
+//! registers) and a code generator (`emit`) that
 //! also describes, for every place the code may stop, the interpreter
 //! frames to rebuild and the references the collector must update.
 //! `opt` holds the pipeline and its interface to the VM.
@@ -34,6 +35,7 @@ pub mod compile;
 pub mod emit;
 pub mod flow;
 pub mod ir;
+pub mod lsra;
 mod op;
 pub mod opt;
 pub mod passes;
