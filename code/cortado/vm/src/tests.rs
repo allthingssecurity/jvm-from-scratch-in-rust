@@ -367,11 +367,12 @@ fn wide_locals_and_iinc() {
 #[test]
 fn what_is_missing_names_its_chapter() {
     let mut a = Asm::new();
-    // invokedynamic #1 0 0 (never resolved: the interpreter stops first)
-    a.static_method("f", "()V", 1, 0, &[0xba, 0, 1, 0, 0, 0xb1]);
+    // jsr 3: not allowed since class file version 51 (JVMS 4.9.1), and
+    // left to chapter 9's verifier, which refuses it.
+    a.static_method("f", "()V", 1, 0, &[0xa8, 0, 3, 0xb1]);
     let mut vm = a.vm("missing");
     let e = vm.call("T", "f", "()V", &[]).unwrap_err();
-    assert_eq!(e.kind, Kind::Unsupported("invokedynamic".into(), 11));
+    assert_eq!(e.kind, Kind::Unsupported("jsr".into(), 9));
 }
 
 #[test]
@@ -752,4 +753,29 @@ fn an_identity_hash_is_kept_in_the_mark_word() {
     assert_eq!(vm.identity_hash(a), h);
     assert_ne!(vm.identity_hash(b), h);
     assert_eq!(vm.heap.get::<u32>(a, crate::object::MARK), h as u32);
+}
+
+#[test]
+fn an_intrinsic_takes_the_slots_of_its_call_site() {
+    use crate::class::{Intrinsic, Method};
+    let mh = "java/lang/invoke/MethodHandle";
+    let mut vm = vm_of(&[&Asm::class(0x21, mh, "java/lang/Object", &[])], "mh");
+    let id = vm.load(mh).unwrap();
+    let c = vm.class(id).clone();
+    assert!(!vm.is_signature_polymorphic(id, "invokeBasic"));
+    // invokeBasic(MethodHandle, int, long) returns Object: this, 1, 2.
+    let d = "(IJ)Ljava/lang/Object;";
+    let basic = Method::intrinsic(&c, Intrinsic::InvokeBasic, "invokeBasic", d);
+    assert_eq!((basic.arg_slots, basic.ret_slots), (4, 1));
+    // linkToStatic(int, MemberName): static, so no `this`.
+    let d = "(ILjava/lang/invoke/MemberName;)V";
+    let link =
+        Method::intrinsic(&c, Intrinsic::LinkToStatic, "linkToStatic", d);
+    assert_eq!((link.arg_slots, link.ret_slots), (2, 0));
+    assert!(link.is_static() && link.hidden);
+    assert_eq!(
+        Intrinsic::of("linkToInterface"),
+        Some(Intrinsic::LinkToInterface)
+    );
+    assert_eq!(Intrinsic::of("invokeExact"), None);
 }

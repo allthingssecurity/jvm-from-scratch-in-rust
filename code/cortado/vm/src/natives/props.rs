@@ -62,6 +62,9 @@ impl Vm {
             s("sun.java.command", &p.command),
             s("sun.java.launcher", "SUN_STANDARD"),
         ]
+        .into_iter()
+        .chain(p.defines.iter().cloned())
+        .collect()
     }
 
     /// The value of a `static final int` with a ConstantValue: the

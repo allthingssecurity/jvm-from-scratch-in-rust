@@ -4,8 +4,8 @@
 //! chapter 7) exceptions, and (from chapter 8) class loaders, java.base
 //! from lib/modules, linking and initialization, and (from chapter 9) the
 //! verifier, and (from chapter 10) the boot of java.base: Strings, Class
-//! objects, the natives in Rust, real exceptions. `unsafe` code lives in
-//! `heap` only.
+//! objects, the natives in Rust, real exceptions, and (from chapter 11)
+//! invokedynamic and method handles. `unsafe` code lives in `heap` only.
 #![deny(unsafe_code)]
 
 mod abort;
@@ -17,6 +17,7 @@ mod exception;
 mod heap;
 mod init;
 mod interp;
+mod invoke;
 mod link;
 mod loader;
 mod memory;

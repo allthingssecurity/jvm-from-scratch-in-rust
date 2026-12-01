@@ -10,7 +10,8 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
     let f: Native = match (class, name, desc) {
         // JVM_GetCallerClass: the innermost frame is the caller-sensitive
         // method that asked; its caller is the answer, passing over
-        // Method.invoke and the reflection machinery's own frames.
+        // Method.invoke, the reflection machinery's own frames, and hidden
+        // ones (LambdaForms).
         (
             "jdk/internal/reflect/Reflection",
             "getCallerClass",
@@ -20,6 +21,7 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
                 let c = &*f.method.class_name;
                 !(c == "java/lang/reflect/Method" && f.method.name == "invoke")
                     && !c.starts_with("jdk/internal/reflect/")
+                    && !f.method.hidden
             });
             match caller {
                 Some(f) => Ok(reference(vm.mirror(f.method.class)?)),
@@ -32,6 +34,16 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
                 Ok(int(c.map_or(0x411, |c| i32::from(vm.classes[c].access()))))
             }
         }
+        // JVMS 5.4.4's nestmate test, which method handle lookups ask
+        // for private members.
+        ("jdk/internal/reflect/Reflection", "areNestMates", _) => |vm, _, a| {
+            let (x, y) =
+                (vm.class_of_mirror(r(a[0])), vm.class_of_mirror(r(a[1])));
+            let (Some(x), Some(y)) = (x, y) else {
+                return Ok(0);
+            };
+            Ok(u64::from(x == y || vm.nest_host(x) == vm.nest_host(y)))
+        },
         ("java/lang/reflect/Array", "newArray", _) => |vm, _, a| {
             let (m, n) = (r(a[0]), a[1] as i32);
             let name = match vm.class_of_mirror(m) {

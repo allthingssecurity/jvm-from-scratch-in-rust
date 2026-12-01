@@ -171,6 +171,10 @@ pub struct Class {
     /// Its java.lang.Class object, made the first time it is asked for
     /// (mirror.rs); 0 until then.
     pub(crate) mirror: Cell<Ref>,
+    /// For a hidden class (JEP 371), the name its own class file gives
+    /// it: its constant pool refers to itself by that name, which no
+    /// class loader knows (loader.rs).
+    pub hidden: Option<String>,
     /// What made its initialization fail: an ExceptionInInitializerError
     /// that every later NoClassDefFoundError gives as its cause, as
     /// HotSpot's initialization error table does (0 for none).
@@ -234,8 +238,12 @@ pub(crate) enum Entry {
     Class(ClassId),
     Field(FieldRef),
     /// What `ldc` pushes for a String or Class constant: the interned
-    /// String, the Class object.
+    /// String, the Class object; for a MethodType, MethodHandle or
+    /// dynamic constant, the object the JDK made (invoke.rs).
     Ref(Ref),
+    /// invokevirtual of MethodHandle.invokeExact and its kind: the
+    /// invoker the JDK linked the call to, and its appendix.
+    Linked(crate::invoke::Linked),
 }
 
 /// A resolved field: where it is and what it holds. For a static field,
@@ -280,6 +288,48 @@ pub struct Method {
     /// IncompatibleClassChangeError a call throws. (HotSpot makes the
     /// same kind of method and calls it an overpass.)
     pub conflict: Option<String>,
+    /// For one of MethodHandle's signature polymorphic intrinsics
+    /// (invokeBasic, linkToStatic...): which one. The VM makes such a
+    /// method for each descriptor a call site uses (invoke.rs).
+    pub(crate) intrinsic: Option<Intrinsic>,
+    /// Left out of stack traces, as HotSpot leaves out methods marked
+    /// `@Hidden` in java.base and the methods of hidden classes (its
+    /// ShowHiddenFrames is off).
+    pub hidden: bool,
+    /// Marked `@CallerSensitive`: the method handle code treats it
+    /// specially (MemberName's CALLER_SENSITIVE flag).
+    pub caller_sensitive: bool,
+}
+
+/// MethodHandle's signature polymorphic methods that the VM implements
+/// itself (JVMS 2.9.3; vmIntrinsics.hpp's _invokeBasic .. _linkToNative).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Intrinsic {
+    InvokeBasic,
+    LinkToVirtual,
+    LinkToStatic,
+    LinkToSpecial,
+    LinkToInterface,
+    LinkToNative,
+}
+
+impl Intrinsic {
+    pub fn of(name: &str) -> Option<Intrinsic> {
+        Some(match name {
+            "invokeBasic" => Intrinsic::InvokeBasic,
+            "linkToVirtual" => Intrinsic::LinkToVirtual,
+            "linkToStatic" => Intrinsic::LinkToStatic,
+            "linkToSpecial" => Intrinsic::LinkToSpecial,
+            "linkToInterface" => Intrinsic::LinkToInterface,
+            "linkToNative" => Intrinsic::LinkToNative,
+            _ => return None,
+        })
+    }
+
+    /// invokeBasic is an instance method; the linkTo* are static.
+    pub fn is_static(self) -> bool {
+        self != Intrinsic::InvokeBasic
+    }
 }
 
 impl Method {
@@ -334,6 +384,48 @@ impl Method {
             lines: Box::default(),
             locals: Box::default(),
             conflict: Some(msg),
+            intrinsic: None,
+            hidden: false,
+            caller_sensitive: false,
+        }
+    }
+
+    /// The method a call of intrinsic `kind` with descriptor `desc`
+    /// links to (HotSpot's SystemDictionary::find_method_handle_intrinsic):
+    /// no code, just a name, a descriptor and what to do.
+    pub fn intrinsic(
+        mh: &Class,
+        kind: Intrinsic,
+        name: &str,
+        desc: &str,
+    ) -> Method {
+        let d = descriptor::method(desc);
+        let this = usize::from(!kind.is_static());
+        let mut access = access::FINAL | access::NATIVE | 0x80; // VARARGS
+        if kind.is_static() {
+            access |= access::STATIC;
+        }
+        Method {
+            class: mh.id,
+            loader: mh.loader,
+            class_name: mh.name.as_str().into(),
+            name: name.to_string(),
+            descriptor: desc.to_string(),
+            access,
+            max_stack: 0,
+            max_locals: 0,
+            code: Box::default(),
+            arg_slots: d.as_ref().map_or(0, |d| d.param_slots()) + this,
+            ret_slots: d.and_then(|d| d.ret).map_or(0, |t| t.slots()),
+            native: None,
+            native_used: Cell::new(false),
+            handlers: Box::default(),
+            lines: Box::default(),
+            locals: Box::default(),
+            conflict: None,
+            intrinsic: Some(kind),
+            hidden: true,
+            caller_sensitive: false,
         }
     }
 
@@ -430,9 +522,30 @@ impl Class {
             array: None,
             state: Cell::new(State::Loaded),
             mirror: Cell::new(0),
+            hidden: None,
             init_error: Cell::new(0),
             cache,
         })
+    }
+
+    /// Makes a class just built from its file hidden (JEP 371): it is
+    /// named `name`, which no class file can spell, keeps the name its
+    /// file gives it for its own constant pool, and its methods leave no
+    /// frames in stack traces.
+    pub fn into_hidden(mut self, name: String) -> Class {
+        let original = std::mem::replace(&mut self.name, name);
+        let class_name: Rc<str> = self.name.as_str().into();
+        self.methods = std::mem::take(&mut self.methods)
+            .into_iter()
+            .map(|m| {
+                let mut m = Rc::try_unwrap(m).ok().expect("a new method");
+                m.class_name = class_name.clone();
+                m.hidden = true;
+                Rc::new(m)
+            })
+            .collect();
+        self.hidden = Some(original);
+        self
     }
 
     /// An array class (JVMS 5.3.3): no file, no fields, no initializer.
@@ -470,9 +583,16 @@ impl Class {
             array: Some(array),
             state: Cell::new(State::Initialized),
             mirror: Cell::new(0),
+            hidden: None,
             init_error: Cell::new(0),
             cache: Box::default(),
         }
+    }
+
+    /// The name its class file gives it: its name, except for a hidden
+    /// class.
+    pub fn file_name(&self) -> &str {
+        self.hidden.as_deref().unwrap_or(&self.name)
     }
 
     /// Its vtable; empty until it is linked.
@@ -758,6 +878,20 @@ fn method(
     } else {
         None
     };
+    // HotSpot honours these annotations only in privileged code: the
+    // boot loader's classes (ClassFileParser::AnnotationCollector).
+    let annotated = |what: &str| {
+        loader == Loader::Boot
+            && m.attributes.iter().any(|a| match a {
+                Attribute::RuntimeVisibleAnnotations(v) => {
+                    v.iter().any(|x| file.pool.utf8(x.type_index) == Some(what))
+                }
+                _ => false,
+            })
+    };
+    let hidden = annotated("Ljdk/internal/vm/annotation/Hidden;")
+        || annotated("Ljava/lang/invoke/LambdaForm$Hidden;");
+    let caller_sensitive = annotated("Ljdk/internal/reflect/CallerSensitive;");
     Ok(Method {
         class,
         loader,
@@ -776,5 +910,8 @@ fn method(
         lines: lines.unwrap_or_default(),
         locals: locals.unwrap_or_default(),
         conflict: None,
+        intrinsic: None,
+        hidden,
+        caller_sensitive,
     })
 }

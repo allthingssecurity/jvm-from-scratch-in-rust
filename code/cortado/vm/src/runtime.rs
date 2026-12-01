@@ -47,6 +47,9 @@ pub struct Trace {
     /// `-Xtrace:threads`: threads the program starts (and cortado does
     /// not run before chapter 15).
     pub threads: bool,
+    /// `-Xtrace:indy`: call sites and dynamic constants as they are
+    /// linked, like `-Xlog:methodhandles+indy`.
+    pub indy: bool,
 }
 
 impl Trace {
@@ -67,6 +70,7 @@ impl Trace {
                 "natives" => t.natives = true,
                 "startuptime" => t.startup = true,
                 "threads" => t.threads = true,
+                "indy" => t.indy = true,
                 _ => return None,
             }
         }
@@ -149,6 +153,24 @@ pub struct Vm {
     pub(crate) props: Props,
     /// The natives called so far, in the order of their first call.
     pub(crate) natives_called: usize,
+    /// The method handle intrinsics made so far, one per kind and
+    /// descriptor, and where each is (invoke.rs).
+    pub(crate) intrinsics: Vec<Rc<Method>>,
+    pub(crate) intrinsic_index:
+        HashMap<(crate::class::Intrinsic, String), usize>,
+    /// How often each intrinsic ran, for `-Xtrace:indy`.
+    pub(crate) intrinsic_calls: [u64; 6],
+    /// ResolvedMethodName objects, one per method, by vmtarget.
+    pub(crate) resolved_names: HashMap<i64, Ref>,
+    /// The hidden class being verified, under the name its class file
+    /// gives it (verify.rs).
+    pub(crate) verifying_hidden: Option<(String, ClassId)>,
+    /// Links that failed, by class and constant pool index or by method
+    /// and pc, and how (JVMS 5.4.3).
+    pub(crate) resolution_errors:
+        HashMap<(usize, usize), crate::invoke::LinkError>,
+    /// Linked invokedynamic call sites, by method and pc.
+    pub(crate) call_sites: HashMap<(usize, usize), crate::invoke::Linked>,
 }
 
 /// The facts about this run that the JDK reads as system properties.
@@ -158,6 +180,8 @@ pub struct Props {
     pub class_path: String,
     /// The main class and its arguments, as `sun.java.command`.
     pub command: String,
+    /// `-Dname=value` options, in order.
+    pub defines: Vec<(String, String)>,
 }
 
 /// What a full heap throws, with HotSpot's message.
@@ -195,6 +219,13 @@ impl Vm {
             hash_state: [0x1234_5678, 842502087, 0x8767, 273326509],
             props: Props::default(),
             natives_called: 0,
+            intrinsics: Vec::new(),
+            intrinsic_index: HashMap::new(),
+            intrinsic_calls: [0; 6],
+            resolved_names: HashMap::new(),
+            call_sites: HashMap::new(),
+            resolution_errors: HashMap::new(),
+            verifying_hidden: None,
         }
     }
 
@@ -259,7 +290,7 @@ impl Vm {
         };
         // JVMS 5.4.3.1: with the defining loader of the class that
         // refers to it.
-        let id = self.load_with(from.loader, name)?;
+        let id = self.load_from(from, name)?;
         self.check_class_access(from, id)?;
         let _ = from.cache[usize::from(index)].set(Entry::Class(id));
         Ok(id)
@@ -292,7 +323,7 @@ impl Vm {
             let e = format!("constant pool index {index} is not a Fieldref");
             return Err(Abort::exception("java.lang.VerifyError", e));
         };
-        let id = self.load_with(from.loader, class)?;
+        let id = self.load_from(from, class)?;
         let (owner, f) = self.find_field(id, name, desc).ok_or_else(|| {
             let e = "java.lang.NoSuchFieldError";
             Abort::exception(e, name.to_string())

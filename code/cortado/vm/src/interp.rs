@@ -51,6 +51,12 @@ impl Thread {
     }
 }
 
+/// What an instruction needs done, with Java code, before it runs.
+enum Pending {
+    Init(ClassId),
+    Link,
+}
+
 /// The running frame's registers: the stack, the operand stack pointer
 /// and the locals pointer. One value of every type fits a slot; a long
 /// or double takes two (JVMS 2.6.1, 2.6.2) and its value sits in the
@@ -163,14 +169,21 @@ impl Vm {
         base_frames: usize,
     ) -> Result<u64, Abort> {
         let base = base_frames;
-        // A class the last instruction needs initialized (init! below).
-        let mut pending: Option<ClassId> = None;
+        // What the last instruction needs done before it can run: a class
+        // initialized (init! below), or a call site or constant linked
+        // by Java code (link! below). Both run Java code on this thread,
+        // so they happen here, outside the instruction.
+        let mut pending: Option<Pending> = None;
         'frames: loop {
-            if let Some(id) = pending.take() {
+            if let Some(p) = pending.take() {
                 // JVMS 5.5. When it returns, the class is initialized (or
                 // being initialized by this thread) and the instruction
                 // runs again; if it fails, the instruction throws.
-                if let Err(e) = self.initialize(t, id) {
+                let done = match p {
+                    Pending::Init(id) => self.initialize(t, id),
+                    Pending::Link => self.link_here(t),
+                };
+                if let Err(e) = done {
                     self.throw(t, e, base)?;
                 }
                 continue 'frames;
@@ -230,7 +243,20 @@ impl Vm {
             // instruction is `$len` bytes long.
             macro_rules! invoke {
                 ($callee:expr, $len:expr) => {{
-                    let callee: Rc<Method> = $callee;
+                    let mut callee: Rc<Method> = $callee;
+                    // A method handle intrinsic is not a method to run: it
+                    // names, from its arguments, the method to run (and
+                    // drops a trailing MemberName). invoke.rs.
+                    while let Some(kind) = callee.intrinsic {
+                        let base = r.sp - callee.arg_slots;
+                        let args = &r.s[base..r.sp];
+                        let (target, pop) =
+                            check!(self.select_intrinsic(kind, args));
+                        if pop {
+                            r.sp -= 1;
+                        }
+                        callee = target;
+                    }
                     if self.trace.call {
                         let indent = 2 * t.frames.len();
                         eprintln!(
@@ -307,10 +333,21 @@ impl Vm {
                         let f = t.frames.last_mut().expect("frame");
                         f.pc = pc;
                         f.sp = r.sp;
-                        pending = Some($id);
+                        pending = Some(Pending::Init($id));
                         continue 'frames;
                     }
                 };
+            }
+            // JVMS 5.4.3.5, 5.4.3.6: this instruction needs a call site or
+            // a constant linked first (link_here), then runs again.
+            macro_rules! link {
+                () => {{
+                    let f = t.frames.last_mut().expect("frame");
+                    f.pc = pc;
+                    f.sp = r.sp;
+                    pending = Some(Pending::Link);
+                    continue 'frames;
+                }};
             }
             // Whether a resolved static member may be cached: only once its
             // class is initialized, so that the next use checks again until
@@ -400,9 +437,38 @@ impl Vm {
                                     };
                                 r.push(u64::from(v));
                             }
-                            _ => fail!(Abort::unsupported(
-                                "ldc of a method handle or dynamic constant",
-                                11
+                            // JVMS 5.4.3.5 and 5.4.3.6: a MethodType, a
+                            // MethodHandle, or a dynamically-computed
+                            // constant, linked by Java code the first time.
+                            Some(Constant::MethodType { .. })
+                            | Some(Constant::MethodHandle { .. }) => {
+                                match cls.cache[usize::from(index)].get() {
+                                    Some(Entry::Ref(v)) => {
+                                        r.push(u64::from(*v))
+                                    }
+                                    _ => link!(),
+                                }
+                            }
+                            Some(Constant::Dynamic {
+                                name_and_type, ..
+                            }) => {
+                                let Some(Entry::Ref(v)) =
+                                    cls.cache[usize::from(index)].get()
+                                else {
+                                    link!()
+                                };
+                                let desc = cls
+                                    .pool()
+                                    .name_and_type(*name_and_type)
+                                    .map_or("", |(_, d)| d);
+                                match self.constant_value(desc, *v) {
+                                    (x, 2) => r.push2(x),
+                                    (x, _) => r.push(x),
+                                }
+                            }
+                            _ => fail!(Abort::exception(
+                                "java.lang.VerifyError",
+                                format!("ldc of constant pool index {index}")
                             )),
                         }
                         pc += len;
@@ -863,9 +929,24 @@ impl Vm {
                         let index = u2(code, pc + 1);
                         let slot = &cls.cache[usize::from(index)];
                         if slot.get().is_none() {
+                            // MethodHandle.invokeExact and its kind: the
+                            // JDK links the call (JVMS 6.5 invokevirtual,
+                            // signature polymorphic methods).
+                            let generic = opcode == op::INVOKEVIRTUAL
+                                && check!(self.is_generic_invoker(&cls, index));
+                            if generic {
+                                link!();
+                            }
                             check!(self.resolve_virtual(&cls, index, opcode));
                         }
                         let entry = slot.get().expect("resolved");
+                        if let Entry::Linked(l) = entry {
+                            // The invoker takes the call's arguments and
+                            // then the appendix (a MethodType here).
+                            let l = l.clone();
+                            r.push(u64::from(l.appendix));
+                            invoke!(l.invoker, 3)
+                        }
                         let (Entry::Method(mr)
                         | Entry::Virtual(mr, _)
                         | Entry::Interface(mr, ..)) = entry
@@ -929,6 +1010,20 @@ impl Vm {
                             fail!(e);
                         }
                         invoke!(callee, 3)
+                    }
+
+                    // JVMS 6.5 invokedynamic: each instruction is a call
+                    // site of its own, linked once by its bootstrap
+                    // method; then a call of the invoker the JDK chose,
+                    // with the appendix after the arguments.
+                    op::INVOKEDYNAMIC => {
+                        let key = (Rc::as_ptr(&m) as usize, pc);
+                        let Some(l) = self.call_sites.get(&key) else {
+                            link!()
+                        };
+                        let l = l.clone();
+                        r.push(u64::from(l.appendix));
+                        invoke!(l.invoker, 5)
                     }
 
                     // Objects.
@@ -1198,7 +1293,10 @@ impl Vm {
                     _ => {
                         let name =
                             mnemonic(opcode).unwrap_or("an unknown opcode");
-                        fail!(Abort::unsupported(name, chapter_of(opcode)))
+                        // jsr and ret, the only ones left: not allowed in
+                        // class files since version 51 (JVMS 4.9.1); chapter
+                        // 9's verifier refuses them.
+                        fail!(Abort::unsupported(name, 9))
                     }
                 }
             }
@@ -1314,6 +1412,87 @@ impl Vm {
         ))
     }
 
+    /// Links what the instruction at the top frame's pc needs: its call
+    /// site (invokedynamic), its invoker (invokevirtual of a signature
+    /// polymorphic method), or its constant (ldc). The result is cached
+    /// where the instruction looks for it, and it runs again.
+    fn link_here(&mut self, t: &mut Thread) -> Result<(), Abort> {
+        let f = t.frames.last().expect("a frame");
+        let (m, cls, pc) = (f.method.clone(), f.class.clone(), f.pc);
+        // JVMS 5.4.3: once linking failed, every later attempt fails with
+        // the same error; HotSpot keeps its class, message and cause
+        // (SystemDictionary::add_resolution_error) and throws a new one.
+        let key = match m.code[pc] {
+            op::INVOKEDYNAMIC => (Rc::as_ptr(&m) as usize, pc),
+            op::LDC => (cls.id, usize::from(m.code[pc + 1])),
+            _ => (cls.id, usize::from(u2(&m.code, pc + 1))),
+        };
+        if let Some(e) = self.resolution_errors.get(&key).cloned() {
+            return Err(self.resolution_error(t, &e));
+        }
+        let r = self.link_instruction(t, &m, &cls, pc);
+        if let Err(Abort {
+            kind: crate::abort::Kind::Thrown(ex),
+            ..
+        }) = &r
+            && let Some(e) = self.linkage_error(*ex)
+        {
+            self.resolution_errors.insert(key, e);
+        }
+        r
+    }
+
+    fn link_instruction(
+        &mut self,
+        t: &mut Thread,
+        m: &Rc<Method>,
+        cls: &Rc<Class>,
+        pc: usize,
+    ) -> Result<(), Abort> {
+        let code = &m.code;
+        let (m, cls) = (m.clone(), cls.clone());
+        match code[pc] {
+            op::INVOKEDYNAMIC => {
+                let l = self.link_call_site(t, &cls, u2(code, pc + 1))?;
+                self.call_sites.insert((Rc::as_ptr(&m) as usize, pc), l);
+            }
+            op::INVOKEVIRTUAL => {
+                let index = u2(code, pc + 1);
+                let l = self.link_handle_call(t, &cls, index)?;
+                let _ = cls.cache[usize::from(index)].set(Entry::Linked(l));
+            }
+            op::LDC => {
+                self.resolve_constant(t, &cls, u16::from(code[pc + 1]))?;
+            }
+            _ => {
+                self.resolve_constant(t, &cls, u2(code, pc + 1))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether the Methodref at `index` names a signature polymorphic
+    /// method that the JDK links (invokeExact, invoke, VarHandle's), as
+    /// opposed to an intrinsic or an ordinary method.
+    fn is_generic_invoker(
+        &mut self,
+        cls: &Class,
+        index: u16,
+    ) -> Result<bool, Abort> {
+        let Some((class, name, _)) = cls.member_ref(index) else {
+            return Ok(false);
+        };
+        if class != crate::invoke::MH && class != crate::invoke::VH {
+            return Ok(false);
+        }
+        if crate::class::Intrinsic::of(name).is_some() {
+            return Ok(false);
+        }
+        let name = name.to_string();
+        let id = self.load_from(cls, class)?;
+        Ok(self.is_signature_polymorphic(id, &name))
+    }
+
     /// Runs native method `m`. JVMS 5.6: a native method with no
     /// implementation to bind to throws UnsatisfiedLinkError when it is
     /// called. For java.base's natives that would be cortado's fault, not
@@ -1424,7 +1603,10 @@ pub(crate) fn with_stack(mut e: Abort, t: &Thread) -> Abort {
 /// two more bytes (JVMS 6.5: a count and a zero).
 #[inline(always)]
 fn invoke_len(opcode: u8) -> usize {
-    if opcode == op::INVOKEINTERFACE { 5 } else { 3 }
+    match opcode {
+        op::INVOKEINTERFACE | op::INVOKEDYNAMIC => 5,
+        _ => 3,
+    }
 }
 
 /// JVMS 6.5 invokeinterface: the class of `this` must implement the
@@ -1443,14 +1625,4 @@ fn not_implemented(c: &Class, iface: &Class) -> Abort {
 /// time getMessage() asks (exception.rs, npe.rs), as HotSpot does.
 fn null_pointer(_cls: &Class, _m: &Method, _pc: usize) -> Abort {
     Abort::exception("java.lang.NullPointerException", "")
-}
-
-/// The chapter that implements an instruction cortado leaves out.
-fn chapter_of(opcode: u8) -> u32 {
-    match opcode {
-        op::INVOKEDYNAMIC => 11,
-        // jsr and ret: not allowed in class files since version 51
-        // (JVMS 4.9.1); the verifier rejects them.
-        _ => 9,
-    }
 }

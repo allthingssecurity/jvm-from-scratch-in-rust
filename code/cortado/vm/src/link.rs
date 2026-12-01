@@ -189,8 +189,13 @@ impl Vm {
             return Err(Abort::exception("java.lang.VerifyError", e));
         };
         let sig = || java_signature(class, name, desc);
-        let id = self.load_with(from.loader, class)?;
+        let id = self.load_from(from, class)?;
         self.check_class_access(from, id)?;
+        // JVMS 5.4.3.3 step 2: a signature polymorphic method matches any
+        // descriptor; the intrinsics among them are the VM's (invoke.rs).
+        if let Some(m) = self.polymorphic_intrinsic(id, name, desc) {
+            return Ok((m, id));
+        }
         let c = self.classes[id].clone();
         let tag_is_interface = from.is_interface_ref(index);
         let found = if c.is_interface() {
@@ -254,7 +259,7 @@ impl Vm {
     /// The end of method lookup in JVMS 5.4.3.3 and 5.4.3.4: the one
     /// non-abstract maximally-specific method, else any superinterface
     /// method that is neither private nor static.
-    fn in_superinterfaces(
+    pub(crate) fn in_superinterfaces(
         &self,
         c: &Class,
         name: &str,
@@ -300,7 +305,9 @@ impl Vm {
         // selected through the vtable, as invokevirtual selects it
         // (HotSpot's interpreter does the same, invokevirtual_helper).
         let object_method = !self.classes[m.class].is_interface();
-        let entry = if opcode == op::INVOKEINTERFACE && !object_method {
+        let entry = if m.intrinsic.is_some() {
+            Entry::Method(m)
+        } else if opcode == op::INVOKEINTERFACE && !object_method {
             let i = &self.classes[m.class];
             let at = i.itable_methods().position(|x| Rc::ptr_eq(x, &m));
             Entry::Interface(m, id, at)

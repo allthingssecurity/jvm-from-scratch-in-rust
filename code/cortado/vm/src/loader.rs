@@ -17,6 +17,14 @@ fn icce(msg: String) -> Abort {
     Abort::exception("java.lang.IncompatibleClassChangeError", msg)
 }
 
+/// The class file in `bytes`, or the ClassFormatError it is.
+fn parse(bytes: &[u8], name: &str) -> Result<ClassFile, Abort> {
+    ClassFile::parse(bytes).map_err(|e| {
+        let msg = format!("{e} in class file {name}");
+        Abort::exception("java.lang.ClassFormatError", msg)
+    })
+}
+
 fn not_found(name: &str) -> Abort {
     let n = name.replace('/', ".");
     Abort::exception("java.lang.NoClassDefFoundError", n)
@@ -78,10 +86,7 @@ impl Vm {
         bytes: &[u8],
         source: &str,
     ) -> Result<ClassId, Abort> {
-        let file = ClassFile::parse(bytes).map_err(|e| {
-            let msg = format!("{e} in class file {name}");
-            Abort::exception("java.lang.ClassFormatError", msg)
-        })?;
+        let file = parse(bytes, name)?;
         if file.name() != name {
             let msg = format!("{name} (wrong name: {})", file.name());
             return Err(Abort::exception(
@@ -97,7 +102,19 @@ impl Vm {
         self.loading.push(key);
         let supers = self.load_supers(loader, &file);
         self.loading.pop();
-        let (super_class, interfaces) = supers?;
+        let class = self.make_class(loader, file, supers?)?;
+        self.by_name.insert((loader, name.to_string()), class.id);
+        Ok(self.add_class(class, source))
+    }
+
+    /// The class of a parsed file whose supers are loaded.
+    fn make_class(
+        &mut self,
+        loader: Loader,
+        file: ClassFile,
+        supers: (Option<ClassId>, Vec<ClassId>),
+    ) -> Result<Class, Abort> {
+        let (super_class, interfaces) = supers;
         self.check_final(&file, loader, super_class)?;
         let mut all = match super_class {
             Some(s) => self.classes[s].all_interfaces.clone(),
@@ -115,17 +132,83 @@ impl Vm {
             super_class.map_or(object::HEADER, |s| self.classes[s].fields_end);
         let id = self.classes.len();
         let supers = (super_class, interfaces, all);
-        let class = Class::new(id, file, loader, supers, super_end)?;
+        Class::new(id, file, loader, supers, super_end)
+    }
+
+    fn add_class(&mut self, class: Class, source: &str) -> ClassId {
+        let id = class.id;
         if self.trace.class {
-            let n = name.replace('/', ".");
+            let n = class.name.replace('/', ".").replace('+', "/");
             eprintln!("[class,load] {n} source: {source}");
         }
-        self.by_name.insert((loader, name.to_string()), id);
         self.classes.push(Rc::new(class));
         if self.trace.layout {
             self.print_layout(id);
         }
-        Ok(id)
+        id
+    }
+
+    /// A hidden class (JEP 371), as Lookup.defineHiddenClass asks for it
+    /// through ClassLoader.defineClass0 (HotSpot's
+    /// jvm_lookup_define_class): defined by the loader of the lookup
+    /// class, in no loader's table, so no name finds it, and named
+    /// `Name/0x...` after its index. A nestmate joins the lookup class's
+    /// nest, which lets it call the private methods javac makes for
+    /// lambda bodies. Inside the VM the name is `Name+0x...`, as in
+    /// HotSpot, so that the package is still the part before the last
+    /// slash.
+    pub(crate) fn define_hidden(
+        &mut self,
+        lookup: ClassId,
+        bytes: &[u8],
+        nestmate: bool,
+    ) -> Result<ClassId, Abort> {
+        let loader = self.classes[lookup].loader;
+        let file = parse(bytes, "a hidden class")?;
+        let supers = self.load_supers(loader, &file)?;
+        let original = file.name().to_string();
+        let class = self.make_class(loader, file, supers)?;
+        let name = format!("{original}+0x{:016x}", class.id);
+        let class = class.into_hidden(name);
+        let source = if nestmate {
+            let host = self.nest_host(lookup);
+            let _ = class.nest_host.set((host, None));
+            self.classes[host].name.replace('/', ".")
+        } else {
+            "__JVM_LookupDefineClass__".to_string()
+        };
+        Ok(self.add_class(class, &source))
+    }
+
+    /// Lookup.defineClass: an ordinary class, defined by the lookup
+    /// class's loader.
+    pub(crate) fn define_by_lookup(
+        &mut self,
+        lookup: ClassId,
+        name: &str,
+        bytes: &[u8],
+    ) -> Result<ClassId, Abort> {
+        let loader = self.classes[lookup].loader;
+        if self.by_name.contains_key(&(loader, name.to_string())) {
+            let n = name.replace('/', ".");
+            let e = format!("duplicate class definition: {n}");
+            return Err(Abort::exception("java.lang.LinkageError", e));
+        }
+        self.define(loader, name, bytes, "__JVM_LookupDefineClass__")
+    }
+
+    /// Resolves a class name that the constant pool of class `from`
+    /// mentions (JVMS 5.4.3.1): with `from`'s defining loader, except
+    /// that a hidden class's own name means the hidden class itself.
+    pub(crate) fn load_from(
+        &mut self,
+        from: &Class,
+        name: &str,
+    ) -> Result<ClassId, Abort> {
+        if from.hidden.as_deref() == Some(name) {
+            return Ok(from.id);
+        }
+        self.load_with(from.loader, name)
     }
 
     /// JVMS 5.3.5 step 3: the superclass, which must not be an interface,

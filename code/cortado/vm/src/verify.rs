@@ -111,6 +111,29 @@ impl Vm {
     /// table that points between instructions), with HotSpot's message.
     pub(crate) fn verify(&mut self, id: ClassId) -> Result<(), Abort> {
         let c = self.classes[id].clone();
+        // A hidden class names itself by a name no loader knows.
+        self.verifying_hidden = c.hidden.clone().map(|n| (n, id));
+        let r = self.verify_class(&c);
+        self.verifying_hidden = None;
+        r
+    }
+
+    /// A class the verifier needs to look at, by the name the code
+    /// being verified uses.
+    fn load_verified(
+        &mut self,
+        loader: Loader,
+        name: &str,
+    ) -> Result<ClassId, Abort> {
+        if let Some((n, id)) = &self.verifying_hidden
+            && n == name
+        {
+            return Ok(*id);
+        }
+        self.load_with(loader, name)
+    }
+
+    fn verify_class(&mut self, c: &Rc<Class>) -> Result<(), Abort> {
         let Some(file) = c.file.as_ref() else {
             return Ok(());
         };
@@ -133,11 +156,11 @@ impl Vm {
                 _ => None,
             });
             let Some(code) = code else { continue };
-            match self.verify_method(&c, file, m, code) {
+            match self.verify_method(c, file, m, code) {
                 Ok(()) => continue,
                 Err(Stop::Abort(a)) => result = Err(a),
                 Err(Stop::Fail(f)) => {
-                    result = Err(report(&c, file, m, code, &f))
+                    result = Err(report(c, file, m, code, &f))
                 }
             }
             break;
@@ -174,14 +197,14 @@ impl Vm {
             pc += i.len;
             insns.push(i);
         }
-        let this = VType::class(&c.name);
+        let this = VType::class(c.file_name());
         let (ex_min, ex_max) =
             self.handler_table(c, &file.pool, code, &starts)?;
         // The frame at pc 0: `this` (uninitialized in a constructor), then
         // the parameters (JVMS 4.10.1.6).
         let mut locals = Vec::new();
         if m.access & access::STATIC == 0 {
-            if name == "<init>" && c.name != OBJECT {
+            if name == "<init>" && c.file_name() != OBJECT {
                 locals.push(VType::UninitThis);
             } else {
                 locals.push(this.clone());
@@ -482,7 +505,7 @@ impl Vm {
                 _ => Ok(fc == tc),
             };
         }
-        let t = self.load_with(loader, to)?;
+        let t = self.load_verified(loader, to)?;
         if self.classes[t].is_interface() {
             return Ok(!from_array
                 || to == "java/lang/Cloneable"
@@ -491,7 +514,7 @@ impl Vm {
         if from_array {
             return Ok(false);
         }
-        let f = self.load_with(loader, from)?;
+        let f = self.load_verified(loader, from)?;
         let mut k = Some(f);
         while let Some(id) = k {
             if id == t {
@@ -675,7 +698,7 @@ impl Vm {
         desc: &str,
         method: bool,
     ) -> V<bool> {
-        let id = self.load_with(cx.class.loader, target)?;
+        let id = self.load_verified(cx.class.loader, target)?;
         let owner = if method {
             self.find_method(id, name, desc)
                 .map(|m| (m.class, m.access))
@@ -1537,7 +1560,7 @@ impl Vm {
     /// one of its direct superinterfaces.
     fn same_or_direct(&self, cx: &Cx, class: &str) -> bool {
         let c = cx.class;
-        class == c.name
+        class == c.file_name()
             || c.super_class.is_some_and(|s| self.classes[s].name == class)
             || c.interfaces.iter().any(|&i| self.classes[i].name == class)
     }
@@ -1563,7 +1586,7 @@ impl Vm {
                 let sup =
                     cx.class.super_class.map(|s| self.classes[s].name.clone());
                 let VType::Ref(n) = owner else { unreachable!() };
-                if **n != *cx.class.name && Some(n.to_string()) != sup {
+                if **n != *cx.class.file_name() && Some(n.to_string()) != sup {
                     let r = Reason::WrongType(
                         owner.clone(),
                         Origin::Implicit,

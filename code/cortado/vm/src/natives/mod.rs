@@ -13,6 +13,7 @@ use crate::heap::Ref;
 use crate::interp::Thread;
 use crate::runtime::Vm;
 
+mod invoke;
 mod io;
 mod lang;
 mod misc;
@@ -37,6 +38,7 @@ pub fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
         .or_else(|| props::lookup(class, name, desc))
         .or_else(|| reflect::lookup(class, name, desc))
         .or_else(|| io::lookup(class, name, desc))
+        .or_else(|| invoke::lookup(class, name, desc))
 }
 
 /// The registerNatives of the classes that have one: HotSpot binds

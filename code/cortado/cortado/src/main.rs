@@ -11,13 +11,13 @@ use std::process::ExitCode;
 use std::time::Instant;
 use vm::{BootPath, ClassPath, DEFAULT_HEAP, Kind, Props, Trace, Verify, Vm};
 
-const USAGE: &str = "usage: cortado [-cp DIR[:DIR...]] \
+const USAGE: &str = "usage: cortado [-cp DIR[:DIR...]] [-Dname=value] \
                      [--patch-module java.base=DIR[:DIR...]] [-XmxSIZE] \
                      [-Xverify:none|remote|all] \
                      [-Xtrace:WHAT[,WHAT...]] CLASS [ARGS...] | \
                      -Xload:FILE\n\
                      WHAT: class+load class+init call layout heap vtable \
-                     nest exceptions natives startuptime threads";
+                     nest exceptions natives startuptime threads indy";
 
 /// Where cortado finds the JDK, as `java` does from its own path:
 /// $JAVA_HOME, else Ubuntu's OpenJDK 21.
@@ -58,6 +58,7 @@ fn main() -> ExitCode {
     let mut trace = Trace::default();
     let mut heap = DEFAULT_HEAP;
     let mut verify = Verify::default();
+    let mut defines = Vec::new();
     let run = loop {
         match args.next().as_deref() {
             Some("-cp" | "-classpath") => match args.next() {
@@ -72,6 +73,11 @@ fn main() -> ExitCode {
                 }
                 _ => return usage(),
             },
+            // A system property, as for `java -Dname=value`.
+            Some(a) if a.starts_with("-D") => {
+                let (k, v) = a[2..].split_once('=').unwrap_or((&a[2..], ""));
+                defines.push((k.to_string(), v.to_string()));
+            }
             Some(a) if a.starts_with("-Xmx") => match size(&a[4..]) {
                 Some(n) => heap = n,
                 None => return usage(),
@@ -120,6 +126,7 @@ fn main() -> ExitCode {
         java_home: java_home().display().to_string(),
         class_path,
         command: command.join(" "),
+        defines,
     });
     let mut t = vm.new_thread();
     // What HotSpot prints when an exception escapes the boot
@@ -144,6 +151,9 @@ fn main() -> ExitCode {
     let result = vm.run_main(&mut t, &name, &args);
     if trace.heap {
         eprintln!("{}", vm.heap_report());
+    }
+    if trace.indy {
+        eprintln!("{}", vm.intrinsic_report());
     }
     match result {
         Ok(status) => ExitCode::from(status as u8),

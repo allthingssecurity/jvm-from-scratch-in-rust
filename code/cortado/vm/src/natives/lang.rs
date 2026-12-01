@@ -137,8 +137,10 @@ fn class_natives(class: &str, name: &str, desc: &str) -> Option<Native> {
             let c = vm.class_of_mirror(r(a[0]));
             Ok(boolean(c.is_some_and(|c| vm.classes[c].is_interface())))
         },
-        // Hidden classes are chapter 11's.
-        ("isHidden", _) => |_, _, _| Ok(0),
+        ("isHidden", _) => |vm, _, a| {
+            let c = vm.class_of_mirror(r(a[0]));
+            Ok(boolean(c.is_some_and(|c| vm.classes[c].hidden.is_some())))
+        },
         ("isRecord0", _) => |vm, _, a| {
             let c = vm.class_of_mirror(r(a[0]));
             let rec =

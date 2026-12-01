@@ -84,7 +84,11 @@ impl Vm {
     /// Class.getName's text: `java.lang.String`, `[I`, `int`.
     pub(crate) fn mirror_name(&self, m: Ref) -> String {
         match self.class_of_mirror(m) {
-            Some(id) => self.classes[id].name.replace('/', "."),
+            // A hidden class's name, `Name+0x...` inside the VM, is
+            // `Name/0x...` outside it, as in HotSpot.
+            Some(id) => {
+                self.classes[id].name.replace('/', ".").replace('+', "/")
+            }
             None => {
                 let c = self.primitive_of(m).unwrap_or('V');
                 let n = PRIMITIVES.iter().find(|p| p.0 == c);

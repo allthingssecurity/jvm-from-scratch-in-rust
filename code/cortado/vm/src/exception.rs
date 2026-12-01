@@ -132,6 +132,9 @@ impl Vm {
             .rev()
             .skip_while(|fr| fr.method.name == "fillInStackTrace" && own(fr))
             .skip_while(|fr| fr.method.name == "<init>" && own(fr))
+            // HotSpot leaves out hidden frames (ShowHiddenFrames is off):
+            // LambdaForms and the methods of hidden classes.
+            .filter(|fr| !fr.method.hidden)
             .take(MAX_DEPTH)
             .map(|fr| {
                 let m = &fr.method;

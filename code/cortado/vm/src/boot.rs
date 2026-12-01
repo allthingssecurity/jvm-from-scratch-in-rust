@@ -2,10 +2,9 @@
 //! gives it: the well-known classes, then initialize_java_lang_classes
 //! (String, System, Class, the thread groups and the main Thread,
 //! Module, UnsafeConstants, Method, Finalizer, System.initPhase1, eight
-//! exception classes). HotSpot goes on with the method handle classes
-//! (chapter 11) and initPhase2 and initPhase3, the module system and the
-//! system class loader (chapter 12); cortado stops after initPhase1 and
-//! runs `main`.
+//! exception classes), then the method handle classes (chapter 11).
+//! HotSpot goes on with initPhase2 and initPhase3, the module system and
+//! the system class loader (chapter 12); cortado runs `main`.
 use crate::abort::{Abort, Kind};
 use crate::class::Loader;
 use crate::heap::Ref;
@@ -146,6 +145,15 @@ const EXCEPTIONS: [&str; 8] = [
     "java/lang/IllegalArgumentException",
 ];
 
+/// The method handle classes HotSpot initializes after the java.lang
+/// phase (Threads::initialize_jsr292_core_classes).
+const JSR292: [&str; 4] = [
+    "java/lang/invoke/MethodHandle",
+    "java/lang/invoke/ResolvedMethodName",
+    "java/lang/invoke/MemberName",
+    "java/lang/invoke/MethodHandleNatives",
+];
+
 /// java.lang.Thread's state for a running thread: JVMTI's ALIVE (1) and
 /// RUNNABLE (4) bits (JavaThreadStatus::RUNNABLE).
 const RUNNABLE: i32 = 5;
@@ -208,6 +216,12 @@ impl Vm {
             self.init(t, e)?;
         }
         self.phase("Initialize java.lang classes", start);
+        // initialize_jsr292_core_classes, after the compilers in HotSpot.
+        let start = Instant::now();
+        for c in JSR292 {
+            self.init(t, c)?;
+        }
+        self.phase("Initialize java.lang.invoke classes", start);
         Ok(())
     }
 
