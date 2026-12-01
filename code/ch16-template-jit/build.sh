@@ -1,6 +1,7 @@
 #!/bin/sh
-# Build cortado (release and, for perf, profiling), run its unit tests,
-# and compile the Java programs (./compile.sh).
+# Build cortado (the release build; profile.sh builds the profiling one
+# for perf), run its unit tests, and compile the Java programs
+# (./compile.sh).
 # Usage (on the VM): ./build.sh
 set -e
 cd "$(dirname "$0")"
