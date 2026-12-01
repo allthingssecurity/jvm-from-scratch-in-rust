@@ -8,7 +8,9 @@ CORTADO=../cortado/target/release/cortado
 S=${SIZE:-16m}
 # The GC lines of a log: their count, the sum and the largest pause.
 pauses() {
-  awk '/Pause/ { n++; ms = $NF; sub("ms", "", ms); t += ms;
+  # ms += 0: after sub() ms is a string, and awk would compare strings
+  # ("9.1" > "19.2").
+  awk '/Pause/ { n++; ms = $NF; sub("ms", "", ms); ms += 0; t += ms;
          if (ms > m) m = ms }
        END { printf "%4d GCs, %8.1f ms in all, longest %6.2f ms",
              n, t, m }' "$1"
