@@ -1,0 +1,77 @@
+# VM jvm-c4, c4-standard-4, kernel 7.0.0-1018-gcp, 2026-12-01 09:30 UTC
+pid 17200,       22:29 00:00:00
+Thread 6 (Thread 0x7cc73267e6c0 (LWP 17201) "cortado"):
+#0  syscall () at ../sysdeps/unix/sysv/linux/x86_64/syscall.S:38
+#1  0x000059ac182c2f55 in <std::sys::sync::condvar::futex::Condvar>::wait ()
+#2  0x000059ac181b0968 in <vm::runtime::Vm>::collect ()
+#3  0x000059ac181b0550 in <vm::runtime::Vm>::native_gc_point ()
+#4  0x000059ac181f461f in <vm::runtime::Vm>::run ()
+#5  0x000059ac181b6428 in <vm::runtime::Vm>::call_java ()
+#6  0x000059ac181b59ad in <vm::runtime::Vm>::call_virtual ()
+#7  0x000059ac1820d92e in <vm::runtime::Vm>::thread_main ()
+#8  0x000059ac18280443 in std::sys::backtrace::__rust_begin_short_backtrace::<<vm::runtime::Vm>::spawn::{closure#0}, ()> ()
+#9  0x000059ac18230d03 in <std::thread::lifecycle::spawn_unchecked<<vm::runtime::Vm>::spawn::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::
+#10 0x000059ac182daa6f in <std::sys::thread::unix::Thread>::new::thread_start ()
+#11 0x00007cc734a9cb64 in start_thread (arg=<optimized out>) at ./nptl/pthread_create.c:447
+Thread 5 (Thread 0x7cc727fff6c0 (LWP 17202) "cortado"):
+#0  syscall () at ../sysdeps/unix/sysv/linux/x86_64/syscall.S:38
+#1  0x000059ac182c2f55 in <std::sys::sync::condvar::futex::Condvar>::wait ()
+#2  0x000059ac18266b09 in <vm::thread::Event>::park ()
+#3  0x000059ac1820b6fa in <vm::runtime::Vm>::wait ()
+#4  0x000059ac18244017 in <vm::natives::lang::lookup::{closure#5} as core::ops::function::FnOnce<(&mut vm::runtime::Vm, &mut vm::interp::Thread, &[u64])>>::call
+#5  0x000059ac181e4601 in <vm::runtime::Vm>::call_native ()
+#6  0x000059ac181f386d in <vm::runtime::Vm>::run ()
+#7  0x000059ac181b6428 in <vm::runtime::Vm>::call_java ()
+#8  0x000059ac181b59ad in <vm::runtime::Vm>::call_virtual ()
+#9  0x000059ac1820d92e in <vm::runtime::Vm>::thread_main ()
+#10 0x000059ac18280443 in std::sys::backtrace::__rust_begin_short_backtrace::<<vm::runtime::Vm>::spawn::{closure#0}, ()> ()
+#11 0x000059ac18230d03 in <std::thread::lifecycle::spawn_unchecked<<vm::runtime::Vm>::spawn::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::
+Thread 4 (Thread 0x7cc71bfff6c0 (LWP 17203) "cortado"):
+#0  0x00007cc734b1bd2a in __GI___libc_read (nbytes=1, buf=0x7cc71bffe8b0, fd=4) at ../sysdeps/unix/sysv/linux/read.c:26
+#1  __GI___libc_read (fd=4, buf=0x7cc71bffe8b0, nbytes=1) at ../sysdeps/unix/sysv/linux/read.c:24
+#2  0x000059ac1820e24d in <vm::runtime::Vm>::dispatch_signals ()
+#3  0x000059ac1820dd02 in <vm::runtime::Vm>::thread_main ()
+#4  0x000059ac18280443 in std::sys::backtrace::__rust_begin_short_backtrace::<<vm::runtime::Vm>::spawn::{closure#0}, ()> ()
+#5  0x000059ac18230d03 in <std::thread::lifecycle::spawn_unchecked<<vm::runtime::Vm>::spawn::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::
+#6  0x000059ac182daa6f in <std::sys::thread::unix::Thread>::new::thread_start ()
+#7  0x00007cc734a9cb64 in start_thread (arg=<optimized out>) at ./nptl/pthread_create.c:447
+#8  0x00007cc734b29e8c in clone3 () at ../sysdeps/unix/sysv/linux/x86_64/clone3.S:78
+Thread 3 (Thread 0x7cc70ffff6c0 (LWP 17204) "cortado"):
+#0  syscall () at ../sysdeps/unix/sysv/linux/x86_64/syscall.S:38
+#1  0x000059ac182c2f55 in <std::sys::sync::condvar::futex::Condvar>::wait ()
+#2  0x000059ac181aa451 in <vm::runtime::Vm>::blocking::<(), vm::natives::unsafe_::lookup::{closure#22}::{closure#2}> ()
+#3  0x000059ac182882b7 in <vm::natives::unsafe_::lookup::{closure#22} as core::ops::function::FnOnce<(&mut vm::runtime::Vm, &mut vm::interp::Thread, &[u64])>>::
+#4  0x000059ac181e4601 in <vm::runtime::Vm>::call_native ()
+#5  0x000059ac181f386d in <vm::runtime::Vm>::run ()
+#6  0x000059ac181b6428 in <vm::runtime::Vm>::call_java ()
+#7  0x000059ac181b59ad in <vm::runtime::Vm>::call_virtual ()
+#8  0x000059ac1820d92e in <vm::runtime::Vm>::thread_main ()
+#9  0x000059ac18280443 in std::sys::backtrace::__rust_begin_short_backtrace::<<vm::runtime::Vm>::spawn::{closure#0}, ()> ()
+#10 0x000059ac18230d03 in <std::thread::lifecycle::spawn_unchecked<<vm::runtime::Vm>::spawn::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::
+#11 0x000059ac182daa6f in <std::sys::thread::unix::Thread>::new::thread_start ()
+Thread 2 (Thread 0x7cc703fff6c0 (LWP 17205) "cortado"):
+#0  syscall () at ../sysdeps/unix/sysv/linux/x86_64/syscall.S:38
+#1  0x000059ac182c2f55 in <std::sys::sync::condvar::futex::Condvar>::wait ()
+#2  0x000059ac181a9001 in <vm::runtime::Vm>::block_safely::<(), <vm::runtime::Vm>::poll::{closure#0}> ()
+#3  0x000059ac181e5e82 in <vm::runtime::Vm>::run ()
+#4  0x000059ac181b6428 in <vm::runtime::Vm>::call_java ()
+#5  0x000059ac181b59ad in <vm::runtime::Vm>::call_virtual ()
+#6  0x000059ac1820d92e in <vm::runtime::Vm>::thread_main ()
+#7  0x000059ac18280443 in std::sys::backtrace::__rust_begin_short_backtrace::<<vm::runtime::Vm>::spawn::{closure#0}, ()> ()
+#8  0x000059ac18230d03 in <std::thread::lifecycle::spawn_unchecked<<vm::runtime::Vm>::spawn::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::
+#9  0x000059ac182daa6f in <std::sys::thread::unix::Thread>::new::thread_start ()
+#10 0x00007cc734a9cb64 in start_thread (arg=<optimized out>) at ./nptl/pthread_create.c:447
+#11 0x00007cc734b29e8c in clone3 () at ../sysdeps/unix/sysv/linux/x86_64/clone3.S:78
+Thread 1 (Thread 0x7cc734d5d7c0 (LWP 17200) "cortado"):
+#0  syscall () at ../sysdeps/unix/sysv/linux/x86_64/syscall.S:38
+#1  0x000059ac182c2f55 in <std::sys::sync::condvar::futex::Condvar>::wait ()
+#2  0x000059ac18280809 in <vm::safepoint::Safepoint>::register ()
+#3  0x000059ac1820f6b6 in <vm::runtime::Vm>::spawn ()
+#4  0x000059ac1822ca0b in <vm::natives::thread::lookup::{closure#1} as core::ops::function::FnOnce<(&mut vm::runtime::Vm, &mut vm::interp::Thread, &[u64])>>::ca
+#5  0x000059ac181e4601 in <vm::runtime::Vm>::call_native ()
+#6  0x000059ac181f386d in <vm::runtime::Vm>::run ()
+#7  0x000059ac181b6428 in <vm::runtime::Vm>::call_java ()
+#8  0x000059ac181b50ed in <vm::runtime::Vm>::run_main ()
+#9  0x000059ac181a5f11 in cortado::main ()
+#10 0x000059ac181a7bd3 in std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> std::process::ExitCode, std::process::ExitCode> ()
+#11 0x000059ac181a7c69 in std::rt::lang_start::<std::process::ExitCode>::{closure#0} ()

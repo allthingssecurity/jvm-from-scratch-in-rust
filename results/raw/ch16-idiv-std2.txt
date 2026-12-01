@@ -1,0 +1,11 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 09:01 UTC
+/usr/bin/ld: warning: /tmp/ccqZECfc.o: missing .note.GNU-stack section implies executable stack
+/usr/bin/ld: NOTE: This behaviour is deprecated and will be removed in a future version of the linker
+Floating point exception (core dumped)
+exit status 136 (128 + 8: SIGFPE)
+== cortado, every method compiled
+-2147483648
+0
+== java -Xint
+-2147483648
+0

@@ -1,0 +1,19 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 09:02 UTC
+== java -Xint -XX:+UseSerialGC
+Base SpecialFirst
+Base VirtualFirst
+exit status 0
+== ch15/code/cortado/target/release/cortado
+Base Base
+
+thread 'main' (205311) panicked at vm/src/interp.rs:1105:29:
+internal error: entered unreachable code: invokespecial resolves to a method
+exit status 101
+== ../cortado/target/release/cortado -Xint
+Base SpecialFirst
+Base VirtualFirst
+exit status 0
+== ../cortado/target/release/cortado -Xjit:threshold=0,sync
+Base SpecialFirst
+Base VirtualFirst
+exit status 0

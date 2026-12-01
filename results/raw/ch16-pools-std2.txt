@@ -1,0 +1,3 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 09:53 UTC
+$ ./pools.sh   (out/pools.txt)
+Pools with -Xjit: 50 of 50 the same as HotSpot

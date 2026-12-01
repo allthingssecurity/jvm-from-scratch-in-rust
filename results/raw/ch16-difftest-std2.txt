@@ -1,0 +1,5 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 09:49 UTC
+$ nohup ./longjobs.sh > out/longjobs.log 2>&1 &  (its log, out/log/difftest.txt)
+JIT -Xjit:threshold=0,sync : same 104, different 0
+JIT -Xjit:threshold=1,sync : same 104, different 0
+JIT -Xjit : same 104, different 0

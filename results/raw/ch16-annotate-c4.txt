@@ -1,0 +1,14 @@
+# VM jvm-c4, c4-standard-4, kernel 7.0.0-1018-gcp, 2026-12-01 10:00 UTC
+== perf annotate -s call_compiled (Fib 30 20, -Xjit, cycles): the 10 hottest instructions
+    9.02 :   d161c:        testl   %edx, %edx
+    5.77 :   d14d9:        movq    0x148(%rbx), %rax
+    3.63 :   d15e3:        leaq    0x20(%rsp), %rsi
+    3.63 :   d148d:        movq    %rbp, 0x8(%rax,%rdx)
+    3.63 :   d13ff:        movq    0x98(%r8), %rdi
+    3.43 :   d160c:        movq    0x20(%r14), %rcx
+    3.34 :   d13de:        movq    %r8, %r15
+    3.23 :   d1485:        shlq    $0x4, %rdx
+    2.84 :   d15be:        movq    $0x0, 0x30(%rsp)
+    2.74 :   d1432:        addq    %rdi, %rax
+== instructions in call_compiled
+241

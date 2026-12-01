@@ -1,0 +1,140 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 09:02 UTC
+GNU assembler (GNU Binutils for Ubuntu) 2.42
+mov rax, rbx                               48 89 d8
+mov eax, ebx                               89 d8
+mov r8, rdi                                49 89 f8
+mov r15d, r12d                             45 89 e7
+mov rax, qword ptr [rbx]                   48 8b 03
+mov rax, qword ptr [rbx + 8]               48 8b 43 08
+mov rax, qword ptr [rbx + 0x1000]          48 8b 83 00 10 00 00
+mov rax, qword ptr [rbx - 8]               48 8b 43 f8
+mov rcx, qword ptr [rbx + 128]             48 8b 8b 80 00 00 00
+mov eax, dword ptr [rsp]                   8b 04 24
+mov eax, dword ptr [rsp + 16]              8b 44 24 10
+mov eax, dword ptr [r12]                   41 8b 04 24
+mov eax, dword ptr [rbp]                   8b 45 00
+mov eax, dword ptr [r13]                   41 8b 45 00
+mov r9, qword ptr [r13 + 0x80]             4d 8b 8d 80 00 00 00
+mov qword ptr [rbx + 24], rax              48 89 43 18
+mov qword ptr [r12 + 16], r11              4d 89 5c 24 10
+mov dword ptr [rbx + 8], ecx               89 4b 08
+mov ecx, dword ptr [r13 + rax*1 + 12]      41 8b 4c 05 0c
+mov ecx, dword ptr [r13 + rax*4 + 12]      41 8b 4c 85 0c
+mov rdx, qword ptr [rbx + r12*8]           4a 8b 14 e3
+mov eax, dword ptr [rbp + r13*2 + 0x100]   42 8b 84 6d 00 01 00 00
+mov eax, dword ptr [r13 + rbx]             41 8b 44 1d 00
+mov byte ptr [rax + rcx], dl               88 14 08
+mov byte ptr [rax + rcx], sil              40 88 34 08
+mov byte ptr [r11 + rax], 0                41 c6 04 03 00
+cmp byte ptr [r14], 0                      41 80 3e 00
+lock add dword ptr [rsp - 64], 0           f0 83 44 24 c0 00
+mov word ptr [rax + rcx*2 + 12], dx        66 89 54 48 0c
+mov word ptr [r8], r9w                     66 45 89 08
+mov eax, 42                                b8 2a 00 00 00
+mov eax, -1                                b8 ff ff ff ff
+mov r10d, 7                                41 ba 07 00 00 00
+mov rax, -1                                48 c7 c0 ff ff ff ff
+mov rax, 0x123456789a                      48 b8 9a 78 56 34 12 00 00 00
+mov r11, 0x7fff00001111                    49 bb 11 11 00 00 ff 7f 00 00
+mov qword ptr [rbx + 8], 5                 48 c7 43 08 05 00 00 00
+mov dword ptr [rbx + 8], -2                c7 43 08 fe ff ff ff
+movzx eax, byte ptr [rcx + 12]             0f b6 41 0c
+movsx eax, byte ptr [rcx + rdx + 12]       0f be 44 11 0c
+movzx eax, word ptr [rcx + rdx*2 + 12]     0f b7 44 51 0c
+movsx ecx, word ptr [r13 + 6]              41 0f bf 4d 06
+movsx eax, al                              0f be c0
+movsx eax, sil                             40 0f be c6
+movsx esi, al                              0f be f0
+movsx eax, ax                              0f bf c0
+movzx eax, ax                              0f b7 c0
+movzx eax, cl                              0f b6 c1
+movsxd rax, eax                            48 63 c0
+movsxd r8, r9d                             4d 63 c1
+lea rax, [rbx + 64]                        48 8d 43 40
+lea rsi, [rbx + rcx*8 + 8]                 48 8d 74 cb 08
+add eax, ecx                               01 c8
+add rax, rcx                               48 01 c8
+sub r8, r9                                 4d 29 c8
+and eax, edx                               21 d0
+or rcx, rax                                48 09 c1
+xor eax, eax                               31 c0
+cmp eax, dword ptr [rbx + 8]               3b 43 08
+add rax, qword ptr [rbx + 16]              48 03 43 10
+sub eax, dword ptr [rbx + 8]               2b 43 08
+xor rdx, qword ptr [r12 + 8]               49 33 54 24 08
+add eax, 1                                 83 c0 01
+add eax, 1000                              05 e8 03 00 00
+add rax, 1000                              48 05 e8 03 00 00
+sub ecx, 1000                              81 e9 e8 03 00 00
+cmp ecx, -1                                83 f9 ff
+and r9, -16                                49 83 e1 f0
+cmp eax, 0x80000000                        3d 00 00 00 80
+cmp dword ptr [rbx + 8], 0                 83 7b 08 00
+add qword ptr [rbx + 8], 1000              48 81 43 08 e8 03 00 00
+test eax, eax                              85 c0
+test rcx, rdx                              48 85 d1
+imul eax, ecx                              0f af c1
+imul rax, qword ptr [rbx + 8]              48 0f af 43 08
+imul r9d, r10d                             45 0f af ca
+neg eax                                    f7 d8
+neg rax                                    48 f7 d8
+not ecx                                    f7 d1
+not r8                                     49 f7 d0
+cdq                                        99
+cqo                                        48 99
+idiv ecx                                   f7 f9
+idiv rcx                                   48 f7 f9
+idiv r11                                   49 f7 fb
+shl eax, cl                                d3 e0
+sar rax, cl                                48 d3 f8
+shr r9d, cl                                41 d3 e9
+shl eax, 1                                 d1 e0
+sar rdx, 63                                48 c1 fa 3f
+shr eax, 5                                 c1 e8 05
+sete al                                    0f 94 c0
+setl cl                                    0f 9c c1
+setg sil                                   40 0f 9f c6
+setb r9b                                   41 0f 92 c1
+cmovl eax, ecx                             0f 4c c1
+cmovg rax, rdx                             48 0f 4f c2
+call rax                                   ff d0
+call r11                                   41 ff d3
+ret                                        c3
+push rbx                                   53
+push r12                                   41 54
+pop r13                                    41 5d
+pop rbp                                    5d
+jmp .+0x200                                e9 fb 01 00 00
+jmp .-0x200                                e9 fb fd ff ff
+jl .+0x200                                 0f 8c fa 01 00 00
+jae .-0x200                                0f 83 fa fd ff ff
+jp .+0x200                                 0f 8a fa 01 00 00
+movss xmm0, dword ptr [rbx + 8]            f3 0f 10 43 08
+movsd xmm1, qword ptr [rbx + 16]           f2 0f 10 4b 10
+movsd xmm9, qword ptr [r12 + 8]            f2 45 0f 10 4c 24 08
+movss dword ptr [rbx + 8], xmm0            f3 0f 11 43 08
+movsd qword ptr [rbx + 24], xmm15          f2 44 0f 11 7b 18
+addss xmm0, dword ptr [rbx + 8]            f3 0f 58 43 08
+addsd xmm0, qword ptr [rbx + 8]            f2 0f 58 43 08
+subsd xmm2, xmm3                           f2 0f 5c d3
+mulss xmm0, xmm1                           f3 0f 59 c1
+divsd xmm8, xmm1                           f2 44 0f 5e c1
+ucomiss xmm0, xmm1                         0f 2e c1
+ucomisd xmm0, xmm1                         66 0f 2e c1
+ucomisd xmm10, xmm2                        66 44 0f 2e d2
+cvtsi2ss xmm0, eax                         f3 0f 2a c0
+cvtsi2sd xmm0, rax                         f2 48 0f 2a c0
+cvtsi2sd xmm1, ecx                         f2 0f 2a c9
+cvttss2si eax, xmm0                        f3 0f 2c c0
+cvttsd2si rax, xmm1                        f2 48 0f 2c c1
+cvttsd2si r8d, xmm9                        f2 45 0f 2c c1
+cvtss2sd xmm0, xmm0                        f3 0f 5a c0
+cvtsd2ss xmm1, xmm2                        f2 0f 5a ca
+movd xmm0, eax                             66 0f 6e c0
+movq xmm0, rax                             66 48 0f 6e c0
+movd eax, xmm0                             66 0f 7e c0
+movq rcx, xmm1                             66 48 0f 7e c9
+movq r8, xmm12                             66 4d 0f 7e e0
+135 cases
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

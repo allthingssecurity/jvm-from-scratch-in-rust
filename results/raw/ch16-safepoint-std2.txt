@@ -1,0 +1,16 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 09:53 UTC
+$ ./safepoint.sh   (out/safepoint.txt)
+== ../cortado/target/release/cortado -Xint -Xtrace:safepoint,gc
+exit status 0
+allocated 3000000 arrays, sum 4499998500000, spinner stopped: true
+[safepoint] Safepoint "Collect", Reaching safepoint: 8011 ns, At safepoint: 5780537 ns, Total: 5788548 ns; 5 other thread(s) stopped
+[safepoint] Safepoint "Collect", Reaching safepoint: 7385 ns, At safepoint: 4734750 ns, Total: 4742135 ns; 5 other thread(s) stopped
+[safepoint] Safepoint "Collect", Reaching safepoint: 7470 ns, At safepoint: 1444299 ns, Total: 1451769 ns; 5 other thread(s) stopped
+108 safepoints, reaching them took 5130 to 789680 ns, median 7787 ns
+== ../cortado/target/release/cortado -Xjit -Xtrace:safepoint,gc
+exit status 0
+allocated 3000000 arrays, sum 4499998500000, spinner stopped: true
+[safepoint] Safepoint "Collect", Reaching safepoint: 7485 ns, At safepoint: 4157933 ns, Total: 4165418 ns; 5 other thread(s) stopped
+[safepoint] Safepoint "Collect", Reaching safepoint: 46013 ns, At safepoint: 3358594 ns, Total: 3404607 ns; 5 other thread(s) stopped
+[safepoint] Safepoint "Collect", Reaching safepoint: 6251 ns, At safepoint: 1469522 ns, Total: 1475773 ns; 5 other thread(s) stopped
+108 safepoints, reaching them took 4779 to 322418 ns, median 7690 ns

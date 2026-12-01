@@ -1,0 +1,4 @@
+# VM jvm-c4, c4-standard-4, kernel 7.0.0-1018-gcp, 2026-12-01 09:58 UTC
+$ nohup ./stressjobs.sh > out/stressjobs.log 2>&1 &  (its log, out/log/stress.txt)
+JIT -Xjit:threshold=0,sync -Xgc:stress,verify: same 88, different 0
+JIT -Xjit -Xgc:stress,verify: same 88, different 0

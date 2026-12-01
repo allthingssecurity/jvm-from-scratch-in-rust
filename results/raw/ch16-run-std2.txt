@@ -1,0 +1,782 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 09:28 UTC
+$ ./build.sh && ./run.sh   (out/run.txt)
+== the assembler against GNU as
+movd eax, xmm0                             66 0f 7e c0
+movq rcx, xmm1                             66 48 0f 7e c9
+movq r8, xmm12                             66 4d 0f 7e e0
+135 cases
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+== this chapter's programs on both JVMs
+same      Fib: 1 lines, exit status 0
+same      Loops: 1 lines, exit status 0
+same      Links: 1 lines, exit status 0
+same      Spin: 1 lines, exit status 0
+same      SuperCall: 2 lines, exit status 0
+same      Garbage: 1 lines, exit status 0
+same      Vol: 1 lines, exit status 0
+same: 7, different: 0
+== when each JVM compiles
+== cortado -Xjit -Xtrace:jit Fib
+[jit]  121.600    87 Fib::fib (21 bytes) after 201 calls and 0 back edges: 460 bytes of code in 31 us, 2 helper calls, 2 polls
+832040
+[jit] 87 methods compiled, 0 not, 53772 bytes of code, 0 bail-outs to the interpreter
+== java -XX:TieredStopAtLevel=1 -XX:+PrintCompilation Fib
+33    4       1       Fib::fib (21 bytes)
+832040
+== java -XX:TieredStopAtLevel=1 -XX:+PrintTieredEvents Fib
+0.034924: [call level=0 [Fib.fib(I)I] @-1 total=128,0
+0.035011: [call level=0 [Fib.fib(I)I] @-1 total=256,0
+0.035095: [compile level=1 [Fib.fib(I)I] @-1
+== cortado -Xjit -Xtrace:jit Loops
+[jit]  213.790    87 Loops::work (59 bytes) after 101 calls and 500640 back edges: 711 bytes of code in 53 us, 0 helper calls, 2 polls
+1161179510000
+[jit] 87 methods compiled, 0 not, 54023 bytes of code, 0 bail-outs to the interpreter
+== java -XX:TieredStopAtLevel=1 -XX:+PrintCompilation Loops
+37    4 %     1       Loops::work @ 5 (59 bytes)
+38    5       1       Loops::work (59 bytes)
+1161179510000
+== java -XX:TieredStopAtLevel=1 -XX:+PrintTieredEvents Loops
+0.035521: [loop level=0 [Loops.main([Ljava/lang/String;)V] @8 total=1,1024
+0.035694: [loop level=0 [Loops.work([II)J] @5 total=1,1024
+...
+0.045349: [loop level=0 [Loops.work([II)J] @5 total=13,60416
+0.045437: [compile level=1 [Loops.work([II)J] @5
+...
+0.046105: [loop level=0 [Loops.work([II)J] @5 total=14,65536
+0.046210: [compile level=1 [Loops.work([II)J] @5
+0.046258: [compile level=1 [Loops.work([II)J] @-1
+== MIN_VALUE / -1
+/usr/bin/ld: warning: /tmp/ccQz9q5y.o: missing .note.GNU-stack section implies executable stack
+/usr/bin/ld: NOTE: This behaviour is deprecated and will be removed in a future version of the linker
+Floating point exception (core dumped)
+exit status 136 (128 + 8: SIGFPE)
+== cortado, every method compiled
+-2147483648
+0
+== java -Xint
+-2147483648
+0
+== invokespecial and invokevirtual of one Methodref
+== java -Xint -XX:+UseSerialGC
+Base SpecialFirst
+Base VirtualFirst
+exit status 0
+== ch15/code/cortado/target/release/cortado
+Base Base
+
+thread 'main' (216036) panicked at vm/src/interp.rs:1105:29:
+internal error: entered unreachable code: invokespecial resolves to a method
+exit status 101
+== ../cortado/target/release/cortado -Xint
+Base SpecialFirst
+Base VirtualFirst
+exit status 0
+== ../cortado/target/release/cortado -Xjit:threshold=0,sync
+Base SpecialFirst
+Base VirtualFirst
+exit status 0
+== a compiled loop and the collector
+== ../cortado/target/release/cortado -Xint -Xtrace:safepoint,gc
+exit status 0
+allocated 3000000 arrays, sum 4499998500000, spinner stopped: true
+[safepoint] Safepoint "Collect", Reaching safepoint: 8534 ns, At safepoint: 4003597 ns, Total: 4012131 ns; 5 other thread(s) stopped
+[safepoint] Safepoint "Collect", Reaching safepoint: 8346 ns, At safepoint: 3349930 ns, Total: 3358276 ns; 5 other thread(s) stopped
+[safepoint] Safepoint "Collect", Reaching safepoint: 7831 ns, At safepoint: 1445266 ns, Total: 1453097 ns; 5 other thread(s) stopped
+108 safepoints, reaching them took 5366 to 686618 ns, median 8225 ns
+== ../cortado/target/release/cortado -Xjit -Xtrace:safepoint,gc
+exit status 0
+allocated 3000000 arrays, sum 4499998500000, spinner stopped: true
+[safepoint] Safepoint "Collect", Reaching safepoint: 6102 ns, At safepoint: 4250406 ns, Total: 4256508 ns; 5 other thread(s) stopped
+[safepoint] Safepoint "Collect", Reaching safepoint: 8526 ns, At safepoint: 3318854 ns, Total: 3327380 ns; 5 other thread(s) stopped
+[safepoint] Safepoint "Collect", Reaching safepoint: 11411 ns, At safepoint: 1647013 ns, Total: 1658424 ns; 5 other thread(s) stopped
+108 safepoints, reaching them took 5779 to 1156484 ns, median 8406 ns
+== startup
+Benchmark 1: cortado -Xint
+  Time (mean ± σ):     134.5 ms ±   2.9 ms    [User: 108.7 ms, System: 29.8 ms]
+  Range (min … max):   130.5 ms … 137.1 ms    5 runs
+Benchmark 2: cortado -Xjit
+  Time (mean ± σ):     130.4 ms ±   1.9 ms    [User: 102.7 ms, System: 34.6 ms]
+  Range (min … max):   127.7 ms … 132.8 ms    5 runs
+Benchmark 3: cortado -Xjit:threshold=0,sync
+  Time (mean ± σ):     210.3 ms ±  36.0 ms    [User: 167.8 ms, System: 43.1 ms]
+  Range (min … max):   152.7 ms … 241.6 ms    5 runs
+== -Xjit -Xtrace:jit, the summary
+[jit] 86 methods compiled, 0 not, 53306 bytes of code, 0 bail-outs to the interpreter
+== -Xjit:threshold=0,sync -Xtrace:jit, the summary
+[jit] 1268 methods compiled, 0 not, 1503132 bytes of code, 1047 bail-outs to the interpreter: invokespecial 265, invokevirtual 256, invokestatic 168, getstatic 120, getfield 76, new 64, invokeinterface 32, putfield 28, ldc 22, ldc_w 9, putstatic 7
+== the 5 largest methods compiled at threshold 0
+[jit]  119.432   490 jdk.internal.module.SystemModules$default::moduleDescriptors (19344 bytes) after 1 calls and 0 back edges: 359789 bytes of code in 7325 us, 5102 helper calls, 1 polls
+[jit]  145.106   596 jdk.internal.module.SystemModules$default::moduleHashes (12812 bytes) after 1 calls and 0 back edges: 242595 bytes of code in 3699 us, 201 helper calls, 1 polls
+[jit]  181.659   824 jdk.internal.module.SystemModules$default::moduleReads (1382 bytes) after 1 calls and 0 back edges: 29283 bytes of code in 677 us, 447 helper calls, 1 polls
+[jit]  115.012   474 jdk.internal.module.ModuleBootstrap::boot2 (1332 bytes) after 1 calls and 0 back edges: 14497 bytes of code in 542 us, 175 helper calls, 3 polls, left: athrowx2
+[jit]  222.553   984 java.net.URLStreamHandler::parseURL (1124 bytes) after 1 calls and 0 back edges: 12734 bytes of code in 272 us, 122 helper calls, 5 polls, left: athrowx4
+== the machine code
+== cortado: Fib.fib, 460 bytes
+   0:	push   rbp
+   1:	mov    rbp,rsp
+   4:	push   rbx
+   5:	push   r12
+   7:	push   r13
+   9:	push   r14
+   b:	mov    r12,rdi
+   e:	mov    rbx,rsi
+  11:	mov    r13,QWORD PTR [r12]
+  15:	mov    r14,QWORD PTR [r12+0x28]
+  1a:	cmp    rsp,QWORD PTR [r12+0x8]
+  1f:	jb     0x14b
+  25:	mov    rax,QWORD PTR [rbx]
+  28:	mov    QWORD PTR [rbx+0x8],rax
+  2c:	mov    QWORD PTR [rbx+0x10],0x2
+  34:	mov    eax,DWORD PTR [rbx+0x8]
+  37:	cmp    eax,DWORD PTR [rbx+0x10]
+  3a:	jge    0x62
+  40:	mov    rax,QWORD PTR [rbx]
+  43:	mov    QWORD PTR [rbx+0x8],rax
+  47:	cmp    BYTE PTR [r14],0x0
+  4b:	jne    0xfd
+  51:	mov    rax,QWORD PTR [rbx+0x8]
+  55:	mov    QWORD PTR [rbx],rax
+  58:	mov    eax,0x0
+  5d:	jmp    0x1c3
+  62:	mov    rax,QWORD PTR [rbx]
+  65:	mov    QWORD PTR [rbx+0x8],rax
+  69:	mov    QWORD PTR [rbx+0x10],0x1
+  71:	mov    eax,DWORD PTR [rbx+0x8]
+  74:	sub    eax,DWORD PTR [rbx+0x10]
+  77:	mov    QWORD PTR [rbx+0x8],rax
+  7b:	mov    rdi,r12
+  7e:	movabs rsi,0x5c1a6b3e4d20
+  88:	movabs rax,0x5c1a49896690
+  92:	call   rax
+  94:	test   rax,rax
+  97:	jne    0x17e
+  9d:	mov    rax,QWORD PTR [rbx]
+  a0:	mov    QWORD PTR [rbx+0x10],rax
+  a4:	mov    QWORD PTR [rbx+0x18],0x2
+  ac:	mov    eax,DWORD PTR [rbx+0x10]
+  af:	sub    eax,DWORD PTR [rbx+0x18]
+  b2:	mov    QWORD PTR [rbx+0x10],rax
+  b6:	mov    rdi,r12
+  b9:	movabs rsi,0x5c1a6b3e4cd0
+  c3:	movabs rax,0x5c1a49896690
+  cd:	call   rax
+  cf:	test   rax,rax
+  d2:	jne    0x195
+  d8:	mov    eax,DWORD PTR [rbx+0x8]
+  db:	add    eax,DWORD PTR [rbx+0x10]
+  de:	mov    QWORD PTR [rbx+0x8],rax
+  e2:	cmp    BYTE PTR [r14],0x0
+  e6:	jne    0x124
+  ec:	mov    rax,QWORD PTR [rbx+0x8]
+  f0:	mov    QWORD PTR [rbx],rax
+  f3:	mov    eax,0x0
+  f8:	jmp    0x1c3
+  fd:	mov    rdi,r12
+ 100:	movabs rsi,0x600000001
+ 10a:	movabs rax,0x5c1a498966b0
+ 114:	call   rax
+ 116:	test   rax,rax
+ 119:	jne    0x167
+ 11f:	jmp    0x51
+ 124:	mov    rdi,r12
+ 127:	movabs rsi,0x1400000001
+ 131:	movabs rax,0x5c1a498966b0
+ 13b:	call   rax
+ 13d:	test   rax,rax
+ 140:	jne    0x1ac
+ 146:	jmp    0xec
+ 14b:	mov    DWORD PTR [r12+0x10],0x0
+ 154:	mov    DWORD PTR [r12+0x14],0x0
+ 15d:	mov    eax,0x1
+ 162:	jmp    0x1c3
+ 167:	mov    DWORD PTR [r12+0x10],0x6
+ 170:	mov    DWORD PTR [r12+0x14],0x1
+ 179:	jmp    0x1c3
+ 17e:	mov    DWORD PTR [r12+0x10],0xa
+ 187:	mov    DWORD PTR [r12+0x14],0x1
+ 190:	jmp    0x1c3
+ 195:	mov    DWORD PTR [r12+0x10],0x10
+ 19e:	mov    DWORD PTR [r12+0x14],0x2
+ 1a7:	jmp    0x1c3
+ 1ac:	mov    DWORD PTR [r12+0x10],0x14
+ 1b5:	mov    DWORD PTR [r12+0x14],0x1
+ 1be:	jmp    0x1c3
+ 1c3:	pop    r14
+ 1c5:	pop    r13
+ 1c7:	pop    r12
+ 1c9:	pop    rbx
+ 1ca:	pop    rbp
+ 1cb:	ret
+== cortado: Loops.work, 711 bytes
+   0:	push   rbp
+   1:	mov    rbp,rsp
+   4:	push   rbx
+   5:	push   r12
+   7:	push   r13
+   9:	push   r14
+   b:	mov    r12,rdi
+   e:	mov    rbx,rsi
+  11:	mov    r13,QWORD PTR [r12]
+  15:	mov    r14,QWORD PTR [r12+0x28]
+  1a:	cmp    rsp,QWORD PTR [r12+0x8]
+  1f:	jb     0x23c
+  25:	mov    QWORD PTR [rbx+0x30],0x0
+  2d:	mov    rax,QWORD PTR [rbx+0x30]
+  31:	mov    QWORD PTR [rbx+0x10],rax
+  35:	mov    QWORD PTR [rbx+0x30],0x0
+  3d:	mov    rax,QWORD PTR [rbx+0x30]
+  41:	mov    QWORD PTR [rbx+0x20],rax
+  45:	mov    rax,QWORD PTR [rbx+0x20]
+  49:	mov    QWORD PTR [rbx+0x30],rax
+  4d:	mov    rax,QWORD PTR [rbx+0x8]
+  51:	mov    QWORD PTR [rbx+0x38],rax
+  55:	mov    eax,DWORD PTR [rbx+0x30]
+  58:	cmp    eax,DWORD PTR [rbx+0x38]
+  5b:	jge    0x1cb
+  61:	mov    rax,QWORD PTR [rbx]
+  64:	mov    QWORD PTR [rbx+0x30],rax
+  68:	mov    rax,QWORD PTR [rbx+0x20]
+  6c:	mov    QWORD PTR [rbx+0x38],rax
+  70:	mov    QWORD PTR [rbx+0x40],0x3ff
+  78:	mov    eax,DWORD PTR [rbx+0x38]
+  7b:	and    eax,DWORD PTR [rbx+0x40]
+  7e:	mov    QWORD PTR [rbx+0x38],rax
+  82:	mov    eax,DWORD PTR [rbx+0x30]
+  85:	test   eax,eax
+  87:	je     0x258
+  8d:	mov    ecx,DWORD PTR [rbx+0x38]
+  90:	cmp    ecx,DWORD PTR [r13+rax*1+0x8]
+  95:	jae    0x258
+  9b:	lea    rax,[r13+rax*1+0x0]
+  a0:	mov    eax,DWORD PTR [rax+rcx*4+0xc]
+  a4:	mov    QWORD PTR [rbx+0x30],rax
+  a8:	mov    rax,QWORD PTR [rbx+0x30]
+  ac:	mov    QWORD PTR [rbx+0x28],rax
+  b0:	mov    rax,QWORD PTR [rbx+0x10]
+  b4:	mov    QWORD PTR [rbx+0x30],rax
+  b8:	mov    rax,QWORD PTR [rbx+0x28]
+  bc:	mov    QWORD PTR [rbx+0x40],rax
+  c0:	mov    rax,QWORD PTR [rbx+0x20]
+  c4:	mov    QWORD PTR [rbx+0x48],rax
+  c8:	mov    eax,DWORD PTR [rbx+0x40]
+  cb:	xor    eax,DWORD PTR [rbx+0x48]
+  ce:	mov    QWORD PTR [rbx+0x40],rax
+  d2:	mov    QWORD PTR [rbx+0x48],0x1f
+  da:	mov    eax,DWORD PTR [rbx+0x40]
+  dd:	imul   eax,DWORD PTR [rbx+0x48]
+  e1:	mov    QWORD PTR [rbx+0x40],rax
+  e5:	mov    rax,QWORD PTR [rbx+0x20]
+  e9:	mov    QWORD PTR [rbx+0x48],rax
+  ed:	mov    QWORD PTR [rbx+0x50],0x7
+  f5:	mov    eax,DWORD PTR [rbx+0x48]
+  f8:	mov    ecx,DWORD PTR [rbx+0x50]
+  fb:	test   ecx,ecx
+  fd:	je     0x274
+ 103:	cmp    ecx,0xffffffff
+ 106:	je     0x116
+ 10c:	cdq
+ 10d:	idiv   ecx
+ 10f:	mov    eax,edx
+ 111:	jmp    0x118
+ 116:	xor    eax,eax
+ 118:	mov    QWORD PTR [rbx+0x48],rax
+ 11c:	mov    eax,DWORD PTR [rbx+0x40]
+ 11f:	add    eax,DWORD PTR [rbx+0x48]
+ 122:	mov    QWORD PTR [rbx+0x40],rax
+ 126:	mov    eax,DWORD PTR [rbx+0x40]
+ 129:	movsxd rax,eax
+ 12c:	mov    QWORD PTR [rbx+0x40],rax
+ 130:	mov    rax,QWORD PTR [rbx+0x30]
+ 134:	add    rax,QWORD PTR [rbx+0x40]
+ 138:	mov    QWORD PTR [rbx+0x30],rax
+ 13c:	mov    rax,QWORD PTR [rbx+0x30]
+ 140:	mov    QWORD PTR [rbx+0x10],rax
+ 144:	mov    rax,QWORD PTR [rbx+0x10]
+ 148:	mov    QWORD PTR [rbx+0x30],rax
+ 14c:	mov    QWORD PTR [rbx+0x40],0x1
+ 154:	mov    rax,QWORD PTR [rbx+0x30]
+ 158:	and    rax,QWORD PTR [rbx+0x40]
+ 15c:	mov    QWORD PTR [rbx+0x30],rax
+ 160:	mov    QWORD PTR [rbx+0x40],0x0
+ 168:	mov    rax,QWORD PTR [rbx+0x30]
+ 16c:	cmp    rax,QWORD PTR [rbx+0x40]
+ 170:	setg   cl
+ 173:	setl   dl
+ 176:	movzx  eax,cl
+ 179:	movzx  edx,dl
+ 17c:	sub    eax,edx
+ 17e:	mov    QWORD PTR [rbx+0x30],rax
+ 182:	cmp    DWORD PTR [rbx+0x30],0x0
+ 186:	jne    0x1b2
+ 18c:	mov    rax,QWORD PTR [rbx+0x10]
+ 190:	mov    QWORD PTR [rbx+0x30],rax
+ 194:	mov    QWORD PTR [rbx+0x40],0x1
+ 19c:	mov    ecx,DWORD PTR [rbx+0x40]
+ 19f:	mov    rax,QWORD PTR [rbx+0x30]
+ 1a3:	sar    rax,cl
+ 1a6:	mov    QWORD PTR [rbx+0x30],rax
+ 1aa:	mov    rax,QWORD PTR [rbx+0x30]
+ 1ae:	mov    QWORD PTR [rbx+0x10],rax
+ 1b2:	mov    eax,DWORD PTR [rbx+0x20]
+ 1b5:	add    eax,0x1
+ 1b8:	mov    QWORD PTR [rbx+0x20],rax
+ 1bc:	cmp    BYTE PTR [r14],0x0
+ 1c0:	jne    0x1ee
+ 1c6:	jmp    0x45
+ 1cb:	mov    rax,QWORD PTR [rbx+0x10]
+ 1cf:	mov    QWORD PTR [rbx+0x30],rax
+ 1d3:	cmp    BYTE PTR [r14],0x0
+ 1d7:	jne    0x215
+ 1dd:	mov    rax,QWORD PTR [rbx+0x30]
+ 1e1:	mov    QWORD PTR [rbx],rax
+ 1e4:	mov    eax,0x0
+ 1e9:	jmp    0x2be
+ 1ee:	mov    rdi,r12
+ 1f1:	movabs rsi,0x3600000000
+ 1fb:	movabs rax,0x62af659f36b0
+ 205:	call   rax
+ 207:	test   rax,rax
+ 20a:	jne    0x290
+ 210:	jmp    0x1c6
+ 215:	mov    rdi,r12
+ 218:	movabs rsi,0x3a00000002
+ 222:	movabs rax,0x62af659f36b0
+ 22c:	call   rax
+ 22e:	test   rax,rax
+ 231:	jne    0x2a7
+ 237:	jmp    0x1dd
+ 23c:	mov    DWORD PTR [r12+0x10],0x0
+ 245:	mov    DWORD PTR [r12+0x14],0x0
+ 24e:	mov    eax,0x1
+ 253:	jmp    0x2be
+ 258:	mov    DWORD PTR [r12+0x10],0x12
+ 261:	mov    DWORD PTR [r12+0x14],0x2
+ 26a:	mov    eax,0x1
+ 26f:	jmp    0x2be
+ 274:	mov    DWORD PTR [r12+0x10],0x22
+ 27d:	mov    DWORD PTR [r12+0x14],0x5
+ 286:	mov    eax,0x1
+ 28b:	jmp    0x2be
+ 290:	mov    DWORD PTR [r12+0x10],0x36
+ 299:	mov    DWORD PTR [r12+0x14],0x0
+ 2a2:	jmp    0x2be
+ 2a7:	mov    DWORD PTR [r12+0x10],0x3a
+ 2b0:	mov    DWORD PTR [r12+0x14],0x2
+ 2b9:	jmp    0x2be
+ 2be:	pop    r14
+ 2c0:	pop    r13
+ 2c2:	pop    r12
+ 2c4:	pop    rbx
+ 2c5:	pop    rbp
+ 2c6:	ret
+== cortado: Vol.set, 226 bytes
+   0:	push   rbp
+   1:	mov    rbp,rsp
+   4:	push   rbx
+   5:	push   r12
+   7:	push   r13
+   9:	push   r14
+   b:	mov    r12,rdi
+   e:	mov    rbx,rsi
+  11:	mov    r13,QWORD PTR [r12]
+  15:	mov    r14,QWORD PTR [r12+0x28]
+  1a:	cmp    rsp,QWORD PTR [r12+0x8]
+  1f:	jb     0x8a
+  25:	mov    rax,QWORD PTR [rbx]
+  28:	mov    QWORD PTR [rbx+0x8],rax
+  2c:	movabs rax,0x64a8913a6580
+  36:	mov    eax,DWORD PTR [rax]
+  38:	test   eax,eax
+  3a:	je     0xa6
+  40:	mov    rcx,QWORD PTR [rbx+0x8]
+  44:	mov    DWORD PTR [r13+rax*1+0x0],ecx
+  49:	lock add DWORD PTR [rsp-0x40],0x0
+  4f:	cmp    BYTE PTR [r14],0x0
+  53:	jne    0x63
+  59:	mov    eax,0x0
+  5e:	jmp    0xd9
+  63:	mov    rdi,r12
+  66:	movabs rsi,0x400000000
+  70:	movabs rax,0x64a86ed256b0
+  7a:	call   rax
+  7c:	test   rax,rax
+  7f:	jne    0xc2
+  85:	jmp    0x59
+  8a:	mov    DWORD PTR [r12+0x10],0x0
+  93:	mov    DWORD PTR [r12+0x14],0x0
+  9c:	mov    eax,0x1
+  a1:	jmp    0xd9
+  a6:	mov    DWORD PTR [r12+0x10],0x1
+  af:	mov    DWORD PTR [r12+0x14],0x1
+  b8:	mov    eax,0x1
+  bd:	jmp    0xd9
+  c2:	mov    DWORD PTR [r12+0x10],0x4
+  cb:	mov    DWORD PTR [r12+0x14],0x0
+  d4:	jmp    0xd9
+  d9:	pop    r14
+  db:	pop    r13
+  dd:	pop    r12
+  df:	pop    rbx
+  e0:	pop    rbp
+  e1:	ret
+== HotSpot C1: Fib::fib
+[Verified Entry Point]
+  # {method} {0x00007c60584002e8} 'fib' '(I)I' in 'Fib'
+  # parm0:    rsi       = int
+  #           [sp+0x70]  (sp of caller)
+  0x00007c60a48f7740:   mov		dword ptr [rsp - 0x14000], eax
+  0x00007c60a48f7747:   push		rbp
+  0x00007c60a48f7748:   sub		rsp, 0x60
+  0x00007c60a48f774c:   cmp		dword ptr [r15 + 0x20], 1
+  0x00007c60a48f7754:   je		0x7c60a48f775b
+  0x00007c60a48f7756:   call		0x7c60a4837fe0      ;   {runtime_call StubRoutines (final stubs)}
+  0x00007c60a48f775b:   cmp		esi, 2
+  0x00007c60a48f775e:   jl		0x7c60a48f7826
+  0x00007c60a48f7764:   mov		rdi, rsi
+  0x00007c60a48f7767:   dec		edi
+  0x00007c60a48f7769:   cmp		edi, 2
+  0x00007c60a48f776c:   mov		dword ptr [rsp + 0x44], esi
+  0x00007c60a48f7770:   jl		0x7c60a48f77bd
+  0x00007c60a48f7776:   mov		rbx, rdi
+  0x00007c60a48f7779:   dec		ebx
+  0x00007c60a48f777b:   mov		rsi, rbx
+  0x00007c60a48f777e:   mov		dword ptr [rsp + 0x40], edi
+  0x00007c60a48f7782:   nop		dword ptr [rax + rax]
+  0x00007c60a48f7787:   call		0x7c60a48f7740      ; ImmutableOopMap {}
+                                                            ;*invokestatic fib {reexecute=0 rethrow=0 return_oop=0}
+                                                            ; - Fib::fib@10 (line 7)
+                                                            ; - Fib::fib@10 (line 7)
+                                                            ;   {static_call}
+  0x00007c60a48f778c:   nop		dword ptr [rax + rax + 0x1fc]
+                                                            ;   {other}
+  0x00007c60a48f7794:   mov		edi, dword ptr [rsp + 0x40]
+  0x00007c60a48f7798:   sub		edi, 2
+  0x00007c60a48f779b:   mov		rsi, rdi
+  0x00007c60a48f779e:   mov		dword ptr [rsp + 0x48], eax
+  0x00007c60a48f77a2:   nop		dword ptr [rax + rax]
+  0x00007c60a48f77a7:   call		0x7c60a48f7740      ; ImmutableOopMap {}
+                                                            ;*invokestatic fib {reexecute=0 rethrow=0 return_oop=0}
+                                                            ; - Fib::fib@16 (line 7)
+                                                            ; - Fib::fib@10 (line 7)
+                                                            ;   {static_call}
+  0x00007c60a48f77ac:   nop		dword ptr [rax + rax + 0x100021c]
+                                                            ;   {other}
+  0x00007c60a48f77b4:   mov		esi, dword ptr [rsp + 0x48]
+  0x00007c60a48f77b8:   add		esi, eax
+  0x00007c60a48f77ba:   mov		rdi, rsi
+  0x00007c60a48f77bd:   mov		esi, dword ptr [rsp + 0x44]
+  0x00007c60a48f77c1:   sub		esi, 2
+  0x00007c60a48f77c4:   cmp		esi, 2
+  0x00007c60a48f77c7:   jl		0x7c60a48f780e
+  0x00007c60a48f77cd:   mov		dword ptr [rsp + 0x50], edi
+  0x00007c60a48f77d1:   mov		rbx, rsi
+  0x00007c60a48f77d4:   dec		ebx
+  0x00007c60a48f77d6:   mov		dword ptr [rsp + 0x4c], esi
+  0x00007c60a48f77da:   mov		rsi, rbx
+  0x00007c60a48f77dd:   nop		
+  0x00007c60a48f77df:   call		0x7c60a48f7740      ; ImmutableOopMap {}
+                                                            ;*invokestatic fib {reexecute=0 rethrow=0 return_oop=0}
+                                                            ; - Fib::fib@10 (line 7)
+                                                            ; - Fib::fib@16 (line 7)
+                                                            ;   {static_call}
+  0x00007c60a48f77e4:   nop		dword ptr [rax + rax + 0x2000254]
+                                                            ;   {other}
+  0x00007c60a48f77ec:   mov		esi, dword ptr [rsp + 0x4c]
+  0x00007c60a48f77f0:   sub		esi, 2
+  0x00007c60a48f77f3:   mov		dword ptr [rsp + 0x54], eax
+  0x00007c60a48f77f7:   call		0x7c60a48f7740      ; ImmutableOopMap {}
+                                                            ;*invokestatic fib {reexecute=0 rethrow=0 return_oop=0}
+                                                            ; - Fib::fib@16 (line 7)
+                                                            ; - Fib::fib@16 (line 7)
+                                                            ;   {static_call}
+  0x00007c60a48f77fc:   nop		dword ptr [rax + rax + 0x300026c]
+                                                            ;   {other}
+  0x00007c60a48f7804:   mov		esi, dword ptr [rsp + 0x54]
+  0x00007c60a48f7808:   add		esi, eax
+  0x00007c60a48f780a:   mov		edi, dword ptr [rsp + 0x50]
+  0x00007c60a48f780e:   add		esi, edi
+  0x00007c60a48f7810:   mov		rax, rsi
+  0x00007c60a48f7813:   add		rsp, 0x60
+  0x00007c60a48f7817:   pop		rbp
+  0x00007c60a48f7818:   cmp		rsp, qword ptr [r15 + 0x450]
+                                                            ;   {poll_return}
+  0x00007c60a48f781f:   ja		0x7c60a48f783c
+  0x00007c60a48f7825:   ret		
+  0x00007c60a48f7826:   mov		rax, rsi
+  0x00007c60a48f7829:   add		rsp, 0x60
+  0x00007c60a48f782d:   pop		rbp
+  0x00007c60a48f782e:   cmp		rsp, qword ptr [r15 + 0x450]
+                                                            ;   {poll_return}
+  0x00007c60a48f7835:   ja		0x7c60a48f7852
+  0x00007c60a48f783b:   ret		
+  0x00007c60a48f783c:   movabs		r10, 0x7c60a48f7818 ;   {internal_word}
+  0x00007c60a48f7846:   mov		qword ptr [r15 + 0x468], r10
+  0x00007c60a48f784d:   jmp		0x7c60a4854400      ;   {runtime_call SafepointBlob}
+  0x00007c60a48f7852:   movabs		r10, 0x7c60a48f782e ;   {internal_word}
+  0x00007c60a48f785c:   mov		qword ptr [r15 + 0x468], r10
+  0x00007c60a48f7863:   jmp		0x7c60a4854400      ;   {runtime_call SafepointBlob}
+  0x00007c60a48f7868:   mov		rax, qword ptr [r15 + 0x500]
+  0x00007c60a48f786f:   mov		qword ptr [r15 + 0x500], 0
+  0x00007c60a48f787a:   mov		qword ptr [r15 + 0x508], 0
+  0x00007c60a48f7885:   add		rsp, 0x60
+  0x00007c60a48f7889:   pop		rbp
+  0x00007c60a48f788a:   jmp		0x7c60a48ea700      ;   {runtime_call unwind_exception Runtime1 stub}
+  0x00007c60a48f788f:   hlt		
+[Stub Code]
+  0x00007c60a48f7890:   movabs		rbx, 0              ;   {no_reloc}
+  0x00007c60a48f789a:   jmp		0x7c60a48f789a      ;   {runtime_call nmethod}
+[Exception Handler]
+== HotSpot C1: Loops::work
+[Verified Entry Point]
+  # {method} {0x00007a79a8400328} 'work' '([II)J' in 'Loops'
+  0x00007a79f48f7720:   mov		dword ptr [rsp - 0x14000], eax
+  0x00007a79f48f7727:   push		rbp
+  0x00007a79f48f7728:   sub		rsp, 0x50
+  0x00007a79f48f772c:   cmp		dword ptr [r15 + 0x20], 1
+  0x00007a79f48f7734:   je		0x7a79f48f773b
+  0x00007a79f48f7736:   call		0x7a79f4837fe0      ;   {runtime_call StubRoutines (final stubs)}
+  0x00007a79f48f773b:   mov		rdi, rdx
+  0x00007a79f48f773e:   mov		ebx, 0
+  0x00007a79f48f7743:   mov		rcx, 0
+  0x00007a79f48f774a:   jmp		0x7a79f48f77da
+  0x00007a79f48f774f:   nop		
+  0x00007a79f48f7750:   mov		rax, rbx
+  0x00007a79f48f7753:   and		eax, 0x3ff
+  0x00007a79f48f7758:   cmp		eax, dword ptr [rsi + 0xc]
+                                                            ; implicit exception: dispatches to 0x00007a79f48f7886
+  0x00007a79f48f775b:   jae		0x7a79f48f7890
+  0x00007a79f48f7761:   movsxd		rax, eax
+  0x00007a79f48f7764:   mov		r8d, dword ptr [rsi + rax*4 + 0x10]
+  0x00007a79f48f7769:   mov		rax, rbx
+  0x00007a79f48f776c:   mov		r9d, 7
+  0x00007a79f48f7772:   cmp		eax, 0x80000000
+  0x00007a79f48f7777:   jne		0x7a79f48f7789
+  0x00007a79f48f777d:   xor		edx, edx
+  0x00007a79f48f777f:   cmp		r9d, -1
+  0x00007a79f48f7783:   je		0x7a79f48f778d
+  0x00007a79f48f7789:   cdq		
+  0x00007a79f48f778a:   idiv		r9d                 ; implicit exception: dispatches to 0x00007a79f48f789e
+  0x00007a79f48f778d:   xor		r8, rbx
+  0x00007a79f48f7790:   mov		rax, r8
+  0x00007a79f48f7793:   shl		r8d, 5
+  0x00007a79f48f7797:   sub		r8d, eax
+  0x00007a79f48f779a:   add		r8d, edx
+  0x00007a79f48f779d:   movsxd		r8, r8d
+  0x00007a79f48f77a0:   add		r8, rcx
+  0x00007a79f48f77a3:   mov		rcx, r8
+  0x00007a79f48f77a6:   movabs		r10, 1
+  0x00007a79f48f77b0:   and		rcx, r10
+  0x00007a79f48f77b3:   mov		rax, 0
+  0x00007a79f48f77ba:   cmp		rcx, rax
+  0x00007a79f48f77bd:   jne		0x7a79f48f77cb
+  0x00007a79f48f77c3:   mov		ecx, 1
+  0x00007a79f48f77c8:   sar		r8, cl
+  0x00007a79f48f77cb:   inc		ebx
+  0x00007a79f48f77cd:   mov		r10, qword ptr [r15 + 0x458]
+                                                            ; ImmutableOopMap {rsi=Oop }
+                                                            ;*goto {reexecute=1 rethrow=0 return_oop=0}
+                                                            ; - (reexecute) Loops::work@54 (line 7)
+  0x00007a79f48f77d4:   test		dword ptr [r10], eax;   {poll}
+  0x00007a79f48f77d7:   mov		rcx, r8
+  0x00007a79f48f77da:   cmp		ebx, edi
+  0x00007a79f48f77dc:   jl		0x7a79f48f7750
+  0x00007a79f48f77e2:   mov		rax, rcx
+  0x00007a79f48f77e5:   add		rsp, 0x50
+  0x00007a79f48f77e9:   pop		rbp
+  0x00007a79f48f77ea:   cmp		rsp, qword ptr [r15 + 0x450]
+                                                            ;   {poll_return}
+  0x00007a79f48f77f1:   ja		0x7a79f48f78a3
+  0x00007a79f48f77f7:   ret		
+  0x00007a79f48f77f8:   mov		dword ptr [rsp - 0x14000], eax
+  0x00007a79f48f77ff:   push		rbp
+  0x00007a79f48f7800:   sub		rsp, 0x50
+  0x00007a79f48f7804:   cmp		dword ptr [r15 + 0x20], 0
+  0x00007a79f48f780c:   je		0x7a79f48f7813
+  0x00007a79f48f780e:   call		0x7a79f4837fe0      ;   {runtime_call StubRoutines (final stubs)}
+  0x00007a79f48f7813:   mov		edi, 0x28
+  0x00007a79f48f7818:   movsxd		rdi, edi
+  0x00007a79f48f781b:   mov		rbx, qword ptr [rsi + rdi]
+  0x00007a79f48f781f:   mov		edi, 0x20
+  0x00007a79f48f7824:   movsxd		rdi, edi
+  0x00007a79f48f7827:   mov		eax, dword ptr [rsi + rdi]
+  0x00007a79f48f782a:   mov		edi, 0x10
+  0x00007a79f48f782f:   movsxd		rdi, edi
+  0x00007a79f48f7832:   mov		rdx, qword ptr [rsi + rdi]
+  0x00007a79f48f7836:   mov		edi, 8
+  0x00007a79f48f783b:   movsxd		rdi, edi
+  0x00007a79f48f783e:   mov		ecx, dword ptr [rsi + rdi]
+  0x00007a79f48f7841:   mov		rdi, rsi
+  0x00007a79f48f7844:   mov		qword ptr [rsp + 0x40], rbx
+  0x00007a79f48f7849:   mov		dword ptr [rsp + 0x34], eax
+  0x00007a79f48f784d:   mov		qword ptr [rsp + 0x38], rdx
+  0x00007a79f48f7852:   mov		dword ptr [rsp + 0x30], ecx
+  0x00007a79f48f7856:   call		0x7a7a05bd23a0      ;   {runtime_call SharedRuntime::OSR_migration_end(long*)}
+  0x00007a79f48f785b:   nop		dword ptr [rax + rax];   {other}
+  0x00007a79f48f7863:   mov		ecx, dword ptr [rsp + 0x30]
+  0x00007a79f48f7867:   mov		rbx, rcx
+  0x00007a79f48f786a:   mov		rdx, qword ptr [rsp + 0x38]
+  0x00007a79f48f786f:   mov		rcx, rdx
+  0x00007a79f48f7872:   mov		eax, dword ptr [rsp + 0x34]
+  0x00007a79f48f7876:   mov		rdi, rax
+  0x00007a79f48f7879:   mov		rax, qword ptr [rsp + 0x40]
+  0x00007a79f48f787e:   mov		rsi, rax
+  0x00007a79f48f7881:   jmp		0x7a79f48f77da
+  0x00007a79f48f7886:   call		0x7a79f48ecb00      ; ImmutableOopMap {rsi=Oop }
+                                                            ;*iaload {reexecute=0 rethrow=0 return_oop=0}
+                                                            ; - Loops::work@18 (line 8)
+                                                            ;   {runtime_call throw_null_pointer_exception Runtime1 stub}
+  0x00007a79f48f788b:   call		0x7a79f48ecb00      ; ImmutableOopMap {rsi=Oop }
+                                                            ;*iaload {reexecute=0 rethrow=0 return_oop=0}
+                                                            ; - Loops::work@18 (line 8)
+                                                            ;   {runtime_call throw_null_pointer_exception Runtime1 stub}
+  0x00007a79f48f7890:   mov		qword ptr [rsp], rax
+  0x00007a79f48f7894:   mov		qword ptr [rsp + 8], rsi
+  0x00007a79f48f7899:   call		0x7a79f48ebc00      ; ImmutableOopMap {rsi=Oop }
+                                                            ;*iaload {reexecute=0 rethrow=0 return_oop=0}
+                                                            ; - Loops::work@18 (line 8)
+                                                            ;   {runtime_call throw_range_check_failed Runtime1 stub}
+  0x00007a79f48f789e:   call		0x7a79f48ec500      ; ImmutableOopMap {rsi=Oop }
+                                                            ;*irem {reexecute=0 rethrow=0 return_oop=0}
+                                                            ; - Loops::work@34 (line 9)
+                                                            ;   {runtime_call throw_div0_exception Runtime1 stub}
+  0x00007a79f48f78a3:   movabs		r10, 0x7a79f48f77ea ;   {internal_word}
+  0x00007a79f48f78ad:   mov		qword ptr [r15 + 0x468], r10
+  0x00007a79f48f78b4:   jmp		0x7a79f4854400      ;   {runtime_call SafepointBlob}
+  0x00007a79f48f78b9:   mov		rax, qword ptr [r15 + 0x500]
+  0x00007a79f48f78c0:   mov		qword ptr [r15 + 0x500], 0
+  0x00007a79f48f78cb:   mov		qword ptr [r15 + 0x508], 0
+  0x00007a79f48f78d6:   add		rsp, 0x50
+  0x00007a79f48f78da:   pop		rbp
+  0x00007a79f48f78db:   jmp		0x7a79f48eb300      ;   {runtime_call unwind_exception Runtime1 stub}
+[Exception Handler]
+[Verified Entry Point]
+  # {method} {0x00007a79a8400328} 'work' '([II)J' in 'Loops'
+  # parm0:    rsi:rsi   = '[I'
+  # parm1:    rdx       = int
+  #           [sp+0x50]  (sp of caller)
+  0x00007a79f48f7ba0:   mov		dword ptr [rsp - 0x14000], eax
+  0x00007a79f48f7ba7:   push		rbp
+  0x00007a79f48f7ba8:   sub		rsp, 0x40
+  0x00007a79f48f7bac:   cmp		dword ptr [r15 + 0x20], 1
+  0x00007a79f48f7bb4:   je		0x7a79f48f7bbb
+  0x00007a79f48f7bb6:   call		0x7a79f4837fe0      ;   {runtime_call StubRoutines (final stubs)}
+  0x00007a79f48f7bbb:   mov		rdi, rdx
+  0x00007a79f48f7bbe:   mov		ebx, 0
+  0x00007a79f48f7bc3:   mov		rcx, 0
+  0x00007a79f48f7bca:   jmp		0x7a79f48f7c54
+  0x00007a79f48f7bcf:   nop		
+  0x00007a79f48f7bd0:   mov		rax, rbx
+  0x00007a79f48f7bd3:   and		eax, 0x3ff
+  0x00007a79f48f7bd8:   cmp		eax, dword ptr [rsi + 0xc]
+                                                            ; implicit exception: dispatches to 0x00007a79f48f7c72
+  0x00007a79f48f7bdb:   jae		0x7a79f48f7c7c
+  0x00007a79f48f7be1:   movsxd		rax, eax
+  0x00007a79f48f7be4:   mov		r8d, dword ptr [rsi + rax*4 + 0x10]
+  0x00007a79f48f7be9:   mov		rax, rbx
+  0x00007a79f48f7bec:   mov		r9d, 7
+  0x00007a79f48f7bf2:   cmp		eax, 0x80000000
+  0x00007a79f48f7bf7:   jne		0x7a79f48f7c09
+  0x00007a79f48f7bfd:   xor		edx, edx
+  0x00007a79f48f7bff:   cmp		r9d, -1
+  0x00007a79f48f7c03:   je		0x7a79f48f7c0d
+  0x00007a79f48f7c09:   cdq		
+  0x00007a79f48f7c0a:   idiv		r9d                 ; implicit exception: dispatches to 0x00007a79f48f7c8a
+  0x00007a79f48f7c0d:   xor		r8, rbx
+  0x00007a79f48f7c10:   mov		rax, r8
+  0x00007a79f48f7c13:   shl		r8d, 5
+  0x00007a79f48f7c17:   sub		r8d, eax
+  0x00007a79f48f7c1a:   add		r8d, edx
+  0x00007a79f48f7c1d:   movsxd		r8, r8d
+  0x00007a79f48f7c20:   add		r8, rcx
+  0x00007a79f48f7c23:   mov		rcx, r8
+  0x00007a79f48f7c26:   movabs		r10, 1
+  0x00007a79f48f7c30:   and		rcx, r10
+  0x00007a79f48f7c33:   cmp		rcx, 0
+  0x00007a79f48f7c37:   jne		0x7a79f48f7c45
+  0x00007a79f48f7c3d:   mov		ecx, 1
+  0x00007a79f48f7c42:   sar		r8, cl
+  0x00007a79f48f7c45:   inc		ebx
+  0x00007a79f48f7c47:   mov		r10, qword ptr [r15 + 0x458]
+                                                            ; ImmutableOopMap {rsi=Oop }
+                                                            ;*goto {reexecute=1 rethrow=0 return_oop=0}
+                                                            ; - (reexecute) Loops::work@54 (line 7)
+  0x00007a79f48f7c4e:   test		dword ptr [r10], eax;   {poll}
+  0x00007a79f48f7c51:   mov		rcx, r8
+  0x00007a79f48f7c54:   cmp		ebx, edi
+  0x00007a79f48f7c56:   jl		0x7a79f48f7bd0
+  0x00007a79f48f7c5c:   mov		rax, rcx
+  0x00007a79f48f7c5f:   add		rsp, 0x40
+  0x00007a79f48f7c63:   pop		rbp
+  0x00007a79f48f7c64:   cmp		rsp, qword ptr [r15 + 0x450]
+                                                            ;   {poll_return}
+  0x00007a79f48f7c6b:   ja		0x7a79f48f7c8f
+  0x00007a79f48f7c71:   ret		
+  0x00007a79f48f7c72:   call		0x7a79f48ecb00      ; ImmutableOopMap {rsi=Oop }
+                                                            ;*iaload {reexecute=0 rethrow=0 return_oop=0}
+                                                            ; - Loops::work@18 (line 8)
+                                                            ;   {runtime_call throw_null_pointer_exception Runtime1 stub}
+  0x00007a79f48f7c77:   call		0x7a79f48ecb00      ; ImmutableOopMap {rsi=Oop }
+                                                            ;*iaload {reexecute=0 rethrow=0 return_oop=0}
+                                                            ; - Loops::work@18 (line 8)
+                                                            ;   {runtime_call throw_null_pointer_exception Runtime1 stub}
+  0x00007a79f48f7c7c:   mov		qword ptr [rsp], rax
+  0x00007a79f48f7c80:   mov		qword ptr [rsp + 8], rsi
+  0x00007a79f48f7c85:   call		0x7a79f48ebc00      ; ImmutableOopMap {rsi=Oop }
+                                                            ;*iaload {reexecute=0 rethrow=0 return_oop=0}
+                                                            ; - Loops::work@18 (line 8)
+                                                            ;   {runtime_call throw_range_check_failed Runtime1 stub}
+  0x00007a79f48f7c8a:   call		0x7a79f48ec500      ; ImmutableOopMap {rsi=Oop }
+                                                            ;*irem {reexecute=0 rethrow=0 return_oop=0}
+                                                            ; - Loops::work@34 (line 9)
+                                                            ;   {runtime_call throw_div0_exception Runtime1 stub}
+  0x00007a79f48f7c8f:   movabs		r10, 0x7a79f48f7c64 ;   {internal_word}
+  0x00007a79f48f7c99:   mov		qword ptr [r15 + 0x468], r10
+  0x00007a79f48f7ca0:   jmp		0x7a79f4854400      ;   {runtime_call SafepointBlob}
+  0x00007a79f48f7ca5:   mov		rax, qword ptr [r15 + 0x500]
+  0x00007a79f48f7cac:   mov		qword ptr [r15 + 0x500], 0
+  0x00007a79f48f7cb7:   mov		qword ptr [r15 + 0x508], 0
+  0x00007a79f48f7cc2:   add		rsp, 0x40
+  0x00007a79f48f7cc6:   pop		rbp
+  0x00007a79f48f7cc7:   jmp		0x7a79f48eb300      ;   {runtime_call unwind_exception Runtime1 stub}
+  0x00007a79f48f7ccc:   hlt		
+  0x00007a79f48f7ccd:   hlt		
+  0x00007a79f48f7cce:   hlt		
+  0x00007a79f48f7ccf:   hlt		
+[Exception Handler]
+== HotSpot C1: Vol::set
+[Verified Entry Point]
+  # {method} {0x000073c5344002b8} 'set' '(I)V' in 'Vol'
+  # parm0:    rsi       = int
+  #           [sp+0x30]  (sp of caller)
+  0x000073c58c2f7720:   mov		dword ptr [rsp - 0x14000], eax
+  0x000073c58c2f7727:   push		rbp
+  0x000073c58c2f7728:   sub		rsp, 0x20
+  0x000073c58c2f772c:   cmp		dword ptr [r15 + 0x20], 1
+  0x000073c58c2f7734:   je		0x73c58c2f773b
+  0x000073c58c2f7736:   call		0x73c58c237fe0      ;   {runtime_call StubRoutines (final stubs)}
+  0x000073c58c2f773b:   movabs		rdi, 0x84012790     ;   {oop(a 'java/lang/Class'{0x0000000084012790} = 'Vol')}
+  0x000073c58c2f7745:   mov		dword ptr [rdi + 0x70], esi
+  0x000073c58c2f7748:   lock add		dword ptr [rsp - 0x40], 0
+  0x000073c58c2f774e:   add		rsp, 0x20
+  0x000073c58c2f7752:   pop		rbp
+  0x000073c58c2f7753:   cmp		rsp, qword ptr [r15 + 0x450]
+                                                            ;   {poll_return}
+  0x000073c58c2f775a:   ja		0x73c58c2f7761
+  0x000073c58c2f7760:   ret		
+  0x000073c58c2f7761:   movabs		r10, 0x73c58c2f7753 ;   {internal_word}
+  0x000073c58c2f776b:   mov		qword ptr [r15 + 0x468], r10
+  0x000073c58c2f7772:   jmp		0x73c58c254400      ;   {runtime_call SafepointBlob}
+  0x000073c58c2f7777:   mov		rax, qword ptr [r15 + 0x500]
+  0x000073c58c2f777e:   mov		qword ptr [r15 + 0x500], 0
+  0x000073c58c2f7789:   mov		qword ptr [r15 + 0x508], 0
+  0x000073c58c2f7794:   add		rsp, 0x20
+  0x000073c58c2f7798:   pop		rbp
+99999
+  0x000073c58c2f7799:   jmp		0x73c58c2eb000      ;   {runtime_call unwind_exception Runtime1 stub}
+  0x000073c58c2f779e:   hlt		
+  0x000073c58c2f779f:   hlt		
+[Exception Handler]
+== every earlier program, interpreted and compiled
+JIT -Xjit:threshold=0,sync : same 104, different 0
+all done

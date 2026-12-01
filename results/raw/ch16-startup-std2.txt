@@ -1,0 +1,21 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 09:57 UTC
+$ ./startup.sh
+Benchmark 1: cortado -Xint
+  Time (mean ± σ):     133.5 ms ±   1.2 ms    [User: 107.9 ms, System: 29.4 ms]
+  Range (min … max):   132.0 ms … 134.9 ms    5 runs
+Benchmark 2: cortado -Xjit
+  Time (mean ± σ):     129.0 ms ±   1.7 ms    [User: 103.9 ms, System: 32.0 ms]
+  Range (min … max):   126.7 ms … 131.6 ms    5 runs
+Benchmark 3: cortado -Xjit:threshold=0,sync
+  Time (mean ± σ):     152.7 ms ±   1.5 ms    [User: 124.9 ms, System: 32.8 ms]
+  Range (min … max):   150.9 ms … 154.6 ms    5 runs
+== -Xjit -Xtrace:jit, the summary
+[jit] 86 methods compiled, 0 not, 53298 bytes of code, 0 bail-outs to the interpreter
+== -Xjit:threshold=0,sync -Xtrace:jit, the summary
+[jit] 1268 methods compiled, 0 not, 1503132 bytes of code, 1047 bail-outs to the interpreter: invokespecial 265, invokevirtual 257, invokestatic 167, getstatic 120, getfield 76, new 64, invokeinterface 32, putfield 28, ldc 22, ldc_w 9, putstatic 7
+== the 5 largest methods compiled at threshold 0
+[jit]  115.722   490 jdk.internal.module.SystemModules$default::moduleDescriptors (19344 bytes) after 1 calls and 0 back edges: 359789 bytes of code in 6832 us, 5102 helper calls, 1 polls
+[jit]  140.882   596 jdk.internal.module.SystemModules$default::moduleHashes (12812 bytes) after 1 calls and 0 back edges: 242595 bytes of code in 3612 us, 201 helper calls, 1 polls
+[jit]  179.088   824 jdk.internal.module.SystemModules$default::moduleReads (1382 bytes) after 1 calls and 0 back edges: 29283 bytes of code in 412 us, 447 helper calls, 1 polls
+[jit]  111.388   474 jdk.internal.module.ModuleBootstrap::boot2 (1332 bytes) after 1 calls and 0 back edges: 14497 bytes of code in 538 us, 175 helper calls, 3 polls, left: athrowx2
+[jit]  221.461   984 java.net.URLStreamHandler::parseURL (1124 bytes) after 1 calls and 0 back edges: 12734 bytes of code in 264 us, 122 helper calls, 5 polls, left: athrowx4

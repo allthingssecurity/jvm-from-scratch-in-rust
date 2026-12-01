@@ -1,0 +1,17 @@
+# VM jvm-c4, c4-standard-4, kernel 7.0.0-1018-gcp, 2026-12-01 09:58 UTC
+== Counter under -Xgc:stress,verify, five runs, with safepoint.rs fixed
+with synchronized: 2000000
+without: lost some
+exit status 0
+with synchronized: 2000000
+without: lost some
+exit status 0
+with synchronized: 2000000
+without: lost some
+exit status 0
+with synchronized: 2000000
+without: lost some
+exit status 0
+with synchronized: 2000000
+without: lost some
+exit status 0

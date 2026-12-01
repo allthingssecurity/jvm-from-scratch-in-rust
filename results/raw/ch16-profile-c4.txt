@@ -1,0 +1,25 @@
+# VM jvm-c4, c4-standard-4, kernel 7.0.0-1018-gcp, 2026-12-01 09:59 UTC
+== perf record -e cycles: Fib 30 20, -Xjit
+    39.04%  [.] <vm::runtime::Vm>::call_compiled
+    33.82%  [.] Fib.fib(I)I
+    14.25%  [.] <vm::runtime::Vm>::jit_call_site
+     3.56%  [.] vm::jit_rt::call
+     1.72%  [.] <jit::cache::CodeCache>::enter
+     0.66%  [.] malloc
+     0.61%  [.] _int_malloc
+     0.55%  [.] <classfile::constant::ConstantPool>::parse
+     0.49%  [.] <vm::runtime::Vm>::run
+     0.33%  [.] <core::iter::adapters::map::Map<core::char::decode::DecodeUtf16<core::iter::adapters::copied::Copied<core::slice::iter::Iter<u16>>>, classfile::mutf8::to_string_lossy::{closure#0}> as core::iter::traits::iterator::Iterator>::fold::<(), core::iter::traits::iterator::Iterator::for_each::call<char, <alloc::string::String as core::iter::traits::collect::Extend<char>>::extend<core::iter::adapters::map::Map<core::char::decode::DecodeUtf16<core::iter::adapters::copied::Copied<core::slice::iter::Iter<u16>>>, classfile::mutf8::to_string_lossy::{closure#0}>>::{closure#0}>::{closure#0}>
+     0.32%  [k] asm_exc_page_fault
+     0.31%  [k] _raw_spin_lock
+     0.24%  [.] __memmove_avx512_unaligned_erms
+     0.23%  [.] classfile::descriptor::method
+== perf record -e cycles: Loops 20000, -Xjit
+    81.12%  [.] Loops.work([II)J
+     7.71%  [.] <vm::runtime::Vm>::run
+     0.82%  [.] malloc
+     0.62%  [.] _int_malloc
+     0.61%  [.] <classfile::constant::ConstantPool>::parse
+     0.46%  [k] _raw_spin_lock
+     0.41%  [k] asm_exc_page_fault
+     0.35%  [k] sync_regs
