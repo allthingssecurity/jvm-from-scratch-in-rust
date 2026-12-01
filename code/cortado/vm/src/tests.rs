@@ -690,6 +690,19 @@ fn the_verifier_accepts_good_code() {
 }
 
 #[test]
+fn a_parenthesis_in_a_class_name_is_not_the_end_of_the_parameters() {
+    // Chapter 19's verifier fuzzer: `java)lang/String` is a legal class
+    // name, and the verifier took the descriptor apart at its `)` and
+    // read past the end of the parameters. A method taking a `p)q` and
+    // returning at once verifies.
+    let mut a = Asm::new();
+    a.static_method("f", "(Lp)q;)V", 1, 1, &[0xb1]);
+    let mut vm = a.vm("paren");
+    vm.set_verify(Verify::default());
+    assert!(vm.call("T", "f", "(Lp)q;)V", &[0]).is_ok());
+}
+
+#[test]
 fn the_verifier_refuses_bad_code() {
     let cases: [(&str, &[u8], &str); 4] = [
         // iconst_1; ireturn, in a void method.
@@ -714,6 +727,46 @@ fn the_verifier_refuses_bad_code() {
         a.static_method("f", desc, 1, 1, code);
         assert_eq!(verify_error(&a, &format!("bad{i}"), desc), *want);
     }
+}
+
+/// Chapter 19: where cortado's VerifyError said something other than
+/// HotSpot's, on class files the verifier comparison mutated.
+#[test]
+fn the_verifier_says_what_hotspot_says() {
+    let cases: [(&str, &[u8], &str); 4] = [
+        // iconst_2; iload_0; lushr (an int, then a long, from two ints):
+        // HotSpot's second pop fails too, and its message wins.
+        ("(I)I", &[0x05, 0x1a, 0x7d, 0xac], "Operand stack underflow"),
+        // One of HotSpot's own bytecodes (fast_agetfield): it fits, so
+        // the verifier reaches it and names it.
+        ("(I)V", &[0xcb, 0, 1, 0xb1], "Bad instruction: cb"),
+        // fast_faccess_0 is four bytes long: cut short, it is no
+        // instruction at all (generate_code_data).
+        ("(I)V", &[0x04, 0xdf], "Bad instruction"),
+        // new #200, past the end of the constant pool.
+        (
+            "(I)V",
+            &[0xbb, 0, 200, 0xb1],
+            "Illegal constant pool index 200 in class T",
+        ),
+    ];
+    for (i, (desc, code, want)) in cases.iter().enumerate() {
+        let mut a = Asm::new();
+        a.static_method("f", desc, 2, 1, code);
+        assert_eq!(verify_error(&a, &format!("hs{i}"), desc), *want);
+    }
+    // HotSpot checks that the arguments fit while it parses the class
+    // file, so the ClassFormatError names the class file.
+    let mut a = Asm::new();
+    a.static_method("f", "(J)V", 1, 1, &[0xb1]);
+    let mut vm = a.vm("hsargs");
+    vm.set_verify(Verify::default());
+    let e = vm.call("T", "f", "(J)V", &[0, 0]).unwrap_err();
+    let want = "Arguments can't fit into locals in class file T";
+    assert_eq!(
+        e.kind,
+        Kind::Exception("java.lang.ClassFormatError", want.to_string())
+    );
 }
 
 #[test]

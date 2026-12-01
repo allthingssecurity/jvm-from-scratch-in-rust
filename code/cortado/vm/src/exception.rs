@@ -45,7 +45,10 @@ impl Vm {
             let ex = match &e.kind {
                 Kind::Exception(class, msg) => {
                     match self.new_throwable(t, class, msg) {
-                        Ok(r) => r,
+                        Ok(r) => {
+                            self.attach_cause(t, r, e.cause.as_deref());
+                            r
+                        }
                         // The constructor threw: that is thrown instead.
                         Err(x) if matches!(x.kind, Kind::Thrown(_)) => {
                             e = x;
@@ -461,6 +464,29 @@ impl Vm {
 
     /// Sets an exception's cause, as Throwable.initCause would on a new
     /// one.
+    /// The cause an Abort carries, made and set on `ex`; if it cannot be
+    /// made, `ex` goes without one. Made without running its constructor,
+    /// so that no Java code runs, and no collection moves `ex`, while
+    /// only this Rust function holds it.
+    fn attach_cause(&mut self, t: &mut Thread, ex: Ref, cause: Option<&Abort>) {
+        let Some(Abort {
+            kind: Kind::Exception(class, msg),
+            ..
+        }) = cause
+        else {
+            return;
+        };
+        let Ok(id) = self.load_with(Loader::Boot, &class.replace('.', "/"))
+        else {
+            return;
+        };
+        if self.link(id).is_ok()
+            && let Ok(c) = self.preinitialized(t, id, msg)
+        {
+            self.set_cause(ex, c);
+        }
+    }
+
     pub(crate) fn set_cause(&mut self, ex: Ref, cause: Ref) {
         self.heap.put_ref(ex, self.off(THROWABLE, "cause"), cause);
     }

@@ -208,7 +208,7 @@ fn main() -> ExitCode {
         eprintln!("{}", vm.intrinsic_report());
     }
     if trace.jit {
-        eprintln!("{}", vm.jit_report());
+        vm::trace_jit(vm.jit_report());
     }
     match result {
         Ok(status) => ExitCode::from(status as u8),

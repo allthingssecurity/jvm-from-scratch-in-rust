@@ -466,6 +466,22 @@ impl Heap {
         small || o.large.iter().any(|&(_, s)| s >= n)
     }
 
+    /// What the old generation can take for certain, in its free chunks
+    /// and above `top` up to -Xmx, of objects of at most `largest`
+    /// bytes. An object fails to fit only when every chunk, and the room
+    /// above `top`, has less left than it; so each may waste up to
+    /// `largest - 8` bytes and counts that much less.
+    pub fn promotable(&self, largest: usize) -> usize {
+        let waste = largest.next_multiple_of(8).saturating_sub(8);
+        let o = self.old();
+        let small: usize = (o.small.iter().enumerate())
+            .map(|(k, l)| l.len() * (k * 8).saturating_sub(waste))
+            .sum();
+        let large: usize =
+            o.large.iter().map(|&(_, s)| s.saturating_sub(waste)).sum();
+        small + large + self.old_contiguous().saturating_sub(waste)
+    }
+
     /// Sets the old generation's capacity (as an amount, not an end),
     /// between what is in use up to `top` and -Xmx.
     pub fn set_old_capacity(&self, c: usize) {
@@ -1169,6 +1185,21 @@ mod tests {
         // The 40 bytes left are a free chunk the walk can read.
         assert_eq!(h.get::<u32>(a + 24, 0), 40);
         assert_eq!(h.get::<u32>(a + 24, 4), FREE);
+    }
+
+    #[test]
+    fn free_chunks_count_for_promotion_less_what_they_may_waste() {
+        let h = Heap::new(1024, 1024);
+        let [a, _, c, _, e] = [0; 5].map(|_| object(&h));
+        for r in [a, c, e] {
+            h.mark(r);
+        }
+        h.sweep(&sixteen, false);
+        // Two 16-byte chunks, and 936 bytes above top.
+        assert_eq!(h.old_contiguous(), 936);
+        assert_eq!(h.promotable(8), 16 + 16 + 936);
+        assert_eq!(h.promotable(16), 8 + 8 + 928);
+        assert_eq!(h.promotable(1024), 0);
     }
 
     #[test]

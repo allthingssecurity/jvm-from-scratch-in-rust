@@ -225,6 +225,18 @@ pub(crate) struct JitThread {
 }
 
 /// The length of the invoke instruction `opcode`.
+/// Writes `-Xtrace:jit` output, whole lines, to stderr in one call.
+/// Rust's stderr is unbuffered, so `eprintln!` with arguments writes
+/// each piece on its own, and the program's output, from another thread
+/// to the same file or terminal, could land between them.
+pub fn trace_jit(mut lines: String) {
+    use std::io::Write;
+    if !lines.ends_with('\n') {
+        lines.push('\n');
+    }
+    let _ = std::io::stderr().write_all(lines.as_bytes());
+}
+
 pub(crate) fn invoke_len(opcode: u8) -> usize {
     match opcode {
         op::INVOKEINTERFACE | op::INVOKEDYNAMIC => 5,
@@ -1412,6 +1424,42 @@ pub(crate) fn request_osr(shared: &Arc<Shared>, m: MethodRef, pc: u32) {
     request(shared, m, Tier::Osr(pc));
 }
 
+impl Vm {
+    /// Chapter 19's JIT fuzzer: compiles every method of class `id` that
+    /// has bytecode, as the compiler thread would, but installs and runs
+    /// nothing; with the template JIT, then with the optimizing JIT.
+    /// Returns how many compilations worked, and why the others did not.
+    pub fn compile_class(&self, id: usize) -> (usize, Vec<String>) {
+        let shared: &Shared = &self.shared;
+        let class = shared.classes[id];
+        let (mut done, mut refused) = (0, Vec::new());
+        for &m in &class.methods {
+            if m.code.is_empty() || m.intrinsic.is_some() {
+                continue;
+            }
+            let mut env = VmEnv {
+                vm: shared,
+                class,
+                method: m,
+            };
+            let method = jit::compile::Method {
+                code: &m.code,
+                max_locals: m.max_locals,
+                max_stack: m.max_stack,
+            };
+            match jit::compile(&method, &mut env) {
+                Ok(_) => done += 1,
+                Err(why) => refused.push(why),
+            }
+            match crate::opt::compile_only(shared, m) {
+                Ok(()) => done += 1,
+                Err(why) => refused.push(format!("opt: {why}")),
+            }
+        }
+        (done, refused)
+    }
+}
+
 /// Compiles `m` and installs its code; afterwards its state is COMPILED
 /// with an entry, or FAILED.
 fn compile(shared: &Shared, m: MethodRef) {
@@ -1439,12 +1487,12 @@ fn compile(shared: &Shared, m: MethodRef) {
         Err(why) => {
             j.failed.fetch_add(1, Relaxed);
             if shared.trace.jit {
-                eprintln!(
+                trace_jit(format!(
                     "[jit] not compiled: {}.{}{}: {why}",
                     m.class_name.replace('/', "."),
                     m.name,
                     m.descriptor
-                );
+                ));
             }
             0
         }
@@ -1530,7 +1578,7 @@ fn install(
             .collect();
         let (calls, loops) =
             (m.jit.calls.load(Relaxed), m.jit.backedges.load(Relaxed));
-        eprintln!(
+        trace_jit(format!(
             "[jit] {:8.3} {n:5} {}::{} ({} bytes) after {calls} calls \
              and {loops} back edges: {} bytes of code in {} us, {} helper \
              calls, {} polls{}{}",
@@ -1544,7 +1592,7 @@ fn install(
             c.polls,
             if left.is_empty() { "" } else { ", left: " },
             left.join(" "),
-        );
+        ));
     }
     entry
 }

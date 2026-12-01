@@ -24,9 +24,20 @@ fn parse(bytes: &[u8], name: &str) -> Result<ClassFile, Abort> {
     })
 }
 
-fn not_found(name: &str) -> Abort {
-    let n = name.replace('/', ".");
-    Abort::exception("java.lang.NoClassDefFoundError", n)
+/// JVMS 5.3: no loader found the class. HotSpot names it in the internal
+/// form, `pkg/Gone`; when one of the JDK's Java class loaders looked (the
+/// platform and application loaders), the ClassNotFoundException it
+/// threw, `pkg.Gone`, is the cause (SystemDictionary's
+/// handle_resolution_exception). Chapter 19's MissingClass found that
+/// cortado said `pkg.Gone` with no cause.
+fn not_found(name: &str, loader: Loader) -> Abort {
+    let mut e = Abort::exception("java.lang.NoClassDefFoundError", name);
+    if loader != Loader::Boot {
+        let n = name.replace('/', ".");
+        let cnfe = Abort::exception("java.lang.ClassNotFoundException", n);
+        e.cause = Some(Box::new(cnfe));
+    }
+    e
 }
 
 impl Vm {
@@ -84,7 +95,7 @@ impl Vm {
             return Ok(id);
         }
         if loader == Loader::Boot {
-            return Err(not_found(name));
+            return Err(not_found(name, loader));
         }
         // Then the platform loader's modules (chapter 12): what the JDK's
         // BuiltinClassLoader does for a package of a module it was given.
@@ -104,10 +115,12 @@ impl Vm {
             }
         }
         if loader == Loader::Platform {
-            return Err(not_found(name));
+            return Err(not_found(name, loader));
         }
-        let (bytes, source) =
-            self.class_path.find(name).ok_or_else(|| not_found(name))?;
+        let (bytes, source) = self
+            .class_path
+            .find(name)
+            .ok_or_else(|| not_found(name, loader))?;
         self.define(Loader::App, name, &bytes, &source)
     }
 
@@ -555,6 +568,26 @@ impl Vm {
             }
         }
         (ids.len(), linked, load_time)
+    }
+
+    /// Chapter 19's verifier fuzzer: defines the class in `bytes` with
+    /// the application loader, whatever its name, and links it, which
+    /// verifies it. Then the loader goes back to the class it had under
+    /// that name, if any, so that the classes loaded before and after
+    /// see the class path's version, as with a fresh ClassLoader in
+    /// HotSpot.
+    pub fn define_and_link(&mut self, bytes: &[u8]) -> Result<ClassId, Abort> {
+        let name = parse(bytes, "")?.name().to_string();
+        let key = (Loader::App, name);
+        let before = self.by_name.lock().expect("names").remove(&key);
+        let id = self.define(Loader::App, &key.1, bytes, "fuzz");
+        let r = id.and_then(|id| self.link(id).map(|()| id));
+        let mut names = self.by_name.lock().expect("names");
+        match before {
+            Some(old) => names.insert(key, old),
+            None => names.remove(&key),
+        };
+        r
     }
 
     /// How many classes the VM has, array classes included.

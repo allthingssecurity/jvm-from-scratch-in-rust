@@ -187,6 +187,38 @@ fn bad_descriptor() {
 }
 
 #[test]
+fn a_member_reference_needs_a_good_descriptor() {
+    // Chapter 19: a Methodref to m:(L)V passed the parser, and the
+    // verifier, taking `(L)V` apart, read past its end and panicked.
+    let mut p = pool();
+    p.push(utf8(b"(L)V")); // #8
+    p.push(vec![12, 0, 5, 0, 8]); // #9 NameAndType m:(L)V
+    p.push(vec![10, 0, 2, 0, 9]); // #10 Methodref A.m:(L)V
+    let g = class_file(&p, p.len() + 1, &body());
+    assert_eq!(reason(&g).1, Reason::BadDescriptor("(L)V".into()));
+    // The same name and type through a Fieldref: not a field descriptor.
+    p[9] = vec![9, 0, 2, 0, 9];
+    let g = class_file(&p, p.len() + 1, &body());
+    assert_eq!(reason(&g).1, Reason::BadDescriptor("(L)V".into()));
+}
+
+#[test]
+fn a_class_name_may_hold_a_parenthesis() {
+    // Chapter 19: the verifier fuzzer turned java/lang/String into
+    // java)lang/String in a descriptor. That is a legal class name (JVMS
+    // 4.2.2), so the descriptor is good, and the parameters end at the
+    // second `)`, not the first.
+    let d = "(Ljava/lang/String;Ljava)lang/String;)Ljava/lang/String;";
+    assert!(crate::descriptor::method(d).is_some());
+    assert_eq!(
+        crate::descriptor::split(d),
+        Some(("Ljava/lang/String;Ljava)lang/String;", "Ljava/lang/String;"))
+    );
+    assert_eq!(crate::descriptor::split("()V"), Some(("", "V")));
+    assert_eq!(crate::descriptor::split("(L)V"), None);
+}
+
+#[test]
 fn invokedynamic_needs_a_bootstrap_method() {
     let mut p = pool();
     p.push(vec![12, 0, 5, 0, 6]); // #8 NameAndType m:()V

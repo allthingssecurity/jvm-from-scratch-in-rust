@@ -652,7 +652,7 @@ pub(crate) fn compile_opt(
     }
     if shared.trace.jit {
         let (calls, loops) = (j.calls.load(Relaxed), j.backedges.load(Relaxed));
-        eprintln!(
+        let mut lines = format!(
             "[jit] {:8.3} {:5} opt {}::{}{} ({} bytes) after {calls} calls \
              and {loops} back edges: {} bytes of code in {} us, frame {} \
              slots, {} sites; checks removed: {} null, {} range",
@@ -670,14 +670,33 @@ pub(crate) fn compile_opt(
             c.stats.range_checks,
         );
         for n in &c.notes {
-            eprintln!("[jit]   {n}");
+            lines.push_str(&format!("\n[jit]   {n}"));
         }
+        crate::jit::trace_jit(lines);
     }
     if let Some(ir) = &c.ir {
         eprintln!("[ir] {}", m.full_name());
         eprint!("{ir}");
     }
     entry
+}
+
+/// Chapter 19's JIT fuzzer: runs the optimizing compiler on `m`, with
+/// every pass and the register allocator, and throws the code away. No
+/// number is reserved, no dependency recorded, nothing installed.
+pub(crate) fn compile_only(
+    shared: &Shared,
+    m: MethodRef,
+) -> Result<(), String> {
+    let mut env = VmOpt {
+        vm: shared,
+        methods: RefCell::new(Vec::new()),
+        deps: RefCell::new(Vec::new()),
+        code_id: 0,
+        invalid: 0,
+    };
+    let me = env.id(m);
+    jit::opt::compile_opt(&mut env, me, Options::default()).map(|_| ())
 }
 
 /// A compilation that did not work out: the method stays with what it
@@ -698,7 +717,10 @@ fn opt_failed(
         }
     }
     if shared.trace.jit {
-        eprintln!("[jit] opt: not compiled: {}: {why}", m.full_name());
+        crate::jit::trace_jit(format!(
+            "[jit] opt: not compiled: {}: {why}",
+            m.full_name()
+        ));
     }
     0
 }
@@ -728,7 +750,10 @@ fn invalidate(shared: &Shared, code: &OptCode, why: &str) {
     }
     shared.opt.invalidated.fetch_add(1, Relaxed);
     if shared.trace.jit {
-        eprintln!("[jit] made not entrant: {} ({why})", m.full_name());
+        crate::jit::trace_jit(format!(
+            "[jit] made not entrant: {} ({why})",
+            m.full_name()
+        ));
     }
 }
 
@@ -914,13 +939,13 @@ impl Vm {
         self.opt.deopts.fetch_add(1, Relaxed);
         if self.trace.jit {
             let inner = &s.scopes[n - 1];
-            eprintln!(
+            crate::jit::trace_jit(format!(
                 "[jit] deopt {} at pc {} ({reason}): {n} interpreter \
                  frame{}",
                 inner.method.full_name(),
                 inner.pc,
                 if n == 1 { "" } else { "s" }
-            );
+            ));
         }
         let counted =
             matches!(s.kind, SiteKind::Trap | SiteKind::Leave | SiteKind::Gc);

@@ -74,6 +74,24 @@ pub fn method(s: &str) -> Option<MethodDescriptor> {
     (p.at_end() && d.param_slots() <= 255).then_some(d)
 }
 
+/// A method descriptor's parameters and return type as text:
+/// `(ILjava/lang/String;)V` gives `ILjava/lang/String;` and `V`. Found by
+/// parsing, not by looking for the first `)`: a class name may contain
+/// one (JVMS 4.2.2 forbids only `.`, `;`, `[` and `/`), and chapter 19's
+/// fuzzer made `Ljava)lang/String;`, which the verifier then split in
+/// the wrong place.
+pub fn split(s: &str) -> Option<(&str, &str)> {
+    let mut p = Parser {
+        s: s.as_bytes(),
+        i: 0,
+    };
+    p.eat(b'(')?;
+    while p.peek()? != b')' {
+        p.field_type()?;
+    }
+    Some((s.get(1..p.i)?, s.get(p.i + 1..)?))
+}
+
 struct Parser<'a> {
     s: &'a [u8],
     i: usize,

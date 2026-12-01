@@ -221,12 +221,21 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
         // The same for a java.lang.reflect.Field (chapter 15:
         // Thread$ThreadNumbering, the first class that asks, is loaded
         // when a program names no thread it starts).
-        "objectFieldOffset0" | "staticFieldOffset0" => |vm, _, a| {
-            let (c, slot) = reflected_field(vm, r(a[1]))?;
+        // Chapter 19: an instance field for the first, a static one for
+        // the others, or IllegalArgumentException, as HotSpot's
+        // find_field_offset and Unsafe_StaticFieldBase0 check.
+        "objectFieldOffset0" => |vm, _, a| {
+            let (c, slot) = reflected_field(vm, r(a[1]), false)?;
+            Ok(vm.classes[c].fields[slot].offset as u64)
+        },
+        "staticFieldOffset0" => |vm, _, a| {
+            let (c, slot) = reflected_field(vm, r(a[1]), true)?;
             Ok(vm.classes[c].fields[slot].offset as u64)
         },
         "staticFieldBase0" => |vm, _, a| {
-            let (c, _) = reflected_field(vm, r(a[1]))?;
+            let (c, _) = reflected_field(vm, r(a[1]), true)?;
+            // The block is made when the class is linked (preparation).
+            vm.link(c)?;
             Ok(reference(vm.classes[c].statics.get()))
         },
         _ => return None,
@@ -234,11 +243,22 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
     Some(f)
 }
 
-/// The class and index of the field a java.lang.reflect.Field names.
-fn reflected_field(vm: &Vm, f: Ref) -> Result<(usize, usize), Abort> {
-    vm.reflected(f)
+/// The class and index of the field a java.lang.reflect.Field names, if
+/// it is static or not as `want_static` says.
+fn reflected_field(
+    vm: &Vm,
+    f: Ref,
+    want_static: bool,
+) -> Result<(usize, usize), Abort> {
+    let (c, slot) = vm
+        .reflected(f)
         .filter(|&(c, slot)| slot < vm.classes[c].fields.len())
-        .ok_or_else(|| Abort::exception("java.lang.InternalError", "Field"))
+        .ok_or_else(|| Abort::exception("java.lang.InternalError", "Field"))?;
+    if vm.classes[c].fields[slot].is_static() != want_static {
+        let e = "java.lang.IllegalArgumentException";
+        return Err(Abort::exception(e, ""));
+    }
+    Ok((c, slot))
 }
 
 fn get(vm: &mut Vm, a: &[u64], k: Kind, vol: bool) -> Result<u64, Abort> {

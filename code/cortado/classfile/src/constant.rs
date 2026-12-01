@@ -1,5 +1,6 @@
 //! The constant pool (JVMS 4.4): the numbers, strings and symbolic
 //! references that the rest of the class file points into by index.
+use crate::descriptor;
 use crate::error::{Error, Reason, Result};
 use crate::mutf8;
 use crate::reader::Reader;
@@ -327,8 +328,46 @@ impl ConstantPool {
             for &(index, want) in checks {
                 self.check(index, want, at)?;
             }
+            self.check_descriptor(c, at)?;
         }
         Ok(())
+    }
+
+    /// JVMS 4.4.2, 4.4.9, 4.4.10: the descriptor of a field or method
+    /// reference, of a MethodType and of a Dynamic or InvokeDynamic must
+    /// be well formed. The VM takes them apart without checking again
+    /// (the verifier's split_method, the interpreter's argument count), so
+    /// this crate checks them, as it checks the descriptors of the
+    /// class's own fields and methods. Chapter 19's fuzzer found a
+    /// Methodref whose descriptor was `(L)V`.
+    fn check_descriptor(&self, c: &Constant, at: usize) -> Result<()> {
+        let nat = |i: u16| self.name_and_type(i).map(|(_, d)| d);
+        let (desc, method) = match *c {
+            Constant::Fieldref { name_and_type, .. }
+            | Constant::Dynamic { name_and_type, .. } => {
+                (nat(name_and_type), false)
+            }
+            Constant::Methodref { name_and_type, .. }
+            | Constant::InterfaceMethodref { name_and_type, .. }
+            | Constant::InvokeDynamic { name_and_type, .. } => {
+                (nat(name_and_type), true)
+            }
+            Constant::MethodType { descriptor } => {
+                (self.utf8(descriptor), true)
+            }
+            _ => (None, false),
+        };
+        let Some(d) = desc else { return Ok(()) };
+        let ok = if method {
+            descriptor::method(d).is_some()
+        } else {
+            descriptor::field(d).is_some()
+        };
+        if ok {
+            Ok(())
+        } else {
+            Err(Error::new(at, Reason::BadDescriptor(d.to_string())))
+        }
     }
 }
 

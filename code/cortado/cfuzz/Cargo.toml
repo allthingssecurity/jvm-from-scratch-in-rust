@@ -1,0 +1,12 @@
+[package]
+name = "cfuzz"
+description = "Chapter 19's test tools: a fuzzer and a Java program generator"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+classfile.workspace = true
+jimage.workspace = true
+vm.workspace = true

@@ -586,6 +586,7 @@ fn full(
         work: Vec::new(),
         discovered: Vec::new(),
         live_young: 0,
+        largest_young: 0,
         soft,
     };
     threads.each(&slots, &mut |r| m.mark(*r));
@@ -594,7 +595,7 @@ fn full(
     let mut roots = Roots::lock(sh, &mut g.pending);
     roots.each(&mut |r| m.mark(*r));
     m.drain();
-    let live_young = m.live_young;
+    let (live_young, largest) = (m.live_young, m.largest_young);
     let (head, cleared) =
         process(m.heap, &m.discovered, marked, *roots.pending);
     *roots.pending = head;
@@ -608,8 +609,12 @@ fn full(
     sh.heap.sweep(&size_of, sh.gc_config.stress);
     // Every live young object goes to the old generation, if it can
     // take them; else they stay, and the allocation that wanted the
-    // room fails.
-    if live_young <= sh.heap.old_contiguous() {
+    // room fails. The free chunks count: once a live object sits near
+    // -Xmx, the room above `top` alone may never be enough, eden stays
+    // full, and every allocation runs another full collection.
+    if live_young <= sh.heap.old_contiguous()
+        || live_young <= sh.heap.promotable(largest)
+    {
         g.promoted += promote_all(sh, g, threads, x) as u64;
     } else {
         unmark_young(sh);
@@ -864,7 +869,9 @@ pub(crate) fn arg_refs(m: &Method) -> Vec<bool> {
     if !m.is_static() {
         v.push(true);
     }
-    let params = m.descriptor[1..].split(')').next().unwrap_or("");
+    // Chapter 19: a `)` can be part of a class name.
+    let params =
+        classfile::descriptor::split(&m.descriptor).map_or("", |(p, _)| p);
     let mut chars = params.chars().peekable();
     while let Some(c) = chars.next() {
         match c {
@@ -1390,8 +1397,9 @@ struct Marker<'a> {
     work: Vec<Ref>,
     discovered: Vec<Found>,
     /// Bytes of live young objects, which must fit in the old
-    /// generation afterwards.
+    /// generation afterwards, and the size of the largest.
     live_young: usize,
+    largest_young: usize,
     soft: SoftPolicy,
 }
 
@@ -1413,7 +1421,9 @@ impl Marker<'_> {
         }
         if self.heap.mark(r) {
             if young {
-                self.live_young += object_size(self.classes, self.heap, r);
+                let size = object_size(self.classes, self.heap, r);
+                self.live_young += size;
+                self.largest_young = self.largest_young.max(size);
             }
             self.work.push(r);
         }

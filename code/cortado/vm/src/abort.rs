@@ -17,6 +17,9 @@ pub struct Abort {
     pub stack: Vec<String>,
     /// How many frames there were in all.
     pub depth: usize,
+    /// Chapter 19: the exception's cause, when HotSpot gives one (a class
+    /// loader's ClassNotFoundException under a NoClassDefFoundError).
+    pub cause: Option<Box<Abort>>,
 }
 
 /// Frames an abort prints; the rest are counted.
@@ -39,6 +42,7 @@ impl Abort {
             kind: Kind::Exception(class, message.into()),
             stack: Vec::new(),
             depth: 0,
+            cause: None,
         }
     }
 
@@ -48,6 +52,7 @@ impl Abort {
             kind: Kind::Thrown(r),
             stack: Vec::new(),
             depth: 0,
+            cause: None,
         }
     }
 
@@ -56,6 +61,7 @@ impl Abort {
             kind: Kind::Unsupported(what.into(), chapter),
             stack: Vec::new(),
             depth: 0,
+            cause: None,
         }
     }
 

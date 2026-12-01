@@ -54,7 +54,7 @@ pub use class::{BootPath, Class, ClassId, ClassPath, Loader, Method};
 pub use gc::DEFAULT_INITIAL;
 pub use heap::WEAK_VOLATILE;
 pub use interp::Thread;
-pub use jit::JitOptions;
+pub use jit::{JitOptions, trace_jit};
 pub use runtime::{DEFAULT_HEAP, Props, Shared, Trace, Verify, Vm};
 
 #[cfg(test)]

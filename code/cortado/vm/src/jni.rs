@@ -2198,12 +2198,8 @@ impl Vm {
         }
         let short =
             format!("Java_{}_{}", mangle(&m.class_name), mangle(&m.name));
-        let params = m
-            .descriptor
-            .split(')')
-            .next()
-            .unwrap_or("")
-            .trim_start_matches('(');
+        // Chapter 19: a `)` can be part of a class name.
+        let params = descriptor::split(&m.descriptor).map_or("", |(p, _)| p);
         let long = format!("{short}__{}", mangle(params));
         let loader = self.loader_object(m.loader);
         if loader == 0 && m.loader != Loader::Boot {

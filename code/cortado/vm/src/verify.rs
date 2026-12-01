@@ -22,7 +22,7 @@ use crate::vtype::{Fail, Frame, Origin, Reason, VType, hex_dump};
 use classfile::attribute::{Attribute, Code};
 use classfile::bytecode::{self, Instruction, Operand, mnemonic};
 use classfile::stackmap::{self as sm, FrameKind};
-use classfile::{ClassFile, Constant, Member, access};
+use classfile::{ClassFile, Constant, Member, access, descriptor};
 use std::collections::HashMap;
 use std::fmt::Write;
 
@@ -80,10 +80,11 @@ fn object() -> VType {
 }
 
 /// `(ILjava/lang/String;)V` as its parameter descriptors and its return
-/// descriptor. The parser checked the grammar (JVMS 4.3.3).
+/// descriptor. The parser checked the grammar (JVMS 4.3.3); chapter 19:
+/// the parameters end where the grammar says, not at the first `)`.
 fn split_method(desc: &str) -> (Vec<&str>, &str) {
     let mut params = Vec::new();
-    let (inside, ret) = desc[1..].split_once(')').unwrap_or(("", "V"));
+    let (inside, ret) = descriptor::split(desc).unwrap_or(("", "V"));
     let b = inside.as_bytes();
     let mut i = 0;
     while i < b.len() {
@@ -173,6 +174,7 @@ impl Vm {
             );
             return Err(Abort::unsupported(e, 0));
         }
+        format_checks(c, file)?;
         if self.trace.init {
             eprintln!("[class,init] Start class verification for: {}", c.name);
         }
@@ -215,7 +217,10 @@ impl Vm {
         let mut insns = Vec::new();
         let mut pc = 0;
         while pc < len {
-            let Ok(i) = bytecode::decode(&code.code, pc) else {
+            let Some(i) = bytecode::decode(&code.code, pc)
+                .ok()
+                .or_else(|| internal_instruction(&code.code, pc))
+            else {
                 return Err(
                     Fail::new("Bad instruction", pc, Reason::Bytecode).into()
                 );
@@ -253,6 +258,9 @@ impl Vm {
         let (max_locals, max_stack) =
             (usize::from(code.max_locals), usize::from(code.max_stack));
         if locals.len() > max_locals {
+            // format_checks refuses such a class before it is verified;
+            // the collector's stack maps (compute_ref_maps) come here
+            // without it.
             let mut f =
                 Fail::new("Arguments can't fit into locals", 0, Reason::None);
             f.format = true;
@@ -316,6 +324,11 @@ impl Vm {
             let early = is_store(ins.opcode) && in_try;
             if early {
                 self.handlers(&cx, &cur, pc, false)?;
+            }
+            if internal_name(ins.opcode).is_some() {
+                // verify_method's default case.
+                let msg = format!("Bad instruction: {:02x}", ins.opcode);
+                return Err(Fail::new(msg, pc, Reason::Bytecode).into());
             }
             let mut this_uninit = false;
             no_flow =
@@ -586,9 +599,26 @@ impl Vm {
         } else {
             VType::Double2
         };
-        self.pop(cx, f, &second)?;
-        self.pop(cx, f, &t)?;
-        Ok(())
+        if f.sp >= 2 {
+            let (a, b) = (f.stack[f.sp - 1].clone(), f.stack[f.sp - 2].clone());
+            if self.assignable(cx.class.loader, &a, &second)?
+                && self.assignable(cx.class.loader, &b, &t)?
+            {
+                f.sp -= 2;
+                return Ok(());
+            }
+        }
+        // HotSpot's pop_stack_2 pops twice with no check in between: its
+        // verify_error records a message and returns, so when both pops
+        // fail, the second message is the one reported.
+        let first = self.pop(cx, f, &second);
+        if let Err(Stop::Abort(a)) = first {
+            return Err(Stop::Abort(a));
+        }
+        match self.pop(cx, f, &t) {
+            Err(e) => Err(e),
+            Ok(_) => first.map(|_| ()),
+        }
     }
 
     /// Pops a value of the kind HotSpot names `what` ("reference type",
@@ -697,10 +727,16 @@ impl Vm {
         if cx.pool.get(i).is_some_and(ok) {
             return Ok(());
         }
-        let msg = format!(
-            "Illegal type at constant pool entry {i} in class {}",
-            cx.class.name.replace('/', ".")
-        );
+        // verify_cp_index first: an index outside the pool has its own
+        // message; an entry of the wrong kind (or the unusable slot after
+        // a long) is verify_cp_type's.
+        let what = if i == 0 || usize::from(i) >= cx.pool.count() {
+            "Illegal constant pool index"
+        } else {
+            "Illegal type at constant pool entry"
+        };
+        let msg =
+            format!("{what} {i} in class {}", cx.class.name.replace('/', "."));
         Err(Fail::new(msg, pc, Reason::BadCp(i)).into())
     }
 
@@ -1097,12 +1133,12 @@ impl Vm {
                 let t = match o {
                     op::IRETURN => self.pop(cx, f, &int)?,
                     op::LRETURN => {
-                        self.pop2(cx, f, VType::Long)?;
+                        self.pop_each(cx, f, &VType::Long)?;
                         VType::Long
                     }
                     op::FRETURN => self.pop(cx, f, &float)?,
                     op::DRETURN => {
-                        self.pop2(cx, f, VType::Double)?;
+                        self.pop_each(cx, f, &VType::Double)?;
                         VType::Double
                     }
                     _ => self.pop_ref(f)?,
@@ -1250,6 +1286,22 @@ impl Vm {
         }
     }
 
+    /// Pops one value of type `t` slot by slot, stopping at the first
+    /// slot that does not fit: what HotSpot does for arguments, fields
+    /// and return values (pop_stack for each verification type), where
+    /// arithmetic and stores use pop_stack_2 (pop2).
+    fn pop_each(&mut self, cx: &Cx, f: &mut Frame, t: &VType) -> V<()> {
+        if t.is_cat2() {
+            let second = if *t == VType::Long {
+                VType::Long2
+            } else {
+                VType::Double2
+            };
+            self.pop(cx, f, &second)?;
+        }
+        self.pop(cx, f, t).map(|_| ())
+    }
+
     /// "Bad type on operand stack in X", with the value just popped.
     fn bad_type_in(&self, f: &Frame, t: VType, what: &str) -> Stop {
         let r = Reason::WrongType(t, f.top_origin(), None);
@@ -1379,10 +1431,10 @@ impl Vm {
         let t = VType::of(desc);
         let object = match o {
             op::GETSTATIC => return Ok(f.push_value(t)?),
-            op::PUTSTATIC => return self.pop_value(cx, f, &t),
+            op::PUTSTATIC => return self.pop_each(cx, f, &t),
             op::GETFIELD => self.pop(cx, f, &owner)?,
             _ => {
-                self.pop_value(cx, f, &t)?;
+                self.pop_each(cx, f, &t)?;
                 let mut obj = f.pop_any()?;
                 // A constructor may set its own class's fields before it
                 // calls super() (JVMS 4.10.1.9 putfield).
@@ -1544,7 +1596,7 @@ impl Vm {
             }
         }
         for p in params.iter().rev() {
-            self.pop_value(cx, f, &VType::of(p))?;
+            self.pop_each(cx, f, &VType::of(p))?;
         }
         if o != op::INVOKESTATIC && o != op::INVOKEDYNAMIC {
             if name == "<init>" {
@@ -1702,6 +1754,139 @@ impl Vm {
 
 /// The target of a branch instruction.
 /// The collector's view of a frame: reference or not, slot by slot.
+/// HotSpot's own bytecodes (bytecodes.cpp at jdk-21+35: the "fast" and
+/// "nofast" codes its interpreter rewrites to), 0xcb to 0xee, with their
+/// lengths. HotSpot's verifier knows them: a class file that holds one
+/// gets past generate_code_data when the instruction fits, then fails
+/// with "Bad instruction: cb" when the verifier reaches it, and its
+/// location names it. Found by chapter 19's verifier comparison.
+const INTERNAL: [(&str, usize); 36] = [
+    ("fast_agetfield", 3),
+    ("fast_bgetfield", 3),
+    ("fast_cgetfield", 3),
+    ("fast_dgetfield", 3),
+    ("fast_fgetfield", 3),
+    ("fast_igetfield", 3),
+    ("fast_lgetfield", 3),
+    ("fast_sgetfield", 3),
+    ("fast_aputfield", 3),
+    ("fast_bputfield", 3),
+    ("fast_zputfield", 3),
+    ("fast_cputfield", 3),
+    ("fast_dputfield", 3),
+    ("fast_fputfield", 3),
+    ("fast_iputfield", 3),
+    ("fast_lputfield", 3),
+    ("fast_sputfield", 3),
+    ("fast_aload_0", 1),
+    ("fast_iaccess_0", 4),
+    ("fast_aaccess_0", 4),
+    ("fast_faccess_0", 4),
+    ("fast_iload", 2),
+    ("fast_iload2", 4),
+    ("fast_icaload", 3),
+    ("fast_invokevfinal", 3),
+    // The two switches have a lookupswitch's length (0 here).
+    ("fast_linearswitch", 0),
+    ("fast_binaryswitch", 0),
+    ("fast_aldc", 2),
+    ("fast_aldc_w", 3),
+    ("return_register_finalizer", 1),
+    ("invokehandle", 3),
+    ("nofast_getfield", 3),
+    ("nofast_putfield", 3),
+    ("nofast_aload_0", 1),
+    ("nofast_iload", 2),
+    ("_shouldnotreachhere", 1),
+];
+
+fn internal_name(opcode: u8) -> Option<&'static str> {
+    let i = usize::from(opcode).checked_sub(0xcb)?;
+    INTERNAL.get(i).map(|e| e.0)
+}
+
+/// One of HotSpot's own bytecodes at `pc`, as an instruction of its
+/// length with no operand, if it fits in the code.
+fn internal_instruction(code: &[u8], pc: usize) -> Option<Instruction> {
+    let opcode = code[pc];
+    let i = usize::from(opcode).checked_sub(0xcb)?;
+    let mut len = INTERNAL.get(i)?.1;
+    if len == 0 {
+        let mut c = code.to_vec();
+        c[pc] = op::LOOKUPSWITCH;
+        len = bytecode::decode(&c, pc).ok()?.len;
+    }
+    (pc + len <= code.len()).then_some(Instruction {
+        pc,
+        opcode,
+        wide: false,
+        len,
+        operand: Operand::None,
+    })
+}
+
+/// The checks of each method's code that HotSpot makes while it parses a
+/// class file it will verify (ClassFileParser::parse_method and
+/// parse_localvariable_table, when _need_verify), so before any method
+/// is verified: the arguments fit into max_locals, and every
+/// LocalVariableTable and LocalVariableTypeTable entry lies inside the
+/// code and the locals. Found by chapter 19's verifier comparison.
+fn format_checks(c: &Class, file: &ClassFile) -> Result<(), Abort> {
+    let error = |msg: String| {
+        let msg = format!("{msg} in class file {}", c.name);
+        Err(Abort::exception("java.lang.ClassFormatError", msg))
+    };
+    for m in &file.methods {
+        let Some(code) = m.attributes.iter().find_map(|a| match a {
+            Attribute::Code(c) => Some(c),
+            _ => None,
+        }) else {
+            continue;
+        };
+        let desc = file.pool.utf8(m.descriptor).unwrap_or("()V");
+        let this = usize::from(m.access & access::STATIC == 0);
+        let args = classfile::descriptor::method(desc)
+            .map_or(0, |d| d.param_slots())
+            + this;
+        let max_locals = usize::from(code.max_locals);
+        if args > max_locals {
+            return error("Arguments can't fit into locals".to_string());
+        }
+        let len = code.code.len();
+        for a in &code.attributes {
+            let (table, name) = match a {
+                Attribute::LocalVariableTable(t) => (t, "LocalVariableTable"),
+                Attribute::LocalVariableTypeTable(t) => {
+                    (t, "LocalVariableTypeTable")
+                }
+                _ => continue,
+            };
+            for v in table {
+                let start = usize::from(v.start_pc);
+                if start >= len {
+                    return error(format!(
+                        "Invalid start_pc {start} in {name}"
+                    ));
+                }
+                if start + usize::from(v.length) > len {
+                    let n = v.length;
+                    return error(format!("Invalid length {n} in {name}"));
+                }
+                // A long or a double takes two slots (4894874); HotSpot
+                // checks that only in LocalVariableTable.
+                let sig = file.pool.utf8(v.descriptor).unwrap_or("");
+                let lvt = name == "LocalVariableTable";
+                let extra = usize::from(lvt && (sig == "J" || sig == "D"));
+                if usize::from(v.slot) + extra >= max_locals {
+                    let i = v.slot;
+                    return error(format!("Invalid index {i} in {name}"));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn slots_of(f: &Frame) -> Slots {
     Slots {
         locals: f.locals.iter().map(VType::is_reference).collect(),
@@ -1762,13 +1947,35 @@ fn stack_maps(
             .cloned()
             .collect();
         let mut stack = Vec::new();
+        // StackMapReader::parse_verification_type: an Uninitialized must
+        // name a `new` instruction.
+        let types: Vec<&sm::VType> = match &entry.kind {
+            FrameKind::SameLocals1Stack(t) => vec![t],
+            FrameKind::Append(ts) => ts.iter().collect(),
+            FrameKind::Full { locals, stack } => {
+                locals.iter().chain(stack.iter()).collect()
+            }
+            _ => Vec::new(),
+        };
+        for t in types {
+            if let sm::VType::Uninitialized(at) = t {
+                let at = usize::from(*at);
+                let is_new =
+                    starts.get(at) == Some(&true) && code.code[at] == op::NEW;
+                if !is_new {
+                    let m = "StackMapTable format error: bad offset for \
+                             Uninitialized";
+                    return Err(format_error(m));
+                }
+            }
+        }
         match &entry.kind {
             FrameKind::Same => {}
             FrameKind::SameLocals1Stack(t) => stack.push(vtype(t)),
             FrameKind::Chop(k) => {
                 let k = usize::from(*k);
                 if k > locals.len() {
-                    return Err(bad_map(c, n, offset, &prev));
+                    return Err(format_error(BAD_SIZE));
                 }
                 locals.truncate(locals.len() - k);
             }
@@ -1795,8 +2002,9 @@ fn stack_maps(
             out
         };
         let (locals, stack) = (expand(locals), expand(stack));
+        // check_verification_type_array_size: a ClassFormatError.
         if locals.len() > max_locals || stack.len() > max_stack {
-            return Err(bad_map(c, n, offset, &prev));
+            return Err(format_error(BAD_SIZE));
         }
         let mut f = Frame::new(locals, max_locals, max_stack);
         for (k, t) in stack.into_iter().enumerate() {
@@ -1814,9 +2022,20 @@ fn stack_maps(
     Ok(maps)
 }
 
-fn bad_map(_c: &Class, _n: usize, offset: usize, f: &Frame) -> Box<Fail> {
-    Fail::new("StackMapTable error: bad offset", offset, Reason::BadMap)
-        .with_map(f)
+const BAD_SIZE: &str = "StackMapTable format error: bad type array size";
+
+/// A ClassFormatError the verifier finds (ClassVerifier::
+/// class_format_error), which names the method.
+fn format_error(msg: &str) -> Box<Fail> {
+    let mut f = Fail::new(msg, 0, Reason::None);
+    f.format = true;
+    f
+}
+
+fn bad_map(_c: &Class, _n: usize, _offset: usize, f: &Frame) -> Box<Fail> {
+    // ErrorContext::bad_stackmap: HotSpot's location is bci 0, whatever
+    // the frame's offset.
+    Fail::new("StackMapTable error: bad offset", 0, Reason::BadMap).with_map(f)
 }
 
 /// HotSpot's message for a failed method (ClassVerifier::
@@ -1839,11 +2058,13 @@ fn report(
     let mut s = f.message.clone();
     if let Some(bci) = f.bci {
         s += "\nException Details:\n";
+        // ErrorContext::location_details: the name of any opcode HotSpot
+        // defines, its own internal ones included, even when the
+        // instruction is cut short.
         let op = match code.code.get(bci) {
-            Some(&o) if bytecode::decode(&code.code, bci).is_ok() => {
-                mnemonic(o).unwrap_or("<illegal>")
-            }
-            Some(_) => "<illegal>",
+            Some(&o) => mnemonic(o)
+                .or_else(|| internal_name(o))
+                .unwrap_or("<illegal>"),
             None => "<invalid>",
         };
         let _ = writeln!(
