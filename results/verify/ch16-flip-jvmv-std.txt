@@ -1,0 +1,24 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 10:41 UTC
+cd ~/code/ch10-boot
+F=~/variants/flip/target/release/cortado
+echo "== flip -Xjit:threshold=0,sync Hello, ten runs (one thread compiles and runs)"
+for i in 1 2 3 4 5 6 7 8 9 10; do $F -Xjit:threshold=0,sync -cp out/tests Hello > /dev/null 2>&1; printf '%s ' $?; done; echo
+echo "== flip -Xjit Hello (default threshold, compiler thread), ten runs"
+for i in 1 2 3 4 5 6 7 8 9 10; do $F -Xjit -cp out/tests Hello > /dev/null 2>&1; printf '%s ' $?; done; echo
+echo "== flip -Xjit:threshold=0 Hello: what one crash prints"
+$F -Xjit:threshold=0 -cp out/tests Hello 2>&1 | tail -5; echo "exit status $?"
+echo "== the same under gdb: where the fault is"
+gdb -q -batch -ex run -ex "info registers rip" -ex "x/i \$pc" -ex "info proc mappings" --args $F -Xjit:threshold=0 -cp out/tests Hello 2>&1 | grep -E "SIGSEGV|rip|=>|rw-s|r-xs|---s" | head -12
+== flip -Xjit:threshold=0,sync Hello, ten runs (one thread compiles and runs)
+0 0 0 0 0 0 0 0 0 0 
+== flip -Xjit Hello (default threshold, compiler thread), ten runs
+139 139 139 139 139 139 139 139 139 139 
+== flip -Xjit:threshold=0 Hello: what one crash prints
+Segmentation fault (core dumped)
+exit status 0
+== the same under gdb: where the fault is
+Thread 1 "cortado" received signal SIGSEGV, Segmentation fault.
+rip            0x7fffe0011016      0x7fffe0011016
+=> 0x7fffe0011016:	pop    %r14
+      0x7fffe0000000     0x7fffe4000000  0x4000000        0x0  r-xs   /dev/zero (deleted)
+      0x7fffe4000000     0x7fffe8000000  0x4000000        0x0  rw-s   /dev/zero (deleted)

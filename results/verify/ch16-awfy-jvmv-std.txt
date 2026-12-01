@@ -1,0 +1,3 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 10:23 UTC
+are-we-fast-yet commit 23a67e7 2026-11-29
+27

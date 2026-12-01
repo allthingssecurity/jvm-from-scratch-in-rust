@@ -1,0 +1,14 @@
+# VM jvmv-c4, c4-standard-4, kernel 7.0.0-1018-gcp, 2026-12-01 10:32 UTC
+$ EVENT=cycles ./profile.sh Fib 30 20; perf annotate -i out/perf.data -s call_compiled --stdio
+instructions: 241
+the 10 hottest:
+    7.24 :   d161c:        testl   %edx, %edx
+    6.48 :   d14d9:        movq    0x148(%rbx), %rax
+    3.73 :   d13ff:        movq    0x98(%r8), %rdi
+    3.71 :   d15e3:        leaq    0x20(%rsp), %rsi
+    3.53 :   d13de:        movq    %r8, %r15
+    3.52 :   d148d:        movq    %rbp, 0x8(%rax,%rdx)
+    3.23 :   d1618:        movl    -0x8(%rax,%rcx), %edx
+    3.14 :   d1485:        shlq    $0x4, %rdx
+    3.03 :   d14d4:        movq    -0x18(%rcx,%rax), %rdx
+    2.85 :   d160c:        movq    0x20(%r14), %rcx

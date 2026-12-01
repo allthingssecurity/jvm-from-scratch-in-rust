@@ -6,6 +6,7 @@
 # Usage (on the VM): ./profile.sh CLASS [ARGS]   (after ./build.sh)
 set -e
 cd "$(dirname "$0")"
+sudo sysctl -q kernel.perf_event_paranoid=1 kernel.kptr_restrict=0
 c=$1; shift
 (cd ../cortado && cargo build --profile profiling -q)
 C=../cortado/target/profiling/cortado

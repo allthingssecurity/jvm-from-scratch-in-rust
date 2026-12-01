@@ -1,0 +1,29 @@
+# VM jvmv-c4, c4-standard-4, kernel 7.0.0-1018-gcp, 2026-12-01 10:32 UTC
+$ EVENT=cycles ./profile.sh Fib 30 20
+Couldn't record kernel reference relocation symbol
+Symbol resolution may be skewed if relocation was used (e.g. kexec).
+Check /proc/kallsyms permission or run as root.
+    38.87%  [.] <vm::runtime::Vm>::call_compiled
+    33.77%  [.] Fib.fib(I)I
+    13.87%  [.] <vm::runtime::Vm>::jit_call_site
+     3.11%  [.] vm::jit_rt::call
+     2.48%  [.] <jit::cache::CodeCache>::enter
+     0.69%  [.] <vm::runtime::Vm>::run
+     0.51%  [.] malloc
+     0.43%  [.] _int_malloc
+     0.37%  [k] 0xffffffff942ecf67
+     0.32%  [.] classfile::mutf8::decode
+     0.29%  [.] _int_free
+     0.27%  [.] <hashbrown::raw::RawTable<(alloc::string::String, vm::module::Exports)> as core::clone::Clone>::clone
+     0.25%  [.] classfile::attribute::parse_all
+     0.24%  [k] 0xffffffff92c00b90
+$ EVENT=cycles ./profile.sh Loops 20000
+Couldn't record kernel reference relocation symbol
+Symbol resolution may be skewed if relocation was used (e.g. kexec).
+Check /proc/kallsyms permission or run as root.
+    83.39%  [.] Loops.work([II)J
+     7.27%  [.] <vm::runtime::Vm>::run
+     0.78%  [.] malloc
+     0.68%  [.] _int_malloc
+     0.56%  [.] <classfile::constant::ConstantPool>::parse
+     0.42%  [k] 0xffffffff942ecf67

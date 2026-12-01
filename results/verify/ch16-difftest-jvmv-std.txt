@@ -1,0 +1,11 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 10:23 UTC
+$ nohup ./longjobs.sh (log out/log/difftest.txt, then out/longjobs.log)
+JIT -Xjit:threshold=0,sync : same 104, different 0
+JIT -Xjit:threshold=1,sync : same 104, different 0
+JIT -Xjit : same 104, different 0
+all done
+279.10user 24.13system 4:54.82elapsed 102%CPU (0avgtext+0avgdata 98324maxresident)k
+1512inputs+10736outputs (0major+6567370minor)pagefaults 0swaps
+JOBDONE
+Tue Dec  1 10:18:26 UTC 2026
+Tue Dec  1 10:23:21 UTC 2026

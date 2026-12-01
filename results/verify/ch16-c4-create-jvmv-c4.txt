@@ -1,0 +1,7 @@
+# Mac: code/lab/free-vm.sh jvmv-c4 c4-standard-4 --performance-monitoring-unit=standard --provisioning-model=SPOT --instance-termination-action=DELETE, 2026-12-01 10:26 UTC
+Created [https://www.googleapis.com/compute/v1/projects/my-project/zones/us-central1-a/instances/jvmv-c4].
+WARNING: Some requests generated warnings:
+ - Disk size: '30 GB' is larger than image size: '10 GB'. You might need to resize the root repartition manually if the operating system does not support automatic resizing. See https://cloud.google.com/compute/docs/disks/add-persistent-disk#resize_pd for details.
+
+NAME     ZONE           MACHINE_TYPE   PREEMPTIBLE  INTERNAL_IP    EXTERNAL_IP      STATUS
+jvmv-c4  us-central1-a  c4-standard-4  true         x.x.x.x  x.x.x.x  RUNNING

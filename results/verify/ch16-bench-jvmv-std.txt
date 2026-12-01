@@ -1,0 +1,134 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 10:31 UTC
+$ ./bench.sh (out/bench.log)
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+=== Empty
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xint` | 132.7 ± 0.9 | 131.0 | 133.2 | 3.15 ± 0.03 |
+| `cortado -Xjit` | 130.9 ± 1.1 | 129.7 | 132.0 | 3.10 ± 0.03 |
+| `java -Xint` | 42.2 ± 0.2 | 41.9 | 42.5 | 1.00 |
+| `java -XX:TieredStopAtLevel=1` | 44.2 ± 0.4 | 43.9 | 44.8 | 1.05 ± 0.01 |
+=== Fib
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xint` | 331.1 ± 2.4 | 328.9 | 334.5 | 6.44 ± 0.06 |
+| `cortado -Xjit` | 210.0 ± 1.6 | 208.2 | 212.0 | 4.08 ± 0.04 |
+| `java -Xint` | 127.6 ± 0.5 | 127.0 | 128.3 | 2.48 ± 0.02 |
+| `java -XX:TieredStopAtLevel=1` | 51.4 ± 0.3 | 51.1 | 51.8 | 1.00 |
+=== Loops
+| Command | Mean [s] | Min [s] | Max [s] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xint` | 1.859 ± 0.004 | 1.852 | 1.863 | 20.05 ± 0.39 |
+| `cortado -Xjit` | 0.426 ± 0.004 | 0.421 | 0.431 | 4.60 ± 0.10 |
+| `java -Xint` | 0.557 ± 0.001 | 0.555 | 0.558 | 6.01 ± 0.12 |
+| `java -XX:TieredStopAtLevel=1` | 0.093 ± 0.002 | 0.091 | 0.096 | 1.00 |
+ 
+  Warning: The first benchmarking run for this command was significantly slower than the rest (142.9 ms). This could be caused by (filesystem) caches that were not filled until after the first run. You are already using the '--warmup' option which helps to fill these caches before the actual benchmark. You can either try to increase the warmup count further or re-run this benchmark on a quiet system in case it was a random outlier. Alternatively, consider using the '--prepare' option to clear the caches before each timing run.
+=== Bounce
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xint` | 632.3 ± 3.1 | 629.8 | 636.6 | 4.76 ± 0.25 |
+| `cortado -Xjit` | 389.9 ± 4.8 | 385.8 | 395.4 | 2.94 ± 0.16 |
+| `java -Xint` | 196.6 ± 3.0 | 193.8 | 201.3 | 1.48 ± 0.08 |
+| `java -XX:TieredStopAtLevel=1` | 132.7 ± 6.8 | 127.7 | 142.9 | 1.00 |
+=== List
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xint` | 912.4 ± 3.0 | 909.9 | 916.6 | 7.07 ± 0.33 |
+| `cortado -Xjit` | 513.8 ± 5.3 | 508.2 | 522.0 | 3.98 ± 0.19 |
+| `java -Xint` | 305.7 ± 1.0 | 304.6 | 307.3 | 2.37 ± 0.11 |
+| `java -XX:TieredStopAtLevel=1` | 129.1 ± 6.1 | 120.8 | 134.5 | 1.00 |
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+=== Queens
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xint` | 691.5 ± 4.5 | 686.8 | 698.8 | 5.52 ± 0.18 |
+| `cortado -Xjit` | 357.6 ± 4.8 | 351.5 | 362.6 | 2.86 ± 0.10 |
+| `java -Xint` | 205.6 ± 0.8 | 204.5 | 206.5 | 1.64 ± 0.05 |
+| `java -XX:TieredStopAtLevel=1` | 125.2 ± 4.0 | 123.0 | 132.2 | 1.00 |
+=== Sieve
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xint` | 557.8 ± 1.8 | 554.8 | 559.5 | 4.42 ± 0.18 |
+| `cortado -Xjit` | 457.1 ± 1.2 | 455.1 | 458.2 | 3.62 ± 0.15 |
+| `java -Xint` | 163.4 ± 1.1 | 161.8 | 164.8 | 1.30 ± 0.05 |
+| `java -XX:TieredStopAtLevel=1` | 126.1 ± 5.0 | 122.5 | 134.2 | 1.00 |
+=== Towers
+| Command | Mean [s] | Min [s] | Max [s] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xint` | 1.151 ± 0.013 | 1.137 | 1.170 | 8.88 ± 0.36 |
+| `cortado -Xjit` | 0.585 ± 0.004 | 0.580 | 0.591 | 4.51 ± 0.18 |
+| `java -Xint` | 0.356 ± 0.005 | 0.351 | 0.362 | 2.75 ± 0.11 |
+| `java -XX:TieredStopAtLevel=1` | 0.130 ± 0.005 | 0.126 | 0.138 | 1.00 |
+=== Richards
+| Command | Mean [s] | Min [s] | Max [s] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xint` | 1.770 ± 0.006 | 1.761 | 1.776 | 11.61 ± 0.32 |
+| `cortado -Xjit` | 1.014 ± 0.003 | 1.012 | 1.019 | 6.65 ± 0.18 |
+| `java -Xint` | 0.550 ± 0.009 | 0.541 | 0.560 | 3.61 ± 0.11 |
+| `java -XX:TieredStopAtLevel=1` | 0.152 ± 0.004 | 0.149 | 0.160 | 1.00 |
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+=== DeltaBlue
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xint` | 361.7 ± 3.5 | 358.1 | 367.0 | 2.66 ± 0.04 |
+| `cortado -Xjit` | 319.6 ± 2.2 | 318.0 | 322.9 | 2.35 ± 0.03 |
+| `java -Xint` | 136.0 ± 1.5 | 134.5 | 137.9 | 1.00 |
+| `java -XX:TieredStopAtLevel=1` | 173.2 ± 43.4 | 148.5 | 250.2 | 1.27 ± 0.32 |
+=== Rounds: /home/user/code/ch16-template-jit/../cortado/target/release/cortado -Xint
+round 1: fib 832040 320.6 ms, loops 1161179510000 1727.8 ms
+round 2: fib 832040 198.0 ms, loops 1161179510000 1713.0 ms
+round 3: fib 832040 198.5 ms, loops 1161179510000 1715.4 ms
+round 4: fib 832040 197.8 ms, loops 1161179510000 1711.8 ms
+round 5: fib 832040 198.2 ms, loops 1161179510000 1720.7 ms
+=== Rounds: /home/user/code/ch16-template-jit/../cortado/target/release/cortado -Xjit
+round 1: fib 832040 74.0 ms, loops 1161179510000 286.5 ms
+round 2: fib 832040 73.8 ms, loops 1161179510000 209.4 ms
+round 3: fib 832040 74.6 ms, loops 1161179510000 206.4 ms
+round 4: fib 832040 74.7 ms, loops 1161179510000 206.9 ms
+round 5: fib 832040 74.5 ms, loops 1161179510000 205.4 ms
+=== Rounds: java -XX:+UseSerialGC -Xmx64m -Xint
+round 1: fib 832040 84.4 ms, loops 1161179510000 514.7 ms
+round 2: fib 832040 84.3 ms, loops 1161179510000 514.1 ms
+round 3: fib 832040 84.3 ms, loops 1161179510000 514.7 ms
+round 4: fib 832040 84.2 ms, loops 1161179510000 512.6 ms
+round 5: fib 832040 84.1 ms, loops 1161179510000 516.1 ms
+=== Rounds: java -XX:+UseSerialGC -Xmx64m -XX:TieredStopAtLevel=1
+round 1: fib 832040 7.6 ms, loops 1161179510000 49.0 ms
+round 2: fib 832040 6.6 ms, loops 1161179510000 44.7 ms
+round 3: fib 832040 6.3 ms, loops 1161179510000 42.5 ms
+round 4: fib 832040 6.3 ms, loops 1161179510000 41.1 ms
+round 5: fib 832040 6.5 ms, loops 1161179510000 40.2 ms
+=== Are We Fast Yet, ms per iteration once warm (iterations 6-10)
+benchmark  JVM                  median            range
+Bounce     cortado -Xint          33.0    32.8-33.6    
+Bounce     cortado -Xjit           6.8     6.7-13.6    
+Bounce     java -Xint              8.7     8.7-8.9     
+Bounce     java -XX:TieredSto      0.7     0.7-0.8     
+List       cortado -Xint          61.8    61.5-62.0    
+List       cortado -Xjit          24.4    24.3-24.5    
+List       java -Xint             20.3    20.2-20.3    
+List       java -XX:TieredSto      0.7     0.7-0.9     
+Queens     cortado -Xint          39.4    39.3-39.5    
+Queens     cortado -Xjit           8.1     8.1-8.2     
+Queens     java -Xint             10.2    10.1-10.4    
+Queens     java -XX:TieredSto      0.9     0.9-1.2     
+Sieve      cortado -Xint          26.5    26.2-26.7    
+Sieve      cortado -Xjit           2.7     2.6-26.2    
+Sieve      java -Xint              6.0     6.0-6.0     
+Sieve      java -XX:TieredSto      0.6     0.5-0.7     
+Towers     cortado -Xint          85.9    85.5-87.2    
+Towers     cortado -Xjit          31.4    31.4-32.3    
+Towers     java -Xint             25.3    24.8-25.5    
+Towers     java -XX:TieredSto      1.3     1.2-1.6     
+Richards   cortado -Xint         154.4   153.7-155.4   
+Richards   cortado -Xjit          73.1    72.7-73.4    
+Richards   java -Xint             43.3    43.1-43.4    
+Richards   java -XX:TieredSto      2.0     2.0-2.1     
+DeltaBlue  cortado -Xint           3.6     3.5-3.6     
+DeltaBlue  cortado -Xjit           2.3     2.3-2.3     
+DeltaBlue  java -Xint              1.3     1.2-1.5     
+DeltaBlue  java -XX:TieredSto      0.9     0.5-1.5     

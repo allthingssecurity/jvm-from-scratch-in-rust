@@ -1,0 +1,49 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 11:13 UTC
+$ sh ~/threads.sh
+# Chapter 15's threaded programs, ten rounds each, interpreted against the
+# JIT in three modes (difftest.sh's comparison: output, stderr, status).
+cd ~/code/ch16-template-jit
+T="Counter WaitNotify InitRace SleepGc Clean Pools StreamIter SystemThreads"
+for j in -Xjit -Xjit:threshold=0 -Xjit:threshold=0,sync; do
+  for r in 1 2 3 4 5 6 7 8 9 10; do
+    JIT=$j timeout 600 ./difftest.sh $T | sed "s/^/round $r: /"
+  done
+done
+echo "== pools.sh 50"
+./pools.sh 50
+== started and ended
+Tue Dec  1 11:06:43 UTC 2026
+Tue Dec  1 11:12:59 UTC 2026
+THDONE
+round 1: JIT -Xjit : same 9, different 0
+round 2: JIT -Xjit : same 9, different 0
+round 3: JIT -Xjit : same 9, different 0
+round 4: JIT -Xjit : same 9, different 0
+round 5: JIT -Xjit : same 9, different 0
+round 6: JIT -Xjit : same 9, different 0
+round 7: JIT -Xjit : same 9, different 0
+round 8: JIT -Xjit : same 9, different 0
+round 9: JIT -Xjit : same 9, different 0
+round 10: JIT -Xjit : same 9, different 0
+round 1: JIT -Xjit:threshold=0 : same 9, different 0
+round 2: JIT -Xjit:threshold=0 : same 9, different 0
+round 3: JIT -Xjit:threshold=0 : same 9, different 0
+round 4: JIT -Xjit:threshold=0 : same 9, different 0
+round 5: JIT -Xjit:threshold=0 : same 9, different 0
+round 6: JIT -Xjit:threshold=0 : same 9, different 0
+round 7: JIT -Xjit:threshold=0 : same 9, different 0
+round 8: JIT -Xjit:threshold=0 : same 9, different 0
+round 9: JIT -Xjit:threshold=0 : same 9, different 0
+round 10: JIT -Xjit:threshold=0 : same 9, different 0
+round 1: JIT -Xjit:threshold=0,sync : same 9, different 0
+round 2: JIT -Xjit:threshold=0,sync : same 9, different 0
+round 3: JIT -Xjit:threshold=0,sync : same 9, different 0
+round 4: JIT -Xjit:threshold=0,sync : same 9, different 0
+round 5: JIT -Xjit:threshold=0,sync : same 9, different 0
+round 6: JIT -Xjit:threshold=0,sync : same 9, different 0
+round 7: JIT -Xjit:threshold=0,sync : same 9, different 0
+round 8: JIT -Xjit:threshold=0,sync : same 9, different 0
+round 9: JIT -Xjit:threshold=0,sync : same 9, different 0
+round 10: JIT -Xjit:threshold=0,sync : same 9, different 0
+== pools.sh 50
+Pools with -Xjit: 50 of 50 the same as HotSpot

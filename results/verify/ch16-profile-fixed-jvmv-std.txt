@@ -1,0 +1,11 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 11:15 UTC
+run.sh, supercall.sh: syntax ok
+$ ./profile.sh Loops 20000   (with the sysctl line)
+    89.80%  [.] Loops.work([II)J
+     4.26%  [.] <vm::runtime::Vm>::run
+     0.45%  [.] _int_malloc
+     0.45%  [.] malloc
+     0.37%  [k] do_user_addr_fault
+     0.26%  [.] <classfile::constant::ConstantPool>::parse
+exit status 0
+perf_event_paranoid: 1

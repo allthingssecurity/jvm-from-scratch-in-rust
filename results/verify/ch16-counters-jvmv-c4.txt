@@ -1,0 +1,123 @@
+# VM jvmv-c4, c4-standard-4, kernel 7.0.0-1018-gcp, 2026-12-01 10:31 UTC
+$ ./counters.sh
+model name	: INTEL(R) XEON(R) PLATINUM 8581C CPU @ 2.30GHz
+== Empty on cortado -Xint
+       208895265 cycles         0.98%
+       501700123 instructions   0.07%
+       105346922 branches       0.07%
+         1163737 branch-misses  0.14%
+== Empty on cortado -Xjit
+       200829528 cycles         0.95%
+       459959970 instructions   0.13%
+        94548716 branches       0.13%
+         1198211 branch-misses  0.40%
+== Empty on java -XX:+UseSerialGC -Xint
+        70908834 cycles         1.44%
+        64928872 instructions   0.35%
+        11778589 branches       0.37%
+          283339 branch-misses  0.11%
+== Empty on java -XX:+UseSerialGC -XX:TieredStopAtLevel=1
+        72336428 cycles         1.06%
+        70418426 instructions   0.14%
+        12748795 branches       0.17%
+          306260 branch-misses  0.54%
+== Fib on cortado -Xint
+       538010865 cycles         0.31%
+      2007815427 instructions   0.01%
+       425912348 branches       0.01%
+         1980116 branch-misses  0.09%
+== Fib on cortado -Xjit
+       334177022 cycles         0.64%
+       987898920 instructions   0.07%
+       182344528 branches       0.08%
+         1309033 branch-misses  0.15%
+== Fib on java -XX:+UseSerialGC -Xint
+       214157782 cycles         0.82%
+       513064428 instructions   0.02%
+        88736357 branches       0.02%
+          507258 branch-misses  0.05%
+== Fib on java -XX:+UseSerialGC -XX:TieredStopAtLevel=1
+        89314098 cycles         1.33%
+       109120100 instructions   0.05%
+        21430057 branches       0.05%
+          325910 branch-misses  0.42%
+== Loops on cortado -Xint
+      3332458316 cycles         0.05%
+     14028793781 instructions   0.00%
+      3524795163 branches       0.00%
+         6104015 branch-misses  0.06%
+== Loops on cortado -Xjit
+       569763416 cycles         0.37%
+      2042327840 instructions   0.01%
+       357221723 branches       0.01%
+         1997273 branch-misses  1.76%
+== Loops on java -XX:+UseSerialGC -Xint
+      1071722949 cycles         0.14%
+      2468749120 instructions   0.00%
+       424483411 branches       0.00%
+         4459499 branch-misses  0.01%
+== Loops on java -XX:+UseSerialGC -XX:TieredStopAtLevel=1
+       167736551 cycles         1.39%
+       400590034 instructions   0.04%
+        56268163 branches       0.05%
+          677511 branch-misses  2.24%
+== Harness Sieve 10 15 on cortado -Xint
+       920942545 cycles         0.41%
+      3350195990 instructions   0.03%
+       788432595 branches       0.03%
+         3093662 branch-misses  0.19%
+== Harness Sieve 10 15 on cortado -Xjit
+       740762374 cycles         0.28%
+      2475778159 instructions   0.02%
+       564185384 branches       0.02%
+         2940762 branch-misses  0.54%
+== Harness Sieve 10 15 on java -XX:+UseSerialGC -Xint
+       289431880 cycles         0.14%
+       512514902 instructions   0.02%
+        88292082 branches       0.02%
+         1768219 branch-misses  0.01%
+== Harness Sieve 10 15 on java -XX:+UseSerialGC -XX:TieredStopAtLevel=1
+       297290015 cycles         0.35%
+       304305920 instructions   0.19%
+        57518904 branches       0.20%
+         2454117 branch-misses  0.34%
+== Harness Towers 10 10 on cortado -Xint
+      1809306860 cycles         0.12%
+      7508847334 instructions   0.00%
+      1576287215 branches       0.01%
+         4679341 branch-misses  0.82%
+== Harness Towers 10 10 on cortado -Xjit
+       880587004 cycles         0.07%
+      3211469796 instructions   0.01%
+       590091664 branches       0.01%
+         3536910 branch-misses  0.60%
+== Harness Towers 10 10 on java -XX:+UseSerialGC -Xint
+       594128477 cycles         0.22%
+      1528291379 instructions   0.01%
+       248861473 branches       0.01%
+         2793293 branch-misses  0.21%
+== Harness Towers 10 10 on java -XX:+UseSerialGC -XX:TieredStopAtLevel=1
+       278254018 cycles         4.99%
+       359595301 instructions   0.27%
+        65626316 branches       0.28%
+         2259849 branch-misses  3.31%
+== Harness Richards 10 1 on cortado -Xint
+      2560115834 cycles         0.30%
+     11155246729 instructions   0.00%
+      2311609308 branches       0.01%
+         5176957 branch-misses  0.65%
+== Harness Richards 10 1 on cortado -Xjit
+      1491745693 cycles         0.35%
+      5809919734 instructions   0.01%
+      1085632110 branches       0.01%
+         4025765 branch-misses  0.71%
+== Harness Richards 10 1 on java -XX:+UseSerialGC -Xint
+       921742231 cycles         0.12%
+      2441532807 instructions   0.00%
+       400315007 branches       0.00%
+         2433376 branch-misses  0.87%
+== Harness Richards 10 1 on java -XX:+UseSerialGC -XX:TieredStopAtLevel=1
+       340915062 cycles         2.73%
+       427989835 instructions   0.20%
+        85701180 branches       0.18%
+         2648250 branch-misses  1.58%

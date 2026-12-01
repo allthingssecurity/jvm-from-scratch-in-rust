@@ -1,0 +1,8 @@
+# Mac, 2026-12-01 11:16 UTC
+$ code/lab/down.sh jvmv-std
+Deleted [https://www.googleapis.com/compute/v1/projects/my-project/zones/us-central1-a/instances/jvmv-std].
+NAME  ZONE           MACHINE_TYPE   PREEMPTIBLE  INTERNAL_IP    EXTERNAL_IP    STATUS
+jvm1  us-central1-a  e2-standard-2               x.x.x.x  x.x.x.x   RUNNING
+jvm2  us-central1-a  e2-standard-2               x.x.x.x  x.x.x.x   RUNNING
+jvm3  us-central1-a  e2-standard-2               x.x.x.x  x.x.x.x   RUNNING
+jvm4  us-central1-a  e2-standard-2               x.x.x.x  x.x.x.x  RUNNING

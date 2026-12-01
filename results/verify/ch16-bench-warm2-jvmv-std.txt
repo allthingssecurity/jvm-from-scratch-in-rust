@@ -1,0 +1,58 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 11:15 UTC
+model name	: Intel(R) Xeon(R) CPU @ 2.20GHz
+model		: 79
+$ ./bench.sh warm   (a second run)
+=== Rounds: /home/user/code/ch16-template-jit/../cortado/target/release/cortado -Xint
+round 1: fib 832040 196.3 ms, loops 1161179510000 1717.0 ms
+round 2: fib 832040 194.0 ms, loops 1161179510000 1720.7 ms
+round 3: fib 832040 196.0 ms, loops 1161179510000 1715.9 ms
+round 4: fib 832040 195.6 ms, loops 1161179510000 1725.0 ms
+round 5: fib 832040 195.1 ms, loops 1161179510000 1718.0 ms
+=== Rounds: /home/user/code/ch16-template-jit/../cortado/target/release/cortado -Xjit
+round 1: fib 832040 73.5 ms, loops 1161179510000 292.8 ms
+round 2: fib 832040 72.9 ms, loops 1161179510000 208.1 ms
+round 3: fib 832040 74.3 ms, loops 1161179510000 209.7 ms
+round 4: fib 832040 73.1 ms, loops 1161179510000 207.3 ms
+round 5: fib 832040 73.0 ms, loops 1161179510000 211.7 ms
+=== Rounds: java -XX:+UseSerialGC -Xmx64m -Xint
+round 1: fib 832040 85.3 ms, loops 1161179510000 566.7 ms
+round 2: fib 832040 124.4 ms, loops 1161179510000 660.2 ms
+round 3: fib 832040 84.9 ms, loops 1161179510000 525.1 ms
+round 4: fib 832040 85.1 ms, loops 1161179510000 516.7 ms
+round 5: fib 832040 84.1 ms, loops 1161179510000 517.2 ms
+=== Rounds: java -XX:+UseSerialGC -Xmx64m -XX:TieredStopAtLevel=1
+round 1: fib 832040 7.8 ms, loops 1161179510000 50.2 ms
+round 2: fib 832040 6.6 ms, loops 1161179510000 47.4 ms
+round 3: fib 832040 6.6 ms, loops 1161179510000 41.8 ms
+round 4: fib 832040 6.5 ms, loops 1161179510000 41.1 ms
+round 5: fib 832040 6.5 ms, loops 1161179510000 40.8 ms
+=== Are We Fast Yet, ms per iteration once warm (iterations 6-10)
+benchmark  JVM                  median            range
+Bounce     cortado -Xint          33.8    33.2-34.3    
+Bounce     cortado -Xjit           6.5     6.3-13.6    
+Bounce     java -Xint              8.8     8.7-9.2     
+Bounce     java -XX:TieredSto      0.7     0.7-0.8     
+List       cortado -Xint          62.2    61.7-68.5    
+List       cortado -Xjit          24.6    24.3-24.9    
+List       java -Xint             20.2    20.1-20.4    
+List       java -XX:TieredSto      0.7     0.6-0.9     
+Queens     cortado -Xint          40.0    39.6-40.3    
+Queens     cortado -Xjit           8.5     8.5-8.7     
+Queens     java -Xint             10.4    10.2-10.7    
+Queens     java -XX:TieredSto      0.9     0.9-1.2     
+Sieve      cortado -Xint          26.3    26.1-26.5    
+Sieve      cortado -Xjit           2.7     2.5-26.2    
+Sieve      java -Xint              6.0     6.0-6.0     
+Sieve      java -XX:TieredSto      0.5     0.5-0.7     
+Towers     cortado -Xint          85.2    85.0-86.4    
+Towers     cortado -Xjit          31.8    31.6-32.2    
+Towers     java -Xint             24.9    24.7-25.2    
+Towers     java -XX:TieredSto      1.3     1.3-1.6     
+Richards   cortado -Xint         146.7   146.3-147.0   
+Richards   cortado -Xjit          74.1    73.9-75.4    
+Richards   java -Xint             43.7    43.1-44.2    
+Richards   java -XX:TieredSto      2.2     2.1-3.1     
+DeltaBlue  cortado -Xint           3.6     3.5-4.0     
+DeltaBlue  cortado -Xjit           2.3     2.2-2.3     
+DeltaBlue  java -Xint              1.3     1.2-1.3     
+DeltaBlue  java -XX:TieredSto      0.6     0.5-0.8     
