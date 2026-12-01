@@ -1,0 +1,61 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 00:39 UTC
+classes: 7633
+== cortado -Xverify:remote, 5 runs
+load 882.4 ms, link 41.7 ms
+load 820.0 ms, link 36.9 ms
+load 605.0 ms, link 30.1 ms
+load 608.5 ms, link 29.8 ms
+load 600.2 ms, link 29.5 ms
+== cortado -Xverify:all, 5 runs
+load 613.8 ms, link 666.5 ms
+load 608.6 ms, link 656.2 ms
+load 607.1 ms, link 649.0 ms
+load 602.6 ms, link 650.8 ms
+load 604.4 ms, link 649.8 ms
+== HotSpot -XX:-BytecodeVerificationLocal, 5 runs
+7633 linked, 0 failed, in 605.9 ms
+7633 linked, 0 failed, in 606.0 ms
+7633 linked, 0 failed, in 610.7 ms
+7633 linked, 0 failed, in 622.5 ms
+7633 linked, 0 failed, in 615.1 ms
+== HotSpot -XX:+BytecodeVerificationLocal, 5 runs
+7633 linked, 0 failed, in 944.8 ms
+7633 linked, 0 failed, in 967.2 ms
+7633 linked, 0 failed, in 965.0 ms
+7633 linked, 0 failed, in 973.2 ms
+7633 linked, 0 failed, in 972.1 ms
+== the whole process
+Benchmark 1: ../cortado/target/release/cortado -Xverify:remote -Xload:out/base.txt
+  Time (mean ± σ):     784.2 ms ±  10.1 ms    [User: 604.0 ms, System: 179.8 ms]
+  Range (min … max):   770.3 ms … 798.6 ms    10 runs
+Benchmark 2: ../cortado/target/release/cortado -Xverify:all -Xload:out/base.txt
+  Time (mean ± σ):      1.422 s ±  0.018 s    [User: 1.234 s, System: 0.187 s]
+  Range (min … max):    1.395 s …  1.450 s    10 runs
+Benchmark 3: java -Xshare:off -Xint -XX:+UseSerialGC -XX:+UnlockDiagnosticVMOptions -XX:-BytecodeVerificationLocal -cp out/load LinkAll out/base.txt
+  Time (mean ± σ):     775.7 ms ±   8.8 ms    [User: 688.8 ms, System: 87.9 ms]
+  Range (min … max):   762.1 ms … 789.1 ms    10 runs
+Benchmark 4: java -Xshare:off -Xint -XX:+UseSerialGC -XX:+UnlockDiagnosticVMOptions -XX:+BytecodeVerificationLocal -cp out/load LinkAll out/base.txt
+  Time (mean ± σ):      1.195 s ±  0.007 s    [User: 1.097 s, System: 0.099 s]
+  Range (min … max):    1.187 s …  1.211 s    10 runs
+== how many classes HotSpot verified
+verified: 7574, of them in java.base: 7563
+Verification failed: 0
+java.base classes HotSpot did not verify:
+java.lang.Class
+java.lang.Object
+java.lang.String
+java.lang.Throwable
+and 66 in jdk.internal.reflect
+== where cortado's verifier spends its time (perf, task-clock)
+     7.82%  cortado  libc.so.6         [.] _int_malloc
+     4.65%  cortado  libc.so.6         [.] _int_free
+     4.63%  cortado  libc.so.6         [.] malloc
+     4.01%  cortado  cortado           [.] <vm::runtime::Vm>::step
+     3.77%  cortado  libc.so.6         [.] cfree@GLIBC_2.2.5
+     3.39%  cortado  [unknown]         [k] 0xffffffffbaf60f10
+     3.30%  cortado  cortado           [.] <classfile::constant::ConstantPool>::parse
+     3.25%  cortado  cortado           [.] <core::iter::adapters::map::Map<core::char::decode::DecodeUtf16<cor
+     3.20%  cortado  cortado           [.] <vm::runtime::Vm>::verify_method
+     2.71%  cortado  cortado           [.] <alloc::vec::Vec<vm::vtype::VType> as core::clone::Clone>::clone
+     2.68%  cortado  [unknown]         [k] 0xffffffffbb37bd10
+     2.59%  cortado  libc.so.6         [.] malloc_consolidate

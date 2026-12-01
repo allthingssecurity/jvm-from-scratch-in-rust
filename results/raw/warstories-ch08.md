@@ -35,7 +35,7 @@ classes were being loaded, so CircleA -> CircleB -> CircleA -> ... recursed unti
 A stack overflow in Rust is an abort, not a panic. HotSpot keeps a placeholder table for classes being
 loaded and throws ClassCircularityError (systemDictionary.cpp:468 at jdk-21+35); cortado now keeps a list
 of (loader, name) pairs being loaded and throws the same error with the same message, `CircleA`. HotSpot's
-stack trace has nine more frames than cortado's, all of them the JDK's application class loader, which is
+stack trace has 18 more frames than cortado's (nine for each of CircleA and CircleB; corrected by the verify pass), all of them the JDK's application class loader, which is
 Java code.
 
 ## 3. HotSpot loads a class's interfaces before its superclass

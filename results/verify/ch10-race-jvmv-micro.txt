@@ -1,0 +1,13 @@
+# VM jvmv-micro, e2-micro, kernel 7.0.0-1018-gcp, 2026-12-01 01:02 UTC
+HotSpot, up to the end of 'Initialize java.lang classes': 125 registered, 35 linked by name
+HotSpot           285                        479
+HotSpot, up to the end of 'Initialize java.lang classes': 125 registered, 35 linked by name
+HotSpot           284                        479
+HotSpot, up to the end of 'Initialize java.lang classes': 125 registered, 35 linked by name
+HotSpot           285                        479
+HotSpot, up to the end of 'Initialize java.lang classes': 125 registered, 35 linked by name
+HotSpot           285                        479
+HotSpot, up to the end of 'Initialize java.lang classes': 125 registered, 35 linked by name
+HotSpot           285                        479
+HotSpot, up to the end of 'Initialize java.lang classes': 125 registered, 35 linked by name
+HotSpot           285                        479

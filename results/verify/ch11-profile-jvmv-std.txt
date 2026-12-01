@@ -1,0 +1,18 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 00:57 UTC
+[indy] Concat.makeConcatWithConstants linked to java/lang/invoke/Invokers$Holder.linkToTargetMethod(ILjava/lang/Object;)Ljava/lang/Object; in 42.6 ms
+a42
+[indy] intrinsic calls: invokeBasic 15, linkToVirtual 0, linkToStatic 11, linkToSpecial 0, linkToInterface 0, linkToNative 0
+    15.33%  [.] <vm::runtime::Vm>::run                                                                        
+     8.22%  [.] _int_malloc                                                                                   
+     6.17%  [k] 0xffffffffbaf60f10                                                                            
+     4.49%  [k] 0xffffffffbb37bd10                                                                            
+     3.55%  [.] <core::iter::adapters::map::Map<core::char::decode::DecodeUtf16<core::iter::adapters::copied::
+     3.18%  [.] malloc_consolidate                                                                            
+     2.99%  [.] <classfile::constant::ConstantPool>::parse                                                    
+     2.99%  [.] _int_free                                                                                     
+     2.99%  [.] malloc                                                                                        
+     2.80%  [.] cfree@GLIBC_2.2.5                                                                             
+     2.43%  [.] __memcmp_avx2_movbe_rtm                                                                       
+     2.24%  [.] __memmove_avx_unaligned_erms_rtm                                                              
+     2.24%  [.] classfile::mutf8::decode                                                                      
+     1.87%  [k] 0xffffffffbb37bd0e                                                                            

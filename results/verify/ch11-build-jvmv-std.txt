@@ -1,0 +1,26 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 00:55 UTC
+   Compiling jimage v0.1.0 (/home/user/code/cortado/jimage)
+   Compiling classfile v0.1.0 (/home/user/code/cortado/classfile)
+   Compiling cjimage v0.1.0 (/home/user/code/cortado/cjimage)
+   Compiling vm v0.1.0 (/home/user/code/cortado/vm)
+   Compiling cjavap v0.1.0 (/home/user/code/cortado/cjavap)
+   Compiling cortado v0.1.0 (/home/user/code/cortado/cortado)
+    Finished `release` profile [optimized] target(s) in 33.56s
+   Compiling cortado v0.1.0 (/home/user/code/cortado/cortado)
+   Compiling cjavap v0.1.0 (/home/user/code/cortado/cjavap)
+   Compiling vm v0.1.0 (/home/user/code/cortado/vm)
+   Compiling cjimage v0.1.0 (/home/user/code/cortado/cjimage)
+   Compiling classfile v0.1.0 (/home/user/code/cortado/classfile)
+   Compiling jimage v0.1.0 (/home/user/code/cortado/jimage)
+    Finished `release` profile [optimized] target(s) in 32.28s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test bytecode::tests::bad_code_is_an_error ... ok
+test tests::bytes_after_the_end_are_an_error ... ok
+test tests::deep_nesting_is_an_error_not_a_stack_overflow ... ok
+test tests::every_truncation_is_an_error ... ok
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test tests::a_bad_header_is_an_error ... ok
+test tests::every_truncation_is_an_error ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+66.52 s wall

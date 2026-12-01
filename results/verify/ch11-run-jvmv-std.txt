@@ -1,0 +1,218 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 00:56 UTC
+== Concat and Lambda on cortado, -Xtrace:indy
+[indy] Concat.makeConcatWithConstants linked to java/lang/invoke/Invokers$Holder.linkToTargetMethod(ILjava/lang/Object;)Ljava/lang/Object; in 38.2 ms
+a42
+[indy] intrinsic calls: invokeBasic 15, linkToVirtual 0, linkToStatic 11, linkToSpecial 0, linkToInterface 0, linkToNative 0
+[indy] Lambda.getAsInt linked to java/lang/invoke/Invokers$Holder.linkToTargetMethod(ILjava/lang/Object;)Ljava/lang/Object; in 19.5 ms
+42
+[indy] intrinsic calls: invokeBasic 2, linkToVirtual 0, linkToStatic 1, linkToSpecial 1, linkToInterface 0, linkToNative 0
+== javap -c Concat: the call site
+      10: invokedynamic #13,  0             // InvokeDynamic #0:makeConcatWithConstants:(I)Ljava/lang/String;
+      15: invokevirtual #17                 // Method java/io/PrintStream.println:(Ljava/lang/String;)V
+BootstrapMethods:
+  0: #34 REF_invokeStatic java/lang/invoke/StringConcatFactory.makeConcatWithConstants:(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/invoke/CallSite;
+    Method arguments:
+      #32 a\u0001
+InnerClasses:
+  public static final #45= #41 of #43;    // Lookup=class java/lang/invoke/MethodHandles$Lookup of class java/lang/invoke/MethodHandles
+== the JDK's linkage trace, on both
+same      Lambda: 11 lines of linkage trace
+same      Concat: 53 lines of linkage trace
+== Lambda, on cortado
+linkCallSite Lambda.main(Lambda.java:7) java.lang.invoke.LambdaMetafactory.metafactory(Lookup,String,MethodType,MethodType,MethodHandle,MethodType)Cal
+linkMethod java.lang.invoke.MethodHandle.invokeExact(Lookup,String,MethodType,MethodType,MethodHandle,MethodType)CallSite/5
+linkMethod => java.lang.invoke.Invokers$Holder.invokeExact_MT(Object,Object,Object,Object,Object,Object,Object,Object)Object/invokeStatic + (Lookup,St
+linkCallSite target class => java.lang.invoke.DirectMethodHandle$Constructor
+linkCallSite target => (int)IntSupplier : DMH.newInvokeSpecial000_LI_L=Lambda(a0:L,a1:I)=>{
+    t2:L=DirectMethodHandle.allocateInstance(a0:L);
+    t3:L=DirectMethodHandle.constructorMethod(a0:L);
+    t4:V=MethodHandle.linkToSpecial(t2:L,a1:I,t3:L);t2:L}
+& DMH.MN=Lambda$$Lambda/0x....<init>(int)void/newInvokeSpecial
+linkCallSite linkage => java.lang.invoke.Invokers$Holder.linkToTargetMethod(int,Object)Object/invokeStatic + MethodHandle(int)IntSupplier
+42
+== this chapter's programs on both
+same      Concat: 1 lines, exit status 0
+same      Concats: 4 lines, exit status 0
+same      Lambda: 1 lines, exit status 0
+same      Lambdas: 13 lines, exit status 0
+DIFFERENT Streams: exit status 0 (HotSpot) and 1 (cortado)
+1,3c1,10
+< 5050
+< [LAMBDA, HANDLE, CONDY]
+< {4=1, 5=1, 6=2}
+---
+> cortado: the native method java.lang.reflect.Method[] java.lang.Class.getDeclaredMethods0(boolean) is not implemented yet (chapter 12)
+> 	at java.lang.Class.privateGetDeclaredMethods(pc 34)
+> 	at java.lang.Class.getMethodsRecursive(pc 2)
+> 	at java.lang.Class.getMethod0(pc 14)
+> 	at java.lang.Class.getMethod(pc 26)
+> 	at java.lang.Class.getEnumConstantsShared(pc 26)
+> 	at java.lang.System$2.getEnumConstantsShared(pc 1)
+same      Handles: 11 lines, exit status 0
+DIFFERENT Records: exit status 0 (HotSpot) and 1 (cortado)
+1,6c1,10
+< Point[x=3, y=4]
+< true true
+< circle 1.5
+< square 2.0
+< string hi
+< something else
+---
+> cortado: the native method void java.io.UnixFileSystem.initIDs() is not implemented
+> 	at java.io.UnixFileSystem.<clinit>(pc 0)
+> 	at java.io.DefaultFileSystem.getFileSystem(pc 0)
+> 	at java.io.File.<clinit>(pc 16)
+same      Traces: 7 lines, exit status 1
+DIFFERENT Formatted: exit status 0 (HotSpot) and 1 (cortado)
+1c1,10
+< pi    | 3.14|
+---
+> cortado: the native method java.lang.reflect.Constructor[] java.lang.Class.getDeclaredConstructors0(boolean) is not implemented yet (chapter 12)
+> 	at java.lang.Class.privateGetDeclaredConstructors(pc 52)
+> 	at java.lang.Class.getConstructor0(pc 14)
+> 	at java.lang.Class.getDeclaredConstructor(pc 24)
+> 	at sun.util.locale.provider.LocaleProviderAdapter.forType(pc 68)
+> 	at sun.util.locale.provider.LocaleProviderAdapter.findAdapter(pc 29)
+> 	at sun.util.locale.provider.LocaleProviderAdapter.getAdapter(pc 55)
+> 	at java.text.DecimalFormatSymbols.getInstance(pc 3)
+> 	at java.util.Formatter.getDecimalFormatSymbols(pc 22)
+same      Condy: 9 lines, exit status 0
+same      CondyFails: 5 lines, exit status 0
+same: 8, different: 3
+== Lambdas on cortado, -Xtrace:indy
+[indy] Lambdas.run linked to java/lang/invoke/Invokers$Holder.linkToTargetMethod(Ljava/lang/Object;)Ljava/lang/Object; in 27.6 ms
+[indy] Lambdas.applyAsInt linked to java/lang/invoke/Invokers$Holder.linkToTargetMethod(ILjava/lang/Object;)Ljava/lang/Object; in 1.6 ms
+[indy] Lambdas.apply linked to java/lang/invoke/Invokers$Holder.linkToTargetMethod(Ljava/lang/Object;)Ljava/lang/Object; in 1.3 ms
+[indy] Lambdas.apply linked to java/lang/invoke/Invokers$Holder.linkToTargetMethod(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; in 2.8 ms
+[indy] Lambdas.apply linked to java/lang/invoke/Invokers$Holder.linkToTargetMethod(Ljava/lang/Object;)Ljava/lang/Object; in 1.2 ms
+[indy] Lambdas.get linked to java/lang/invoke/Invokers$Holder.linkToTargetMethod(Ljava/lang/Object;)Ljava/lang/Object; in 0.8 ms
+[indy] Lambdas.apply linked to java/lang/invoke/Invokers$Holder.linkToTargetMethod(Ljava/lang/Object;)Ljava/lang/Object; in 1.2 ms
+[indy] java.util.Comparator.compare linked to java/lang/invoke/Invokers$Holder.linkToTargetMethod(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; in 6.4 ms
+[indy] Lambdas.apply linked to java/lang/invoke/Invokers$Holder.linkToTargetMethod(Ljava/lang/Object;)Ljava/lang/Object; in 1.0 ms
+[indy] java.util.Comparator.compare linked to java/lang/invoke/Invokers$Holder.linkToTargetMethod(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; in 3.8 ms
+[indy] Lambdas.accept linked to java/lang/invoke/Invokers$Holder.linkToTargetMethod(Ljava/lang/Object;)Ljava/lang/Object; in 2.1 ms
+[indy] Lambdas.get linked to java/lang/invoke/Invokers$Holder.linkToTargetMethod(Ljava/lang/Object;)Ljava/lang/Object; in 0.9 ms
+[indy] Lambdas.makeConcatWithConstants linked to java/lang/invoke/Invokers$Holder.linkToTargetMethod(Ljava/lang/Object;ILjava/lang/Object;)Ljava/lang/Object; in 29.2 ms
+[indy] intrinsic calls: invokeBasic 88, linkToVirtual 0, linkToStatic 44, linkToSpecial 13, linkToInterface 0, linkToNative 0
+== Handles on cortado, -Xtrace:indy (the intrinsics)
+[indy] intrinsic calls: invokeBasic 82, linkToVirtual 2, linkToStatic 54, linkToSpecial 3, linkToInterface 1, linkToNative 0
+== Traces on cortado
+5
+java.lang.ArithmeticException: / by zero
+	at Traces.lambda$main$0(Traces.java:7)
+	at Traces.main(Traces.java:10)
+Exception in thread "main" java.lang.IllegalStateException: from a lambda
+	at Traces.lambda$main$1(Traces.java:15)
+	at Traces.main(Traces.java:17)
+== Condy and CondyFails on cortado
+bootstrap answer runs
+42
+bootstrap big runs
+1099511627776
+bootstrap word runs
+computed once
+42
+1099511627776
+computed once
+bootstrap broken runs
+java.lang.BootstrapMethodError: bootstrap method initialization exception
+java.lang.IllegalStateException: no constant today
+java.lang.BootstrapMethodError: bootstrap method initialization exception
+java.lang.IllegalStateException: no constant today
+== what the call sites cost in classes
+program  JVM       classes   hidden    added
+Hello    HotSpot       479        0        -
+Hello    cortado       297        0        -
+Concat   HotSpot       565        6       87
+Concat   cortado       404        6      108
+Lambda   HotSpot       544        1       66
+Lambda   cortado       375        1       79
+== the classes Concat adds to Hello, on both (hidden ones as /0x...)
+both: 87, HotSpot only: 0, cortado only: 21
+of cortado's, loaded by HotSpot's Hello already (initPhase2 and 3): 21
+== the classes Lambda adds to Hello, on both
+both: 66, HotSpot only: 0, cortado only: 13, of which HotSpot's Hello had 13
+== the hidden classes, on both
+HotSpot Concat: java.lang.invoke.LambdaForm$MH/0x0000000100000400
+HotSpot Concat: java.lang.invoke.LambdaForm$MH/0x0000000100001000
+HotSpot Concat: java.lang.invoke.LambdaForm$MH/0x0000000100001400
+HotSpot Concat: java.lang.invoke.LambdaForm$MH/0x0000000100001800
+HotSpot Concat: java.lang.invoke.LambdaForm$MH/0x0000000100001c00
+HotSpot Concat: java.lang.invoke.LambdaForm$MH/0x0000000100002000
+cortado Concat: java.lang.invoke.LambdaForm$MH/0x00000000000001aa
+cortado Concat: java.lang.invoke.LambdaForm$MH/0x00000000000001ac
+cortado Concat: java.lang.invoke.LambdaForm$MH/0x00000000000001ad
+cortado Concat: java.lang.invoke.LambdaForm$MH/0x00000000000001af
+cortado Concat: java.lang.invoke.LambdaForm$MH/0x00000000000001b4
+cortado Concat: java.lang.invoke.LambdaForm$MH/0x00000000000001b6
+HotSpot Lambda: Lambda$$Lambda/0x0000000100000a08
+cortado Lambda: Lambda$$Lambda/0x0000000000000194
+== the classes HotSpot's JDK spins, dumped
+./DUMP_LAMBDA_PROXY_CLASS_FILES/Lambda$$Lambda.0x00007c1168000a08.class
+./DUMP_METHOD_HANDLE_INTERNALS/java/lang/invoke/LambdaForm$MH000.0x0000719784000400.class
+./DUMP_METHOD_HANDLE_INTERNALS/java/lang/invoke/LambdaForm$MH001.0x0000719784001000.class
+./DUMP_METHOD_HANDLE_INTERNALS/java/lang/invoke/LambdaForm$MH002.0x0000719784001400.class
+./DUMP_METHOD_HANDLE_INTERNALS/java/lang/invoke/LambdaForm$MH003.0x0000719784001800.class
+./DUMP_METHOD_HANDLE_INTERNALS/java/lang/invoke/LambdaForm$MH004.0x0000719784001c00.class
+./DUMP_METHOD_HANDLE_INTERNALS/java/lang/invoke/LambdaForm$MH005.0x0000719784002000.class
+== javap -c -p ./DUMP_LAMBDA_PROXY_CLASS_FILES/Lambda$$Lambda.0x00007c1168000a08.class
+final class Lambda$$Lambda implements java.util.function.IntSupplier {
+  private final int arg$1;
+
+  private Lambda$$Lambda(int);
+    Code:
+       0: aload_0
+       1: invokespecial #13                 // Method java/lang/Object."<init>":()V
+       4: aload_0
+       5: iload_1
+       6: putfield      #15                 // Field arg$1:I
+       9: return
+
+  public int getAsInt();
+    Code:
+       0: aload_0
+       1: getfield      #15                 // Field arg$1:I
+       4: invokestatic  #23                 // Method Lambda.lambda$main$0:(I)I
+       7: ireturn
+}
+== javap -c -p ./DUMP_METHOD_HANDLE_INTERNALS/java/lang/invoke/LambdaForm$MH000.0x0000719784000400.class
+Compiled from "LambdaForm$MH000"
+final class java.lang.invoke.LambdaForm$MH000 {
+  static final java.lang.invoke.LambdaForm _DATA_LambdaForm_0;
+
+  static java.lang.Object invoke000_LLJI_L(java.lang.Object, java.lang.Object, long, int);
+    Code:
+       0: aload_0
+       1: checkcast     #12                 // class java/lang/invoke/BoundMethodHandle$Species_L
+       4: getfield      #16                 // Field java/lang/invoke/BoundMethodHandle$Species_L.argL0:Ljava/lang/Object;
+       7: astore        5
+       9: aload         5
+      11: checkcast     #18                 // class java/lang/invoke/MethodHandle
+      14: aload_1
+      15: lload_2
+      16: invokevirtual #22                 // Method java/lang/invoke/MethodHandle.invokeBasic:(Ljava/lang/Object;J)Ljava/lang/Object;
+      19: areturn
+
+  static {};
+    Code:
+       0: ldc           #2                  // class java/lang/invoke/LambdaForm$MH000
+       2: invokestatic  #32                 // Method java/lang/invoke/MethodHandles.classData:(Ljava/lang/Class;)Ljava/lang/Object;
+       5: checkcast     #34                 // class java/lang/invoke/LambdaForm
+       8: putstatic     #36                 // Field _DATA_LambdaForm_0:Ljava/lang/invoke/LambdaForm;
+      11: return
+
+  static void dummy();
+    Code:
+       0: ldc           #39                 // String invoke000_LLJI_L=Lambda(a0:L/SpeciesData[L => Species_L],a1:L,a2:J,a3:I)=>{\n    t4:L=Species_L.argL0(a0:L);\n    t5:L=MethodHandle.invokeBasic(t4:L,a1:L,a2:J);t5:L}
+       2: pop
+       3: return
+}
+== chapter 10's programs, still the same
+same      Hello: 1 lines, exit status 0
+same      Strings: 12 lines, exit status 0
+same      Classes: 18 lines, exit status 0
+same      Throwing: 20 lines, exit status 1
+same      Echo: 1 lines, exit status 0
+same      Props: 14 lines, exit status 0
+same      WordCount: 6 lines, exit status 0
+same: 7, different: 0

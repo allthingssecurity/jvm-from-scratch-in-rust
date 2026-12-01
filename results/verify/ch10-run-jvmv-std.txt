@@ -1,0 +1,262 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 00:50 UTC
+== Hello on cortado
+Hello
+[heap] 72288 of 67108864 bytes used, 1194 objects and arrays
+== the boot on cortado: -Xtrace:startuptime,threads
+[startuptime] Load the well-known classes, 0.0266024 secs
+[thread] not started (chapter 15): "Reference Handler"
+[thread] not started (chapter 15): "Finalizer"
+[startuptime] Initialize java.lang classes, 0.0204133 secs
+Hello
+== what one println runs (-Xtrace:call)
+println 1: 359 calls, 41 of them natives, 4 initializers
+println 2: 320 calls, 34 of them natives, 0 initializers
+== the second, natives only
+      1 java/io/FileOutputStream.writeBytes([BIIZ)V (native)
+      1 java/lang/Float.floatToRawIntBits(F)I (native)
+      1 java/lang/Object.getClass()Ljava/lang/Class; (native)
+      1 java/lang/System.arraycopy(Ljava/lang/Object;ILjava/lang/Object;II)V (native)
+     20 java/lang/Thread.currentThread()Ljava/lang/Thread; (native)
+     10 jdk/internal/misc/Unsafe.compareAndSetInt(Ljava/lang/Object;JII)Z (native)
+== the natives of the boot
+HotSpot, whole run: 139 registered, 61 linked by name
+HotSpot, up to the end of 'Initialize java.lang classes': 125 registered, 35 linked by name
+cortado, whole run: 55 called
+cortado's natives that HotSpot binds too: 55
+cortado's natives that HotSpot does not bind:
+== linked by name, in order: HotSpot (java.lang phase) | cortado
+java.lang.System.registerNatives                           java.lang.System.registerNatives
+java.lang.Class.registerNatives                            java.lang.Class.registerNatives
+jdk.internal.misc.VM.initialize                            jdk.internal.misc.VM.initialize
+java.lang.Thread.registerNatives                           java.lang.Thread.registerNatives
+java.security.AccessController.getStackAccessControlContext java.security.AccessController.getStackAccessControlContext
+java.security.AccessController.getInheritedAccessControlContext java.security.AccessController.getInheritedAccessControlContext
+jdk.internal.misc.CDS.isDumpingClassList0                  jdk.internal.misc.CDS.isDumpingClassList0
+jdk.internal.misc.CDS.isDumpingArchive0                    jdk.internal.misc.CDS.isDumpingArchive0
+jdk.internal.misc.CDS.isSharingEnabled0                    jdk.internal.misc.CDS.isSharingEnabled0
+jdk.internal.misc.CDS.initializeFromArchive                jdk.internal.misc.CDS.initializeFromArchive
+jdk.internal.misc.CDS.getRandomSeedForDumping              jdk.internal.misc.CDS.getRandomSeedForDumping
+java.lang.Class.getPrimitiveClass                          java.lang.Class.getPrimitiveClass
+java.lang.Float.floatToRawIntBits                          java.lang.Float.floatToRawIntBits
+java.lang.Double.doubleToRawLongBits                       java.lang.Double.doubleToRawLongBits
+java.lang.Double.longBitsToDouble                          java.lang.Double.longBitsToDouble
+jdk.internal.reflect.Reflection.getCallerClass             jdk.internal.reflect.Reflection.getCallerClass
+java.lang.ref.Finalizer.isFinalizationEnabled              java.lang.ref.Finalizer.isFinalizationEnabled
+jdk.internal.util.SystemProps$Raw.platformProperties       jdk.internal.util.SystemProps$Raw.platformProperties
+java.lang.Object.getClass                                  jdk.internal.util.SystemProps$Raw.vmProperties
+jdk.internal.util.SystemProps$Raw.vmProperties             jdk.internal.misc.Unsafe.registerNatives
+jdk.internal.misc.Unsafe.registerNatives                   java.lang.Runtime.maxMemory
+java.lang.Runtime.maxMemory                                java.lang.Runtime.availableProcessors
+java.lang.Runtime.availableProcessors                      java.lang.Object.getClass
+java.io.FileInputStream.initIDs                            java.io.FileInputStream.initIDs
+java.io.FileDescriptor.initIDs                             java.io.FileDescriptor.initIDs
+java.io.FileDescriptor.getHandle                           java.io.FileDescriptor.getHandle
+java.io.FileDescriptor.getAppend                           java.io.FileDescriptor.getAppend
+java.io.FileOutputStream.initIDs                           java.io.FileOutputStream.initIDs
+java.lang.System.setIn0                                    java.lang.System.setIn0
+jdk.internal.misc.ScopedMemoryAccess.registerNatives       jdk.internal.misc.ScopedMemoryAccess.registerNatives
+java.lang.System.setOut0                                   java.lang.System.setOut0
+java.lang.System.setErr0                                   java.lang.System.setErr0
+jdk.internal.misc.Signal.findSignal0                       jdk.internal.misc.Signal.findSignal0
+jdk.internal.misc.Signal.handle0                           jdk.internal.misc.Signal.handle0
+java.lang.ref.Reference.waitForReferencePendingList        
+== the classes of the boot
+classes loaded    by the end of initPhase1   in all
+HotSpot           285                        479
+cortado           281                        290
+loaded by both by the end of initPhase1: 281
+== by the end of initPhase1, HotSpot only:
+  java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject
+  java.util.concurrent.locks.Condition
+  jdk.internal.misc.Blocker
+  jdk.internal.ref.Cleaner
+== by the end of initPhase1, cortado only:
+== after initPhase1, HotSpot only, by package:
+== this chapter's programs on both
+same      Hello: 1 lines, exit status 0
+same      Strings: 12 lines, exit status 0
+same      Classes: 18 lines, exit status 0
+same      Throwing: 20 lines, exit status 1
+same      Echo: 1 lines, exit status 0
+same      Props: 14 lines, exit status 0
+same      WordCount: 6 lines, exit status 0
+same: 7, different: 0
+same      Echo: 4 lines, exit status 0
+same: 1, different: 0
+== chapters 4 to 9, the same class files on both
+same      Fib: 1 lines, exit status 0
+same      IntMath: 32 lines, exit status 0
+same      FloatMath: 35 lines, exit status 0
+same      Switches: 17 lines, exit status 0
+same      Calls: 9 lines, exit status 0
+same      Collatz: 2 lines, exit status 0
+same      Mandel: 2 lines, exit status 0
+same      DivZero: 4 lines, exit status 1
+same      Empty: 0 lines, exit status 0
+same      Point: 5 lines, exit status 0
+same      Shapes: 5 lines, exit status 0
+same      Statics: 13 lines, exit status 0
+same      Arrays: 21 lines, exit status 0
+same      Trees: 1 lines, exit status 0
+same      Bounds: 2 lines, exit status 1
+same      NullField: 2 lines, exit status 1
+same      StoreCheck: 3 lines, exit status 1
+same      Virtual: 14 lines, exit status 0
+same      Interfaces: 11 lines, exit status 0
+same      Casts: 16 lines, exit status 0
+same      InitOrder: 7 lines, exit status 0
+same      Packages: 5 lines, exit status 0
+same      NullCall: 3 lines, exit status 1
+same      CastFail: 3 lines, exit status 1
+same      ShapeStore: 3 lines, exit status 1
+same      CallGone: 2 lines, exit status 1
+same      CallCount: 2 lines, exit status 1
+same      CallSecret: 2 lines, exit status 1
+same      CallThing: 2 lines, exit status 1
+same      CallPlain: 2 lines, exit status 1
+same      CallTwice: 2 lines, exit status 1
+same      CallSize: 2 lines, exit status 1
+DIFFERENT CallSide: exit status 1 (HotSpot) and 1 (cortado)
+1c1
+< Exception in thread "main" java.lang.AbstractMethodError: Receiver class Both does not define or inherit an implementation of the resolved method 'int side()' of interface Left.
+---
+> Exception in thread "main" java.lang.IncompatibleClassChangeError: Conflicting default methods: Left.side Right.side
+DIFFERENT CallSideV: exit status 1 (HotSpot) and 1 (cortado)
+2d1
+< 	at Both.side(Both.java)
+same      CallInner: 3 lines, exit status 1
+same      Catch: 11 lines, exit status 0
+same      Finally: 6 lines, exit status 0
+same      Resources: 17 lines, exit status 1
+same      Unwind: 1 lines, exit status 0
+same      Messages: 27 lines, exit status 0
+same      Npe: 41 lines, exit status 0
+same      Uncaught: 7 lines, exit status 1
+DIFFERENT Overflow: exit status 1 (HotSpot) and 1 (cortado)
+2c2
+< 	at Overflow.down(Overflow.java:4)
+---
+> 	at Overflow.down(Overflow.java:5)
+same      InitFail: 15 lines, exit status 1
+same      InitCycle: 2 lines, exit status 0
+same      InitSuper: 11 lines, exit status 0
+same      InitError: 1025 lines, exit status 1
+same      Uses: 11 lines, exit status 1
+same      StopsAt: 1 lines, exit status 0
+DIFFERENT Circle: exit status 1 (HotSpot) and 1 (cortado)
+2,19d1
+< 	at java.base/java.lang.ClassLoader.defineClass1(Native Method)
+< 	at java.base/java.lang.ClassLoader.defineClass(ClassLoader.java:1027)
+< 	at java.base/java.security.SecureClassLoader.defineClass(SecureClassLoader.java:150)
+same      ForgeMain: 16 lines, exit status 1
+same      PeekMain: 15 lines, exit status 1
+same      UnbornMain: 15 lines, exit status 1
+same      MixupMain: 22 lines, exit status 1
+same      FalloffMain: 10 lines, exit status 1
+same: 51, different: 4
+== Throwing on cortado
+state 42 / java.lang.IllegalStateException: state 42
+Throwing$Problem: cannot parse 12x
+	at Throwing.parse(Throwing.java:14)
+	at Throwing.main(Throwing.java:25)
+Caused by: java.lang.NumberFormatException: For input string: "12x"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at java.base/java.lang.Integer.parseInt(Integer.java:778)
+	at Throwing.parse(Throwing.java:12)
+	... 1 more
+java.lang.ArrayIndexOutOfBoundsException: arraycopy: last destination index 3 out of bounds for int[2]
+	at java.base/java.lang.System.arraycopy(Native Method)
+	at Throwing.main(Throwing.java:30)
+Cannot invoke "String.length()" because "<local1>" is null
+main
+java.lang.ArrayStoreException: java.lang.String
+Exception in thread "main" java.lang.UnsupportedOperationException
+	at java.base/java.util.ImmutableCollections.uoe(ImmutableCollections.java:142)
+	at java.base/java.util.ImmutableCollections$AbstractImmutableCollection.add(ImmutableCollections.java:147)
+	at Throwing.main(Throwing.java:48)
+exit status 1
+== String and Class in cortado's heap (-Xtrace:layout)
+[layout] java/lang/String instance, 24 bytes:
+[layout]  OFF  SZ  TYPE              DESCRIPTION
+[layout]    0   4                    (header: mark)
+[layout]    4   4                    (header: class)
+[layout]    8   4  byte[]            java/lang/String.value
+[layout]   12   4  int               java/lang/String.hash
+[layout]   16   1  byte              java/lang/String.coder
+[layout]   17   1  boolean           java/lang/String.hashIsZero
+[layout]   18   1  byte              java/lang/String.flags
+[layout]   19   5                    (padding)
+[layout] java/lang/Class instance, 112 bytes:
+[layout]  OFF  SZ  TYPE              DESCRIPTION
+[layout]    0   4                    (header: mark)
+[layout]    4   4                    (header: class)
+[layout]    8   8  long              java/lang/Class.klass
+[layout]   16   8  long              java/lang/Class.array_klass
+[layout]   24   4  java.lang.reflect.Constructor java/lang/Class.cachedConstructor
+[layout]   28   4  java.lang.String  java/lang/Class.name
+[layout]   32   4  java.lang.Module  java/lang/Class.module
+[layout]   36   4  java.lang.ClassLoader java/lang/Class.classLoader
+[layout]   40   4  java.lang.Object  java/lang/Class.classData
+[layout]   44   4  java.lang.String  java/lang/Class.packageName
+[layout]   48   4  java.lang.Class   java/lang/Class.componentType
+[layout]   52   4  java.lang.ref.SoftReference java/lang/Class.reflectionData
+[layout]   56   4  int               java/lang/Class.classRedefinedCount
+[layout]   60   4  sun.reflect.generics.repository.ClassRepository java/lang/Class.genericInfo
+[layout]   64   4  java.lang.Object[] java/lang/Class.enumConstants
+[layout]   68   4  java.util.Map     java/lang/Class.enumConstantDirectory
+[layout]   72   4  java.lang.Class$AnnotationData java/lang/Class.annotationData
+[layout]   76   4  sun.reflect.annotation.AnnotationType java/lang/Class.annotationType
+[layout]   80   4  java.lang.ClassValue$ClassValueMap java/lang/Class.classValueMap
+[layout]   84   4  int               java/lang/Class.oop_size
+[layout]   88   4  int               java/lang/Class.static_oop_field_count
+[layout]   92   4  java.lang.Object  java/lang/Class.protection_domain
+[layout]   96   4  java.lang.Object  java/lang/Class.signers
+[layout]  100   4  java.lang.Object  java/lang/Class.source_file
+[layout]  104   4  java.lang.Object  java/lang/Class.init_lock
+[layout]  108   4                    (padding)
+[layout] java/lang/Class statics, 32 bytes
+[layout] java/lang/Cloneable instance, 8 bytes:
+== compact strings: 10,000 strings of 100 chars, -Xtrace:heap
+10000 strings of 100 chars
+[heap] 1473112 of 67108864 bytes used, 21213 objects and arrays
+10000 strings of 100 chars
+[heap] 3633112 of 67108864 bytes used, 31213 objects and arrays
+== Churn (chapter 5) without a collector: HotSpot -Xmx16m, cortado
+50000030000000
+0
+1000000
+2000000
+3000000
+4000000
+
+Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread "main"
+[heap] 67108864 of 67108864 bytes used, 4190976 objects and arrays
+exit status 1
+== Churn on HotSpot with Epsilon, the collector that collects nothing
+0
+1000000
+2000000
+Terminating due to java.lang.OutOfMemoryError: Java heap space
+exit status 3
+== where cortado stops: String.format
+cortado: invokedynamic is not implemented yet (chapter 11)
+	at java.util.regex.Pattern.Single(pc 1)
+	at java.util.regex.Pattern.single(pc 78)
+	at java.util.regex.Pattern.atom(pc 404)
+	at java.util.regex.Pattern.sequence(pc 592)
+	at java.util.regex.Pattern.expr(pc 12)
+	at java.util.regex.Pattern.compile(pc 222)
+	at java.util.regex.Pattern.<init>(pc 108)
+	at java.util.regex.Pattern.compile(pc 6)
+	... (11 frames in all)
+exit status 1
+== what differs: Differences on HotSpot and on cortado
+OpenJDK 64-Bit Server VM
+jdk.internal.loader.ClassLoaders$AppClassLoader@639fee48
+unnamed module @2a139a55
+1917
+cortado
+null
+null
+64

@@ -1,0 +1,19 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 00:57 UTC
+Benchmark 1: ../cortado/target/release/cortado -cp out/tests Hello
+  Time (mean ± σ):      63.7 ms ±   1.1 ms    [User: 44.7 ms, System: 18.8 ms]
+Benchmark 2: java -Xint -XX:+UseSerialGC -Xshare:off -cp out/tests Hello
+  Time (mean ± σ):      83.4 ms ±  11.7 ms    [User: 65.8 ms, System: 17.1 ms]
+Benchmark 3: java -Xint -XX:+UseSerialGC -cp out/tests Hello
+  Time (mean ± σ):      40.6 ms ±   0.9 ms    [User: 21.8 ms, System: 18.7 ms]
+Benchmark 1: ../cortado/target/release/cortado -cp out/tests Concat
+  Time (mean ± σ):     104.0 ms ±   1.2 ms    [User: 82.3 ms, System: 21.5 ms]
+Benchmark 2: java -Xint -XX:+UseSerialGC -Xshare:off -cp out/tests Concat
+  Time (mean ± σ):     102.2 ms ±   1.9 ms    [User: 81.7 ms, System: 20.8 ms]
+Benchmark 3: java -Xint -XX:+UseSerialGC -cp out/tests Concat
+  Time (mean ± σ):      54.4 ms ±   1.0 ms    [User: 33.6 ms, System: 20.6 ms]
+Benchmark 1: ../cortado/target/release/cortado -cp out/tests Lambda
+  Time (mean ± σ):      85.4 ms ±   1.6 ms    [User: 65.2 ms, System: 19.9 ms]
+Benchmark 2: java -Xint -XX:+UseSerialGC -Xshare:off -cp out/tests Lambda
+  Time (mean ± σ):      91.9 ms ±   0.8 ms    [User: 75.0 ms, System: 17.3 ms]
+Benchmark 3: java -Xint -XX:+UseSerialGC -cp out/tests Lambda
+  Time (mean ± σ):      45.9 ms ±   0.9 ms    [User: 26.1 ms, System: 19.7 ms]

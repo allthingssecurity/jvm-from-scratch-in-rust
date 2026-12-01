@@ -1,0 +1,8 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 00:34 UTC
+chapter 7 snapshot (git tag ch07): cortado -cp out/circle:out/standin Circle
+
+
+thread 'main' (8105) has overflowed its stack
+fatal runtime error: stack overflow, aborting
+exit status 134
+bash: line 1:  8105 Aborted                 (core dumped) bash -c "/tmp/c7/code/cortado/target/release/cortado -cp out/circle:out/standin Circle"
