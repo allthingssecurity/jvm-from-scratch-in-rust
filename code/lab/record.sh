@@ -11,8 +11,11 @@ MT=$(gcloud compute instances describe "$NAME" --project="$PROJECT" \
   --zone="$ZONE" --format='value(machineType.basename())')
 ME=$(id -un)
 HDR="echo \"# VM $NAME, $MT, kernel \$(uname -r), \$(date -u '+%Y-%m-%d %H:%M UTC')\""
+# exec 2>&1 on the VM: stdout and stderr reach the file in the order they
+# were written (two ssh streams merged here can interleave out of order).
 gcloud compute ssh "$NAME" --project="$PROJECT" --zone="$ZONE" --quiet \
-  --verbosity=error --command="$HDR; $*" 2>&1 | grep -v "^Using private SSH key" |
+  --verbosity=error --command="exec 2>&1; $HDR; $*" 2>&1 |
+  grep -v "^Using private SSH key" |
   sed -e "s/$PROJECT/my-project/g" -e "s/$ME/user/g" \
       -e "s/$(echo "$ME" | tr 'A-Z' 'a-z')/user/g" |
   if [ "$OUT" = - ]; then cat; else tee "$OUT"; fi
