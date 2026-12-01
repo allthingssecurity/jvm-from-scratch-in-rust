@@ -37,6 +37,17 @@ impl Vm {
         self.load_with(Loader::App, name)
     }
 
+    /// Whether a class file for `name` is on the class path or in
+    /// java.base: what the launcher checks before LauncherHelper loads
+    /// the main class.
+    pub fn can_find(&self, name: &str) -> bool {
+        self.class_path.find(name).is_some()
+            || self
+                .boot
+                .find(name, Some("java.base"))
+                .is_ok_and(|f| f.is_some())
+    }
+
     /// Loads `name` (`java/lang/String`, `[I`) with `loader` as the
     /// initiating loader (JVMS 5.3), or returns the class it already
     /// loaded under that name.
@@ -57,18 +68,41 @@ impl Vm {
         let boot = (Loader::Boot, name.to_string());
         let id = match self.by_name.get(&boot) {
             Some(&id) => Some(id),
-            None => match self.boot.find(name)? {
-                Some((b, source)) => {
-                    Some(self.define(Loader::Boot, name, &b, &source)?)
+            None => {
+                let pkg = crate::class::package(name);
+                let module = self.modules.boot_module_of(pkg);
+                match self.boot.find(name, module.as_deref())? {
+                    Some((b, source)) => {
+                        Some(self.define(Loader::Boot, name, &b, &source)?)
+                    }
+                    None => None,
                 }
-                None => None,
-            },
+            }
         };
         if let Some(id) = id {
             self.by_name.insert((loader, name.to_string()), id);
             return Ok(id);
         }
         if loader == Loader::Boot {
+            return Err(not_found(name));
+        }
+        // Then the platform loader's modules (chapter 12): what the JDK's
+        // BuiltinClassLoader does for a package of a module it was given.
+        let platform = (Loader::Platform, name.to_string());
+        if let Some(&id) = self.by_name.get(&platform) {
+            self.by_name.insert((loader, name.to_string()), id);
+            return Ok(id);
+        }
+        let pkg = crate::class::package(name);
+        if let Some(m) = self.platform_module_of(pkg) {
+            let found = self.boot.find(name, Some(&m))?;
+            if let Some((b, source)) = found {
+                let id = self.define(Loader::Platform, name, &b, &source)?;
+                self.by_name.insert((loader, name.to_string()), id);
+                return Ok(id);
+            }
+        }
+        if loader == Loader::Platform {
             return Err(not_found(name));
         }
         let (bytes, source) =
@@ -102,7 +136,13 @@ impl Vm {
         self.loading.push(key);
         let supers = self.load_supers(loader, &file);
         self.loading.pop();
-        let class = self.make_class(loader, file, supers?)?;
+        let mut class = self.make_class(loader, file, supers?)?;
+        let pkg = crate::class::package(name);
+        match loader {
+            Loader::Boot => class.module = self.modules.boot_module_of(pkg),
+            Loader::Platform => class.module = self.platform_module_of(pkg),
+            Loader::App => {}
+        }
         self.by_name.insert((loader, name.to_string()), class.id);
         Ok(self.add_class(class, source))
     }
@@ -195,6 +235,34 @@ impl Vm {
             return Err(Abort::exception("java.lang.LinkageError", e));
         }
         self.define(loader, name, bytes, "__JVM_LookupDefineClass__")
+    }
+
+    /// ClassLoader.defineClass1: a class the JDK's own loader code read
+    /// (the class path, through URLClassPath) and hands to the VM to
+    /// define, as SystemDictionary::resolve_from_stream does.
+    pub(crate) fn define_by_loader(
+        &mut self,
+        loader: Loader,
+        name: Option<&str>,
+        bytes: &[u8],
+        source: &str,
+    ) -> Result<ClassId, Abort> {
+        let name = match name {
+            Some(n) => n.to_string(),
+            None => parse(bytes, "a class")?.name().to_string(),
+        };
+        if let Some(&id) = self.by_name.get(&(loader, name.clone())) {
+            let c = &self.classes[id];
+            let n = name.replace('/', ".");
+            let msg = format!(
+                "loader {} attempted duplicate class definition for {n}. \
+                 ({})",
+                loader.name(),
+                c.in_module_of_loader(false)
+            );
+            return Err(Abort::exception("java.lang.LinkageError", msg));
+        }
+        self.define(loader, &name, bytes, source)
     }
 
     /// Resolves a class name that the constant pool of class `from`
@@ -326,7 +394,11 @@ impl Vm {
         };
         let id = self.classes.len();
         let o = &self.classes[object];
-        let c = Class::new_array(id, name, array, defining, o, interfaces);
+        let mut c = Class::new_array(id, name, array, defining, o, interfaces);
+        c.module = component.and_then(|e| self.classes[e].module.clone());
+        if component.is_none() {
+            c.module = Some("java.base".into());
+        }
         self.by_name.insert((defining, name.to_string()), id);
         self.by_name.insert((loader, name.to_string()), id);
         self.classes.push(Rc::new(c));
@@ -361,7 +433,7 @@ impl Vm {
         // names. A class that fails stays loaded, not linked.
         let verify = match c.loader {
             Loader::Boot => self.verify.local,
-            Loader::App => self.verify.remote,
+            Loader::App | Loader::Platform => self.verify.remote,
         };
         if verify {
             self.verify(id)?;

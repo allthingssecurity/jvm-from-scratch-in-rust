@@ -1504,6 +1504,15 @@ impl Vm {
         args: &[u64],
     ) -> Result<u64, Abort> {
         let Some(f) = m.native else {
+            // Chapter 12: a C function in a library the class's loader
+            // loaded (JNI). java.base's natives are Rust, unless -Xjni:jdk
+            // lets the JDK's own libraries in.
+            if m.loader != Loader::Boot || self.jdk_libraries {
+                let addr = self.jni_bind(t, m)?;
+                if addr != 0 {
+                    return self.call_jni(t, m, addr, args);
+                }
+            }
             if m.loader == Loader::Boot {
                 let e = format!("the native method {}", m.java_name());
                 let ch = crate::natives::chapter_of(&m.class_name, &m.name);

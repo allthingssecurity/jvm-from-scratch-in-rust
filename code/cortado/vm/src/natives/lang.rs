@@ -227,6 +227,36 @@ fn class_natives(class: &str, name: &str, desc: &str) -> Option<Native> {
             _ => Ok(0),
         },
         ("getEnclosingMethod0", _) => |_, _, _| Ok(0),
+        // A sealed class's PermittedSubclasses (JVMS 4.7.31) as Class
+        // objects, those that load; null for a class that is not sealed
+        // (JVM_GetPermittedSubclasses).
+        ("getPermittedSubclasses0", _) => |vm, _, a| {
+            let Some(c) = vm.class_of_mirror(r(a[0])) else {
+                return Ok(0);
+            };
+            let k = vm.classes[c].clone();
+            let Some(f) = k.file.as_ref() else {
+                return Ok(0);
+            };
+            let names: Option<Vec<String>> =
+                f.attributes.iter().find_map(|x| match x {
+                    Attribute::PermittedSubclasses(v) => Some(
+                        v.iter()
+                            .filter_map(|&i| f.pool.class_name(i))
+                            .map(str::to_string)
+                            .collect(),
+                    ),
+                    _ => None,
+                });
+            let Some(names) = names else { return Ok(0) };
+            let mut out = Vec::new();
+            for n in names {
+                if let Ok(id) = vm.load_from(&k, &n) {
+                    out.push(vm.mirror(id)?);
+                }
+            }
+            Ok(reference(vm.new_ref_array(CLASS, &out)?))
+        },
         ("getGenericSignature0", _) => |vm, _, a| {
             let c = vm.class_of_mirror(r(a[0]));
             let f = c.and_then(|c| vm.classes[c].file.as_ref());
@@ -244,12 +274,33 @@ fn class_natives(class: &str, name: &str, desc: &str) -> Option<Native> {
             }
         },
         (
-            "getProtectionDomain0"
-            | "getSigners"
-            | "getRawAnnotations"
-            | "getRawTypeAnnotations",
+            "getProtectionDomain0" | "getSigners" | "getRawTypeAnnotations",
             _,
         ) => |_, _, _| Ok(0),
+        // Chapter 12: reflection (reflect.rs).
+        ("getDeclaredMethods0", _) => |vm, _, a| {
+            Ok(reference(vm.declared_methods(r(a[0]), a[1] != 0, false)?))
+        },
+        ("getDeclaredConstructors0", _) => |vm, _, a| {
+            Ok(reference(vm.declared_methods(r(a[0]), a[1] != 0, true)?))
+        },
+        ("getDeclaredFields0", _) => {
+            |vm, _, a| Ok(reference(vm.declared_fields(r(a[0]), a[1] != 0)?))
+        }
+        ("getRawAnnotations", _) => {
+            |vm, _, a| Ok(reference(vm.class_annotations(r(a[0]))?))
+        }
+        // A jdk.internal.reflect.ConstantPool whose constantPoolOop is the
+        // mirror: the JDK's annotation parser reads the class's constants
+        // through it (natives/reflect.rs).
+        ("getConstantPool", _) => |vm, _, a| {
+            let id = vm.load_with(Loader::Boot, CONSTANT_POOL)?;
+            vm.link(id)?;
+            let o = vm.new_object(id)?;
+            let at = vm.off(CONSTANT_POOL, "constantPoolOop");
+            vm.heap.put::<u32>(o, at, r(a[0]));
+            Ok(reference(o))
+        },
         ("setSigners", _) => nothing,
         ("forName0", _) => |vm, t, a| {
             let name = vm.string(r(a[0]));
@@ -260,6 +311,8 @@ fn class_natives(class: &str, name: &str, desc: &str) -> Option<Native> {
     };
     Some(f)
 }
+
+pub(crate) const CONSTANT_POOL: &str = "jdk/internal/reflect/ConstantPool";
 
 /// A clock that only goes forward, for System.nanoTime: nanoseconds
 /// since the first call, plus a day, so that the values look like
@@ -399,29 +452,36 @@ impl Vm {
         })
     }
 
-    /// Class.forName. Without chapter 12's class loader objects every
-    /// class's getClassLoader() is null, including the class path's, so
-    /// a null loader here means the caller's own loader, which is what
-    /// Class.forName(String) asks for.
+    /// Class.forName(name, initialize, loader, caller): with the loader
+    /// object as the initiating loader (JVMS 5.3). The boot loader is
+    /// cortado's; a loader object is asked in Java, with loadClass, as
+    /// HotSpot asks it (SystemDictionary::load_instance_class_impl).
     fn for_name(
         &mut self,
         t: &mut Thread,
         name: &str,
         init: bool,
         loader: Ref,
-        caller: Ref,
+        _caller: Ref,
     ) -> Result<u64, Abort> {
-        if loader != 0 {
-            return Err(Abort::unsupported(
-                "Class.forName with a class loader object",
-                12,
-            ));
-        }
-        let l = match self.class_of_mirror(caller) {
-            Some(c) if caller != 0 => self.classes[c].loader,
-            _ => Loader::Boot,
-        };
+        // A class this loader has loaded already is in the VM's table, as
+        // in HotSpot's dictionary; anything else, a loader object (the
+        // JDK's own ones too) finds in Java, through loadClass.
         let internal = name.replace('.', "/");
+        let known = self
+            .loader_of_object(loader)
+            .and_then(|l| self.by_name.get(&(l, internal.clone())).copied());
+        if loader != 0 && known.is_none() {
+            let s = self.new_string(name)?;
+            let d = "(Ljava/lang/String;)Ljava/lang/Class;";
+            let c =
+                self.call_virtual(t, loader, "loadClass", d, &[u64::from(s)])?;
+            if init && let Some(id) = self.class_of_mirror(c as Ref) {
+                self.initialize(t, id)?;
+            }
+            return Ok(c);
+        }
+        let l = self.loader_of_object(loader).unwrap_or(Loader::Boot);
         let cnfe = || {
             Abort::exception(
                 "java.lang.ClassNotFoundException",

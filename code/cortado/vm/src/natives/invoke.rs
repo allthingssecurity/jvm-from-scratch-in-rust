@@ -25,9 +25,11 @@ pub(super) fn lookup(class: &str, name: &str, _desc: &str) -> Option<Native> {
             vm.expand_member_name(r(a[0]))?;
             Ok(0)
         },
-        (MHN, "init") => |_, _, _| {
-            let e = "a MemberName from a java.lang.reflect object";
-            Err(Abort::unsupported(e, 12))
+        // init(MemberName self, Object ref): a MemberName for a
+        // Method, Constructor or Field (chapter 12, reflection).
+        (MHN, "init") => |vm, _, a| {
+            vm.init_member_name(r(a[0]), r(a[1]))?;
+            Ok(0)
         },
         (MHN, "getMemberVMInfo") => {
             |vm, t, a| Ok(reference(vm.member_vm_info(t, r(a[0]))?))
@@ -66,13 +68,6 @@ pub(super) fn lookup(class: &str, name: &str, _desc: &str) -> Option<Native> {
             }
         }
         ("java/lang/ClassLoader", "defineClass0") => define_class0,
-        // The method handle code looks for pregenerated classes through
-        // the JDK's boot loader object (ClassSpecializer.loadSpecies),
-        // whose initializer gives the boot loader an unnamed module. With
-        // no modules before chapter 12 there is nothing to tie it to.
-        ("jdk/internal/loader/BootLoader", "setBootLoaderUnnamedModule0") => {
-            nothing
-        }
         // The class, if the boot loader can find it; null if not.
         ("java/lang/ClassLoader", "findBootstrapClass") => |vm, _, a| {
             let name = vm.string(r(a[0])).replace('.', "/");
@@ -120,7 +115,12 @@ fn define_class0(vm: &mut Vm, t: &mut Thread, a: &[u64]) -> Result<u64, Abort> {
 
 impl Vm {
     /// `len` bytes of byte[] `b` from `off`.
-    fn byte_array(&self, b: Ref, off: i32, len: i32) -> Result<Vec<u8>, Abort> {
+    pub(crate) fn byte_array(
+        &self,
+        b: Ref,
+        off: i32,
+        len: i32,
+    ) -> Result<Vec<u8>, Abort> {
         let n = self.heap.get::<i32>(b, crate::object::LENGTH);
         if off < 0 || len < 0 || i64::from(off) + i64::from(len) > i64::from(n)
         {

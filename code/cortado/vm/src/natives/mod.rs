@@ -16,7 +16,9 @@ use crate::runtime::Vm;
 mod invoke;
 mod io;
 mod lang;
+mod loader;
 mod misc;
+mod module;
 mod props;
 mod reflect;
 mod thread;
@@ -39,6 +41,8 @@ pub fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
         .or_else(|| reflect::lookup(class, name, desc))
         .or_else(|| io::lookup(class, name, desc))
         .or_else(|| invoke::lookup(class, name, desc))
+        .or_else(|| module::lookup(class, name, desc))
+        .or_else(|| loader::lookup(class, name, desc))
 }
 
 /// The registerNatives of the classes that have one: HotSpot binds

@@ -159,6 +159,41 @@ impl Heap {
     }
 }
 
+impl Heap {
+    /// A copy of `n` bytes at `r + off` (JNI's Get...ArrayElements).
+    pub fn bytes(&self, r: Ref, off: usize, n: usize) -> Vec<u8> {
+        let mut out = vec![0; n];
+        if n > 0 {
+            let from = self.raw(r, off, n);
+            // SAFETY: `raw` checked that all n bytes are inside the
+            // block; `out` is a separate allocation of n bytes.
+            unsafe { std::ptr::copy_nonoverlapping(from, out.as_mut_ptr(), n) }
+        }
+        out
+    }
+
+    /// Writes `b` at `r + off` (JNI's Release...ArrayElements).
+    pub fn put_bytes(&mut self, r: Ref, off: usize, b: &[u8]) {
+        if !b.is_empty() {
+            let to = self.raw(r, off, b.len());
+            // SAFETY: as in `bytes`, the other way; `&mut self` means no
+            // other access to the heap is in progress.
+            unsafe { std::ptr::copy_nonoverlapping(b.as_ptr(), to, b.len()) }
+        }
+    }
+
+    /// The address of `n` bytes at `r + off`, for C code to read and
+    /// write directly (JNI's GetPrimitiveArrayCritical). Both ends are
+    /// checked like every other access; what C does with the pointer is
+    /// the JNI module's to argue (jni.rs).
+    pub fn raw(&self, r: Ref, off: usize, n: usize) -> *mut u8 {
+        if n > 0 {
+            self.at::<u8>(r, off + n - 1);
+        }
+        self.at::<u8>(r, off)
+    }
+}
+
 impl Drop for Heap {
     fn drop(&mut self) {
         let layout = Layout::from_size_align(self.size, 8).expect("layout");

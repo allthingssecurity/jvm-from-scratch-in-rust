@@ -21,6 +21,8 @@ license = "MIT"
 classfile = { path = "classfile" }
 vm = { path = "vm" }
 jimage = { path = "jimage" }
+# dlopen and dlsym for JNI (chapter 12): the only crate from outside.
+libc = "0.2"
 
 # A release build with symbols, for perf: cargo build --profile profiling
 [profile.profiling]

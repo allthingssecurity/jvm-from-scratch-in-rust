@@ -13,11 +13,11 @@ use vm::{BootPath, ClassPath, DEFAULT_HEAP, Kind, Props, Trace, Verify, Vm};
 
 const USAGE: &str = "usage: cortado [-cp DIR[:DIR...]] [-Dname=value] \
                      [--patch-module java.base=DIR[:DIR...]] [-XmxSIZE] \
-                     [-Xverify:none|remote|all] \
+                     [-Xverify:none|remote|all] [-Xjni:jdk] \
                      [-Xtrace:WHAT[,WHAT...]] CLASS [ARGS...] | \
                      -Xload:FILE\n\
                      WHAT: class+load class+init call layout heap vtable \
-                     nest exceptions natives startuptime threads indy";
+                     nest exceptions natives startuptime threads indy module";
 
 /// Where cortado finds the JDK, as `java` does from its own path:
 /// $JAVA_HOME, else Ubuntu's OpenJDK 21.
@@ -44,8 +44,6 @@ fn size(s: &str) -> Option<usize> {
     (64..=1 << 32).contains(&bytes).then_some(bytes)
 }
 
-const NCDFE: &str = "java.lang.NoClassDefFoundError";
-
 enum Run {
     Main(String, Vec<String>),
     Load(String),
@@ -59,6 +57,7 @@ fn main() -> ExitCode {
     let mut heap = DEFAULT_HEAP;
     let mut verify = Verify::default();
     let mut defines = Vec::new();
+    let mut jdk_libraries = false;
     let run = loop {
         match args.next().as_deref() {
             Some("-cp" | "-classpath") => match args.next() {
@@ -94,6 +93,9 @@ fn main() -> ExitCode {
                     None => return usage(),
                 }
             }
+            // Chapter 12's experiment: bind the java.base natives cortado
+            // has no Rust for to the JDK's own libraries (libzip...).
+            Some("-Xjni:jdk") => jdk_libraries = true,
             Some(a) if a.starts_with("-Xload:") => {
                 break Run::Load(a["-Xload:".len()..].to_string());
             }
@@ -116,6 +118,7 @@ fn main() -> ExitCode {
     };
     let mut vm = Vm::new(boot, ClassPath::parse(&class_path), trace, heap);
     vm.verify = verify;
+    vm.jdk_libraries = jdk_libraries;
     let (class, args) = match run {
         Run::Main(c, a) => (c, a),
         Run::Load(file) => return load(&mut vm, &file),
@@ -139,11 +142,12 @@ fn main() -> ExitCode {
         }
         return ExitCode::FAILURE;
     }
-    // What the JDK's launcher says when there is no such class.
+    // What the JDK's launcher says when there is no such class. The JDK
+    // prints it from LauncherHelper, through a resource bundle that
+    // cortado cannot read (chapter 12): cortado says it itself, and
+    // leaves the loading to LauncherHelper.
     let name = class.replace('.', "/");
-    if let Err(e) = vm.load(&name)
-        && e.kind == Kind::Exception(NCDFE, name.replace('/', "."))
-    {
+    if !vm.can_find(&name) {
         eprintln!("Error: Could not find or load main class {class}");
         eprintln!("Caused by: java.lang.ClassNotFoundException: {class}");
         return ExitCode::FAILURE;

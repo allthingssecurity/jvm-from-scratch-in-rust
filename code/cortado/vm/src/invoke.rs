@@ -466,44 +466,14 @@ impl Vm {
                 else {
                     return Ok(None);
                 };
-                let (access, offset, is_static) =
-                    (f.access, f.offset, f.is_static());
-                let get = if is_static {
-                    REF_GET_STATIC
-                } else {
-                    REF_GET_FIELD
-                };
-                let mut flags = i32::from(access & FIELD_MODIFIERS) | IS_FIELD;
-                flags |= get << REF_SHIFT;
-                if ref_kind == REF_PUT_FIELD || ref_kind == REF_PUT_STATIC {
-                    flags += (REF_PUT_FIELD - REF_GET_FIELD) << REF_SHIFT;
-                }
-                let k = &self.classes[owner];
-                let record = k.file.as_ref().is_some_and(|f| {
-                    f.attributes
-                        .iter()
-                        .any(|a| matches!(a, Attribute::Record(_)))
-                });
-                if access & access::FINAL != 0
-                    && (is_static || k.hidden.is_some() || record)
-                {
-                    flags |= TRUSTED_FINAL;
-                }
-                let owner_mirror = self.mirror(owner)?;
-                self.heap.put::<i32>(mn, self.off(MN, "flags"), flags);
-                self.heap.put::<u32>(mn, self.off(MN, "method"), 0);
-                self.heap.put::<i64>(
-                    mn,
-                    self.off(MN, "vmindex"),
-                    offset as i64,
-                );
-                self.heap
-                    .put::<u32>(mn, self.off(MN, "clazz"), owner_mirror);
-                if desc.len() == 1 {
-                    let c = desc.chars().next().unwrap_or('V');
-                    let t = self.primitive_mirror(c)?;
-                    self.heap.put::<u32>(mn, self.off(MN, "type"), t);
-                }
+                let slot = self.classes[owner]
+                    .fields
+                    .iter()
+                    .position(|x| std::ptr::eq(x, f))
+                    .expect("a field of its class");
+                let put =
+                    ref_kind == REF_PUT_FIELD || ref_kind == REF_PUT_STATIC;
+                self.set_field_member(mn, owner, slot, put)?;
                 Ok(Some(()))
             }
             _ => {
@@ -511,6 +481,95 @@ impl Vm {
                 Err(Abort::exception("java.lang.InternalError", e))
             }
         }
+    }
+
+    /// A MemberName for field `slot` of class `owner`, a getter or a
+    /// setter (MethodHandles::init_field_MemberName): the offset in
+    /// vmindex, the declaring class in clazz.
+    fn set_field_member(
+        &mut self,
+        mn: Ref,
+        owner: ClassId,
+        slot: usize,
+        put: bool,
+    ) -> Result<(), Abort> {
+        let k = self.classes[owner].clone();
+        let f = &k.fields[slot];
+        let (access, offset, is_static) = (f.access, f.offset, f.is_static());
+        let get = if is_static {
+            REF_GET_STATIC
+        } else {
+            REF_GET_FIELD
+        };
+        let mut flags = i32::from(access & FIELD_MODIFIERS) | IS_FIELD;
+        flags |= get << REF_SHIFT;
+        if put {
+            flags += (REF_PUT_FIELD - REF_GET_FIELD) << REF_SHIFT;
+        }
+        if access & access::FINAL != 0
+            && (is_static
+                || k.hidden.is_some()
+                || crate::reflect::is_record(&k))
+        {
+            flags |= TRUSTED_FINAL;
+        }
+        let owner_mirror = self.mirror(owner)?;
+        self.heap.put::<i32>(mn, self.off(MN, "flags"), flags);
+        self.heap.put::<u32>(mn, self.off(MN, "method"), 0);
+        self.heap
+            .put::<i64>(mn, self.off(MN, "vmindex"), offset as i64);
+        self.heap
+            .put::<u32>(mn, self.off(MN, "clazz"), owner_mirror);
+        let desc = f.descriptor.clone();
+        if desc.len() == 1 {
+            let c = desc.chars().next().unwrap_or('V');
+            let t = self.primitive_mirror(c)?;
+            self.heap.put::<u32>(mn, self.off(MN, "type"), t);
+        }
+        Ok(())
+    }
+
+    /// MethodHandleNatives.init(MemberName, Object): a MemberName for a
+    /// java.lang.reflect Method, Constructor or Field
+    /// (MethodHandles::init_MemberName). A method is called the way a
+    /// CallInfo for it says: directly if static (or private, or final),
+    /// through the itable if its class is an interface, else through the
+    /// vtable.
+    pub(crate) fn init_member_name(
+        &mut self,
+        mn: Ref,
+        target: Ref,
+    ) -> Result<(), Abort> {
+        let Some((c, slot)) = self.reflected(target) else {
+            let e = "java.lang.InternalError";
+            return Err(Abort::exception(e, "unrecognized reflection object"));
+        };
+        let kind = &self.classes[self.class_id_of(target)].name;
+        if kind == "java/lang/reflect/Field" {
+            return self.set_field_member(mn, c, slot, false);
+        }
+        self.link(c)?;
+        let m = self.classes[c].methods[slot].clone();
+        if m.name == "<init>" {
+            return self.set_member(
+                mn,
+                &m,
+                NONVIRTUAL,
+                m.class,
+                IS_CONSTRUCTOR,
+                REF_INVOKE_SPECIAL,
+            );
+        }
+        let ref_kind = if m.is_static() {
+            REF_INVOKE_STATIC
+        } else if self.classes[c].is_interface() {
+            REF_INVOKE_INTERFACE
+        } else {
+            REF_INVOKE_VIRTUAL
+        };
+        let (name, desc) = (m.name.clone(), m.descriptor.clone());
+        self.resolve_member_method(mn, c, &name, &desc, ref_kind)?;
+        Ok(())
     }
 
     /// Method resolution for a MemberName, and how the method is to be
@@ -1133,7 +1192,7 @@ impl Vm {
 }
 
 /// The descriptor of a field type: `I`, `[I`, `Ljava/lang/String;`.
-fn field_descriptor(t: &FieldType) -> String {
+pub(crate) fn field_descriptor(t: &FieldType) -> String {
     match t {
         FieldType::Byte => "B".into(),
         FieldType::Char => "C".into(),

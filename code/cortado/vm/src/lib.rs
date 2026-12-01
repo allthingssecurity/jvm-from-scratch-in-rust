@@ -5,7 +5,8 @@
 //! from lib/modules, linking and initialization, and (from chapter 9) the
 //! verifier, and (from chapter 10) the boot of java.base: Strings, Class
 //! objects, the natives in Rust, real exceptions, and (from chapter 11)
-//! invokedynamic and method handles. `unsafe` code lives in `heap` only.
+//! invokedynamic and method handles, and (from chapter 12) modules,
+//! reflection and JNI. `unsafe` code lives in `heap` and `jni` only.
 #![deny(unsafe_code)]
 
 mod abort;
@@ -18,14 +19,18 @@ mod heap;
 mod init;
 mod interp;
 mod invoke;
+mod jni;
+mod jni_table;
 mod link;
 mod loader;
 mod memory;
 mod mirror;
+mod module;
 mod natives;
 mod npe;
 mod object;
 mod op;
+mod reflect;
 mod runtime;
 mod string;
 mod verify;

@@ -190,3 +190,81 @@ fn type_annotation(r: &mut Reader, p: &ConstantPool) -> Result<TypeAnnotation> {
         annotation,
     })
 }
+
+/// The bytes of a RuntimeVisibleAnnotations attribute (without its
+/// six-byte header) for `v`: what reflection hands to the JDK's
+/// AnnotationParser, which reads them again with the constant pool. The
+/// format is canonical, so this gives back the bytes the parser read.
+pub fn write_annotations(v: &[Annotation]) -> Vec<u8> {
+    let mut out = Vec::new();
+    put_u2(&mut out, v.len());
+    for a in v {
+        write_annotation(&mut out, a);
+    }
+    out
+}
+
+/// RuntimeVisibleParameterAnnotations' bytes: a count of parameters,
+/// then each parameter's annotations.
+pub fn write_parameter_annotations(v: &[Vec<Annotation>]) -> Vec<u8> {
+    let mut out = vec![v.len() as u8];
+    for p in v {
+        put_u2(&mut out, p.len());
+        for a in p {
+            write_annotation(&mut out, a);
+        }
+    }
+    out
+}
+
+/// AnnotationDefault's bytes: one element value.
+pub fn write_element_value(v: &ElementValue) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_value(&mut out, v);
+    out
+}
+
+fn put_u2(out: &mut Vec<u8>, n: usize) {
+    out.extend_from_slice(&(n as u16).to_be_bytes());
+}
+
+fn write_annotation(out: &mut Vec<u8>, a: &Annotation) {
+    put_u2(out, usize::from(a.type_index));
+    put_u2(out, a.pairs.len());
+    for (name, v) in &a.pairs {
+        put_u2(out, usize::from(*name));
+        write_value(out, v);
+    }
+}
+
+fn write_value(out: &mut Vec<u8>, v: &ElementValue) {
+    match v {
+        ElementValue::Const { tag, index } => {
+            out.push(*tag);
+            put_u2(out, usize::from(*index));
+        }
+        ElementValue::Enum {
+            type_name,
+            const_name,
+        } => {
+            out.push(b'e');
+            put_u2(out, usize::from(*type_name));
+            put_u2(out, usize::from(*const_name));
+        }
+        ElementValue::Class(i) => {
+            out.push(b'c');
+            put_u2(out, usize::from(*i));
+        }
+        ElementValue::Annotation(a) => {
+            out.push(b'@');
+            write_annotation(out, a);
+        }
+        ElementValue::Array(v) => {
+            out.push(b'[');
+            put_u2(out, v.len());
+            for x in v {
+                write_value(out, x);
+            }
+        }
+    }
+}

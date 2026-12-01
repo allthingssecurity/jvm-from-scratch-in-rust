@@ -50,6 +50,9 @@ pub struct Trace {
     /// `-Xtrace:indy`: call sites and dynamic constants as they are
     /// linked, like `-Xlog:methodhandles+indy`.
     pub indy: bool,
+    /// `-Xtrace:module`: modules as initPhase2 defines them, like
+    /// `-Xlog:module+load`.
+    pub module: bool,
 }
 
 impl Trace {
@@ -71,6 +74,7 @@ impl Trace {
                 "startuptime" => t.startup = true,
                 "threads" => t.threads = true,
                 "indy" => t.indy = true,
+                "module" => t.module = true,
                 _ => return None,
             }
         }
@@ -171,6 +175,17 @@ pub struct Vm {
         HashMap<(usize, usize), crate::invoke::LinkError>,
     /// Linked invokedynamic call sites, by method and pc.
     pub(crate) call_sites: HashMap<(usize, usize), crate::invoke::Linked>,
+    /// The files FileInputStream has open, by descriptor (natives/io.rs).
+    pub(crate) files: HashMap<i32, std::fs::File>,
+    /// JNI's handles, buffers and pending exception (jni.rs).
+    pub(crate) jni: crate::jni::Handles,
+    /// GetPrimitiveArrayCritical regions not yet released.
+    pub(crate) critical: usize,
+    /// `-Xjni:jdk`: open the JDK's own native libraries for real and
+    /// bind the java.base natives cortado has no Rust for to them.
+    pub jdk_libraries: bool,
+    /// The module graph (module.rs).
+    pub(crate) modules: crate::module::Modules,
 }
 
 /// The facts about this run that the JDK reads as system properties.
@@ -226,6 +241,11 @@ impl Vm {
             call_sites: HashMap::new(),
             resolution_errors: HashMap::new(),
             verifying_hidden: None,
+            modules: Default::default(),
+            files: HashMap::new(),
+            jni: Default::default(),
+            critical: 0,
+            jdk_libraries: false,
         }
     }
 

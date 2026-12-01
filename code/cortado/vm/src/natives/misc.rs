@@ -88,6 +88,10 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
             }
             Ok(u64::from(a))
         },
+        // x86-64 has an 8-byte compare-and-swap (cmpxchg8b and cmpxchg).
+        ("java/util/concurrent/atomic/AtomicLong", "VMSupportsCS8", _) => {
+            |_, _, _| Ok(1)
+        }
         ("jdk/internal/misc/PreviewFeatures", "isPreviewEnabled", _) => {
             |_, _, _| Ok(0)
         }

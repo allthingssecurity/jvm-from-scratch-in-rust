@@ -21,12 +21,15 @@ pub type ClassId = usize;
 /// The class loaders cortado has (JVMS 5.3). A class is named by its
 /// name and its defining loader together: the boot loader's
 /// java/lang/Object and an application class called java/lang/Object
-/// would be two classes. With these two loaders that cannot happen, since
-/// the application loader asks the boot loader first.
+/// would be two classes. With these loaders that cannot happen, since
+/// each asks its parent first, as the JDK's built-in loaders do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Loader {
     /// The bootstrap loader of JVMS 5.3.1: java.base, from lib/modules.
     Boot,
+    /// The JDK's platform class loader (chapter 12): the modules of
+    /// lib/modules that the module graph gives to it, such as java.sql.
+    Platform,
     /// The JDK's application class loader: the class path.
     App,
 }
@@ -36,6 +39,7 @@ impl Loader {
     pub fn name(self) -> &'static str {
         match self {
             Loader::Boot => "'bootstrap'",
+            Loader::Platform => "'platform'",
             Loader::App => "'app'",
         }
     }
@@ -80,15 +84,21 @@ pub struct BootPath {
 }
 
 impl BootPath {
-    /// Like ClassPath::find. A class in lib/modules is `jrt:/java.base`.
-    pub fn find(&self, name: &str) -> Result<Option<(Vec<u8>, String)>, Abort> {
+    /// Like ClassPath::find, in module `module` of lib/modules (chapter
+    /// 12: the module graph says which). A class there is
+    /// `jrt:/module`.
+    pub fn find(
+        &self,
+        name: &str,
+        module: Option<&str>,
+    ) -> Result<Option<(Vec<u8>, String)>, Abort> {
         if let Some(found) = self.patch.find(name) {
             return Ok(Some(found));
         }
-        let Some(image) = &self.image else {
+        let (Some(image), Some(module)) = (&self.image, module) else {
             return Ok(None);
         };
-        let path = format!("/java.base/{name}.class");
+        let path = format!("/{module}/{name}.class");
         // A broken lib/modules is not something the program did.
         let broken = |e: jimage::Error| {
             let msg = format!("lib/modules: {path}: {e}");
@@ -98,7 +108,7 @@ impl BootPath {
             return Ok(None);
         };
         let bytes = image.resource(&l).map_err(broken)?;
-        Ok(Some((bytes, "jrt:/java.base".to_string())))
+        Ok(Some((bytes, format!("jrt:/{module}"))))
     }
 }
 
@@ -184,6 +194,9 @@ pub struct Class {
     /// resolution succeeds, the same entry always resolves the same way).
     /// HotSpot keeps the same thing in its ConstantPoolCache.
     pub(crate) cache: Box<[OnceCell<Entry>]>,
+    /// The name of its module (chapter 12): the module that has its
+    /// package in its loader's package table, None for an unnamed one.
+    pub module: Option<Rc<str>>,
 }
 
 /// A field as declared in its class, placed.
@@ -277,6 +290,9 @@ pub struct Method {
     pub(crate) native: Option<Native>,
     /// Whether the native has been called yet, for `-Xtrace:natives`.
     pub(crate) native_used: Cell<bool>,
+    /// The address of the C function a native method is bound to through
+    /// JNI (chapter 12), 0 until it is bound.
+    pub(crate) jni: Cell<usize>,
     /// Its exception table (JVMS 4.7.3): which handler catches what.
     pub handlers: Box<[Handler]>,
     /// Its LineNumberTable (JVMS 4.7.12), for stack traces.
@@ -380,6 +396,7 @@ impl Method {
             ret_slots: d.and_then(|d| d.ret).map_or(0, |t| t.slots()),
             native: None,
             native_used: Cell::new(false),
+            jni: Cell::new(0),
             handlers: Box::default(),
             lines: Box::default(),
             locals: Box::default(),
@@ -419,6 +436,7 @@ impl Method {
             ret_slots: d.and_then(|d| d.ret).map_or(0, |t| t.slots()),
             native: None,
             native_used: Cell::new(false),
+            jni: Cell::new(0),
             handlers: Box::default(),
             lines: Box::default(),
             locals: Box::default(),
@@ -525,6 +543,7 @@ impl Class {
             hidden: None,
             init_error: Cell::new(0),
             cache,
+            module: (loader == Loader::Boot).then(|| "java.base".into()),
         })
     }
 
@@ -586,6 +605,7 @@ impl Class {
             hidden: None,
             init_error: Cell::new(0),
             cache: Box::default(),
+            module: Some("java.base".into()),
         }
     }
 
@@ -605,11 +625,10 @@ impl Class {
         self.itable.get().map_or(&[], |v| v)
     }
 
-    /// Its module, as HotSpot's messages name it: java.base for the boot
-    /// loader's classes (and for arrays of primitives), the loader's
-    /// unnamed module for the class path's.
-    pub fn module(&self) -> Option<&'static str> {
-        (self.loader == Loader::Boot).then_some("java.base")
+    /// Its module's name, as HotSpot's messages give it; None for the
+    /// unnamed module of its loader (the class path's classes).
+    pub fn module(&self) -> Option<&str> {
+        self.module.as_deref()
     }
 
     /// `Point is in unnamed module of loader 'app'`: HotSpot's
@@ -906,6 +925,7 @@ fn method(
         access: m.access,
         native,
         native_used: Cell::new(false),
+        jni: Cell::new(0),
         handlers: code.map_or(Box::default(), |c| c.handlers.clone().into()),
         lines: lines.unwrap_or_default(),
         locals: locals.unwrap_or_default(),

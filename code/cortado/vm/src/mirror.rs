@@ -39,6 +39,7 @@ impl Vm {
         let klass = self.off(CLASS, "klass");
         self.heap.put::<i64>(r, klass, id as i64 + 1);
         self.classes[id].mirror.set(r);
+        self.set_mirror_module(r, id);
         if let Some(a) = self.classes[id].array {
             let component = match a.component {
                 Some(c) => self.mirror(c)?,
@@ -66,6 +67,8 @@ impl Vm {
             return Ok(r);
         }
         let r = self.new_mirror()?;
+        let at = self.off(CLASS, "module");
+        self.heap.put::<u32>(r, at, self.modules.java_base);
         self.primitives.push((letter, r));
         Ok(r)
     }

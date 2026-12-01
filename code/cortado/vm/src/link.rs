@@ -444,24 +444,32 @@ impl Vm {
     /// JVMS 5.4.4 for classes: a class that is not public is accessible
     /// only from its own package.
     pub(crate) fn check_class_access(
-        &self,
+        &mut self,
         from: &Class,
         id: ClassId,
     ) -> Result<(), Abort> {
-        let c = &self.classes[id];
+        let c = self.classes[id].clone();
         // An array class is as accessible as its element class, which
         // loading it resolved; this chapter does not check that again.
-        if c.array.is_some()
-            || c.access() & access::PUBLIC != 0
-            || c.package() == from.package()
-        {
+        if c.array.is_some() || c.package() == from.package() {
             return Ok(());
+        }
+        // Chapter 12: a public class is accessible if its module exports
+        // its package to the accessor's module (JVMS 5.4.4).
+        if c.access() & access::PUBLIC != 0 {
+            return match self.module_access(from, &c) {
+                None => Ok(()),
+                Some(msg) => {
+                    let e = "java.lang.IllegalAccessError";
+                    Err(Abort::exception(e, msg))
+                }
+            };
         }
         let msg = format!(
             "failed to access class {} from class {} ({})",
             dotted(&c.name),
             dotted(&from.name),
-            self.in_modules(c, from)
+            self.in_modules(&c, from)
         );
         Err(Abort::exception("java.lang.IllegalAccessError", msg))
     }

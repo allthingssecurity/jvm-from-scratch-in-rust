@@ -159,6 +159,7 @@ const JSR292: [&str; 4] = [
 const RUNNABLE: i32 = 5;
 
 const THREAD: &str = "java/lang/Thread";
+const SYSTEM: &str = "java/lang/System";
 const GROUP: &str = "java/lang/ThreadGroup";
 
 impl Vm {
@@ -222,6 +223,19 @@ impl Vm {
             self.init(t, c)?;
         }
         self.phase("Initialize java.lang.invoke classes", start);
+        // Chapter 12: the module graph (ModuleBootstrap.boot), then the
+        // system class loader and the thread's context loader
+        // (call_initPhase2, call_initPhase3).
+        let start = Instant::now();
+        let ok = self.call_static(t, SYSTEM, "initPhase2", "(ZZ)I", &[1, 1])?;
+        if ok as i32 != 0 {
+            let e = "initPhase2 failed: no module graph";
+            return Err(Abort::exception("java.lang.InternalError", e));
+        }
+        self.phase("Initialize module system", start);
+        let start = Instant::now();
+        self.call_static(t, SYSTEM, "initPhase3", "()V", &[])?;
+        self.phase("Initialize the system class loader", start);
         Ok(())
     }
 
@@ -326,13 +340,25 @@ impl Vm {
         Ok(if thrown.is_some() { 1 } else { 0 })
     }
 
+    /// The java launcher's LoadMainClass (libjli's java.c): the JDK's
+    /// LauncherHelper loads the main class through the system class
+    /// loader, checks its main method by reflection, and prints the
+    /// launcher's errors itself; then main runs with the arguments as
+    /// Strings.
     fn call_main(
         &mut self,
         t: &mut Thread,
         class: &str,
         args: &[String],
     ) -> Result<(), Abort> {
-        let id = self.load(class)?;
+        let what = self.new_string(&class.replace('/', "."))?;
+        let d = "(ZILjava/lang/String;)Ljava/lang/Class;";
+        // printToStderr: true; mode 1, LM_CLASS: a class name.
+        let a = [1, 1, u64::from(what)];
+        let mirror = self.call_static(t, HELPER, "checkAndLoadMain", d, &a)?;
+        let id = self
+            .class_of_mirror(mirror as Ref)
+            .expect("LauncherHelper returns a class");
         let mut strings = Vec::new();
         for a in args {
             strings.push(self.new_string(a)?);
@@ -348,3 +374,5 @@ impl Vm {
         self.call_java(t, m, &[u64::from(array)]).map(|_| ())
     }
 }
+
+const HELPER: &str = "sun/launcher/LauncherHelper";
