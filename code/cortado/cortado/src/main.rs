@@ -4,23 +4,27 @@
 //! loads CLASS from the class path and runs its `main`; the JDK's classes
 //! come from lib/modules. `-Xload:FILE` loads and links the classes named
 //! in FILE instead, and runs nothing. `-Xverify:none|remote|all` chooses
-//! whose classes are verified.
+//! whose classes are verified. `-Xjit` compiles hot methods to x86-64
+//! (chapter 16); `-Xint`, the default, only interprets.
 #![forbid(unsafe_code)]
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 use vm::{
-    BootPath, ClassPath, DEFAULT_HEAP, DEFAULT_INITIAL, Kind, Props, Trace,
-    Verify, Vm,
+    BootPath, ClassPath, DEFAULT_HEAP, DEFAULT_INITIAL, JitOptions, Kind,
+    Props, Trace, Verify, Vm,
 };
 
 const USAGE: &str = "usage: cortado [-cp DIR[:DIR...]] [-Dname=value] \
-                     [--patch-module java.base=DIR[:DIR...]] [-XmsSIZE] [-XmxSIZE] [-Xgc:stress|verify|stress,verify] \
+                     [--patch-module java.base=DIR[:DIR...]] [-XmsSIZE] \
+                     [-XmxSIZE] [-Xgc:stress|verify|stress,verify] \
                      [-Xverify:none|remote|all] [-Xjni:jdk] [-Xjmm:release] \
+                     [-Xint | -Xjit[:threshold=N,sync,perfmap,dump]] \
                      [-Xtrace:WHAT[,WHAT...]] CLASS [ARGS...] | \
                      -Xload:FILE\n\
                      WHAT: class+load class+init call layout heap vtable \
-                     nest exceptions natives startuptime threads indy module gc safepoint";
+                     nest exceptions natives startuptime threads indy \
+                     module gc safepoint jit";
 
 /// Where cortado finds the JDK, as `java` does from its own path:
 /// $JAVA_HOME, else Ubuntu's OpenJDK 21.
@@ -64,6 +68,8 @@ fn main() -> ExitCode {
     let mut initial = None;
     let mut stress = false;
     let mut verify_heap = false;
+    // Chapter 16: -Xjit compiles hot methods; -Xint (the default) does not.
+    let mut jit = None;
     let run = loop {
         match args.next().as_deref() {
             Some("-cp" | "-classpath") => match args.next() {
@@ -121,6 +127,14 @@ fn main() -> ExitCode {
             // Chapter 12's experiment: bind the java.base natives cortado
             // has no Rust for to the JDK's own libraries (libzip...).
             Some("-Xjni:jdk") => jdk_libraries = true,
+            Some("-Xint") => jit = None,
+            Some("-Xjit") => jit = Some(JitOptions::default()),
+            Some(a) if a.starts_with("-Xjit:") => {
+                match JitOptions::parse(&a["-Xjit:".len()..]) {
+                    Some(o) => jit = Some(o),
+                    None => return usage(),
+                }
+            }
             Some(a) if a.starts_with("-Xload:") => {
                 break Run::Load(a["-Xload:".len()..].to_string());
             }
@@ -144,6 +158,7 @@ fn main() -> ExitCode {
     let mut vm = Vm::new(boot, ClassPath::parse(&class_path), trace, heap);
     vm.set_verify(verify);
     vm.set_jdk_libraries(jdk_libraries);
+    vm.set_jit(jit);
     let initial = initial.unwrap_or(DEFAULT_INITIAL.min(heap));
     vm.set_heap(initial, stress, verify_heap);
     let (class, args) = match run {
@@ -188,6 +203,9 @@ fn main() -> ExitCode {
     }
     if trace.indy {
         eprintln!("{}", vm.intrinsic_report());
+    }
+    if trace.jit {
+        eprintln!("{}", vm.jit_report());
     }
     match result {
         Ok(status) => ExitCode::from(status as u8),

@@ -379,9 +379,8 @@ impl Vm {
                 _ => self.interface_choice(c, &m.name, &m.descriptor),
             }
         };
-        let entry = Entry::Method(selected);
-        let _ = from.cache[usize::from(index)].set(entry.clone());
-        Ok(entry)
+        let _ = from.special[usize::from(index)].set(selected);
+        Ok(Entry::Method(selected))
     }
 
     /// Whether `sub` is a proper subclass of `sup`.

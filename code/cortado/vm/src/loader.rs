@@ -154,8 +154,12 @@ impl Vm {
         }
         let mut class = self.make_class(loader, file, supers)?;
         class.module = module;
-        self.record(loader, name, class.id);
-        Ok(self.add_class(class, source))
+        // The class goes into the table before its name is recorded:
+        // `lookup` takes no loader lock, so a thread that finds the name
+        // must find the class (chapter 16, a race in chapter 15's code).
+        let id = self.add_class(class, source);
+        self.record(loader, name, id);
+        Ok(id)
     }
 
     /// The class `loader` has under `name`, if any.
@@ -436,9 +440,10 @@ impl Vm {
         if component.is_none() {
             c.module = Some("java.base".into());
         }
+        // In the table first, then the names, as in `define`.
+        self.classes.push(Box::leak(Box::new(c)));
         self.record(defining, name, id);
         self.record(loader, name, id);
-        self.classes.push(Box::leak(Box::new(c)));
         if self.trace.layout {
             let (base, size) =
                 (object::array_base(array.elem), array.elem.size());

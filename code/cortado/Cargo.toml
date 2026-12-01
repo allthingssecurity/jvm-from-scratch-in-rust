@@ -9,6 +9,7 @@ members = [
     "cortado",
     "jimage",
     "cjimage",
+    "jit",
 ]
 
 [workspace.package]
@@ -21,7 +22,9 @@ license = "MIT"
 classfile = { path = "classfile" }
 vm = { path = "vm" }
 jimage = { path = "jimage" }
-# dlopen and dlsym for JNI (chapter 12): the only crate from outside.
+jit = { path = "jit" }
+# dlopen and dlsym for JNI (chapter 12), mmap and mremap for the
+# code cache (chapter 16): the only crate from outside.
 libc = "0.2"
 
 # A release build with symbols, for perf: cargo build --profile profiling

@@ -1,0 +1,11 @@
+[package]
+name = "jit"
+description = "cortado's JIT: an x86-64 assembler, a code cache, templates"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+classfile.workspace = true
+libc.workspace = true

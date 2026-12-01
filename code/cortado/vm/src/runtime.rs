@@ -59,6 +59,9 @@ pub struct Trace {
     /// `-Xtrace:safepoint`: each safepoint, like `-Xlog:safepoint`
     /// (chapter 15).
     pub safepoint: bool,
+    /// `-Xtrace:jit`: each method compiled, like `-XX:+PrintCompilation`
+    /// (chapter 16).
+    pub jit: bool,
 }
 
 impl Trace {
@@ -83,6 +86,7 @@ impl Trace {
                 "module" => t.module = true,
                 "gc" => t.gc = true,
                 "safepoint" => t.safepoint = true,
+                "jit" => t.jit = true,
                 _ => return None,
             }
         }
@@ -196,6 +200,9 @@ pub struct Shared {
     /// where threads wait for another thread's initializer.
     pub(crate) init_lock: std::sync::Mutex<()>,
     pub(crate) init_cond: std::sync::Condvar,
+    /// Chapter 16: the template JIT, its code cache and its compiler
+    /// thread (jit.rs).
+    pub(crate) jit: crate::jit::Jit,
 }
 
 /// The method handle intrinsics made so far, one per kind and
@@ -247,6 +254,8 @@ pub struct Vm {
     /// and records which slots hold references at each instruction.
     pub(crate) trusting: bool,
     pub(crate) recording: Option<HashMap<usize, crate::gc::Slots>>,
+    /// Chapter 16: this thread's side of the JIT (jit.rs).
+    pub(crate) jit_thread: crate::jit::JitThread,
 }
 
 impl std::ops::Deref for Vm {
@@ -317,6 +326,7 @@ impl Vm {
             loader_lock: Default::default(),
             init_lock: Default::default(),
             init_cond: Default::default(),
+            jit: Default::default(),
         };
         // The main thread, index 0, runs from the start (HotSpot's
         // create_initial_thread).
@@ -352,6 +362,7 @@ impl Vm {
             lock_stack: Vec::new(),
             trusting: false,
             recording: None,
+            jit_thread: Default::default(),
         }
     }
 

@@ -34,6 +34,14 @@ name = "jimage"
 version = "0.1.0"
 
 [[package]]
+name = "jit"
+version = "0.1.0"
+dependencies = [
+ "classfile",
+ "libc",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -45,5 +53,6 @@ version = "0.1.0"
 dependencies = [
  "classfile",
  "jimage",
+ "jit",
  "libc",
 ]

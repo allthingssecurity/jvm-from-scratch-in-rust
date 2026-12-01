@@ -779,3 +779,6 @@ fn an_intrinsic_takes_the_slots_of_its_call_site() {
     );
     assert_eq!(Intrinsic::of("invokeExact"), None);
 }
+
+// Chapter 16: programs like these, with the JIT.
+mod jit;

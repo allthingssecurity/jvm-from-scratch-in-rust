@@ -85,14 +85,14 @@ impl Safepoint {
     }
 
     /// A thread starts running Java code (the main thread at boot, a new
-    /// thread in Thread.start0). If a collection is running, it waits
-    /// for the end first.
+    /// thread in Thread.start0, counted by its parent). It does not wait
+    /// for a collection: the caller is a running thread, so no collection
+    /// can be under way, only one asked for, which waits for the caller,
+    /// and for the new thread, until both reach a poll. (Until chapter 16
+    /// it waited for `collecting` to clear, and a collector that waited
+    /// for the parent deadlocked with it: Counter under -Xgc:stress.)
     pub fn register(&self) {
-        let mut s = self.lock();
-        while s.collecting {
-            s = self.cond.wait(s).expect("safepoint");
-        }
-        s.running += 1;
+        self.lock().running += 1;
     }
 
     /// A thread has finished.

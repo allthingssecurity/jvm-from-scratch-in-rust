@@ -377,6 +377,20 @@ impl Heap {
         &self.survivors[1 - self.from.load(Ordering::Acquire)]
     }
 
+    /// Where the heap starts (chapter 16): compiled code reads and writes
+    /// fields at this address plus a reference plus an offset, without
+    /// the checks `get` and `put` make. The block never moves.
+    pub(crate) fn base_addr(&self) -> usize {
+        self.base.as_ptr() as usize
+    }
+
+    /// Where the card table starts (chapter 16): compiled code marks the
+    /// card of reference `r` at this address plus `r >> CARD_SHIFT`.
+    /// The table is allocated once and never moves.
+    pub(crate) fn cards_addr(&self) -> usize {
+        self.cards.as_ptr() as usize
+    }
+
     /// The most the heap may grow to (-Xmx).
     pub fn size(&self) -> usize {
         self.size

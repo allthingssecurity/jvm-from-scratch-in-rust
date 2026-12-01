@@ -9,6 +9,7 @@
 #![allow(unsafe_code)]
 
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 /// The pipe: the handler writes, the Signal Dispatcher reads.
 static PIPE: OnceLock<(i32, i32)> = OnceLock::new();
@@ -23,9 +24,21 @@ fn pipe() -> (i32, i32) {
     })
 }
 
+/// SIGINT and SIGTERM received so far.
+static STOPS: AtomicU32 = AtomicU32::new(0);
+
 /// The handler: one byte, the signal's number, into the pipe. write(2)
-/// is async-signal-safe; nothing else is done here.
+/// is async-signal-safe; nothing else is done here. A second SIGINT or
+/// SIGTERM ends the process at once with _exit(2), also safe here: the
+/// first one's shutdown, run by Java code, may be stuck (chapter 16,
+/// for test harnesses whose `timeout` found a hung cortado deaf).
 extern "C" fn on_signal(sig: libc::c_int) {
+    if (sig == libc::SIGINT || sig == libc::SIGTERM)
+        && STOPS.fetch_add(1, Ordering::Relaxed) > 0
+    {
+        // SAFETY: _exit is async-signal-safe and takes no pointers.
+        unsafe { libc::_exit(128 + sig) };
+    }
     let b = sig as u8;
     let fd = PIPE.get().map_or(-1, |p| p.1);
     // SAFETY: `b` is one readable byte; a failed write (the pipe full,

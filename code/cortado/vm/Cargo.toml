@@ -9,4 +9,5 @@ license.workspace = true
 [dependencies]
 classfile.workspace = true
 jimage.workspace = true
+jit.workspace = true
 libc.workspace = true

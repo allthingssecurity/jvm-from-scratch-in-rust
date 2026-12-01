@@ -281,6 +281,13 @@ pub struct Class {
     /// resolution succeeds, the same entry always resolves the same way).
     /// HotSpot keeps the same thing in its ConstantPoolCache.
     pub(crate) cache: Box<[OnceLock<Entry>]>,
+    /// The method invokespecial selected, by pool index: apart from
+    /// `cache`, because one Methodref can be the operand of both an
+    /// invokevirtual and an invokespecial (`super.m()` and `x.m()` with
+    /// `x` of the superclass's type), which select differently. HotSpot's
+    /// cache entry has two bytecode slots for the same reason (chapter
+    /// 16, a bug from chapter 6).
+    pub(crate) special: Box<[OnceLock<MethodRef>]>,
     /// The name of its module (chapter 12): the module that has its
     /// package in its loader's package table, None for an unnamed one.
     pub module: Option<Arc<str>>,
@@ -387,6 +394,8 @@ pub struct Method {
     /// Which slots hold references at each pc, for the collector
     /// (chapter 13), computed the first time a collection needs them.
     pub(crate) ref_maps: OnceLock<crate::gc::RefMaps>,
+    /// Chapter 16: its call counts and its machine code (jit.rs).
+    pub(crate) jit: crate::jit::MethodJit,
     /// Its exception table (JVMS 4.7.3): which handler catches what.
     pub handlers: Box<[Handler]>,
     /// Its LineNumberTable (JVMS 4.7.12), for stack traces.
@@ -461,6 +470,7 @@ impl Method {
             native_used: self.native_used.clone(),
             jni: self.jni.clone(),
             ref_maps: OnceLock::new(),
+            jit: Default::default(),
             handlers: self.handlers.clone(),
             lines: self.lines.clone(),
             locals: self.locals.clone(),
@@ -526,6 +536,7 @@ impl Method {
             native_used: Cell::new(false),
             jni: Cell::new(0),
             ref_maps: OnceLock::new(),
+            jit: Default::default(),
             handlers: Box::default(),
             lines: Box::default(),
             locals: Box::default(),
@@ -567,6 +578,7 @@ impl Method {
             native_used: Cell::new(false),
             jni: Cell::new(0),
             ref_maps: OnceLock::new(),
+            jit: Default::default(),
             handlers: Box::default(),
             lines: Box::default(),
             locals: Box::default(),
@@ -653,6 +665,7 @@ impl Class {
         };
         let (fields, fields_end, static_size) = fields(&file, extra, super_end);
         let cache = (0..file.pool.count()).map(|_| OnceLock::new()).collect();
+        let special = (0..file.pool.count()).map(|_| OnceLock::new()).collect();
         Ok(Class {
             id,
             name,
@@ -677,6 +690,7 @@ impl Class {
             init_error: Cell::new(0),
             init_thread: Cell::new(0),
             cache,
+            special,
             module: (loader == Loader::Boot).then(|| "java.base".into()),
         })
     }
@@ -740,6 +754,7 @@ impl Class {
             init_error: Cell::new(0),
             init_thread: Cell::new(0),
             cache: Box::default(),
+            special: Box::default(),
             module: Some("java.base".into()),
         }
     }
@@ -1062,6 +1077,7 @@ fn method(
         native_used: Cell::new(false),
         jni: Cell::new(0),
         ref_maps: OnceLock::new(),
+        jit: Default::default(),
         handlers: code.map_or(Box::default(), |c| c.handlers.clone().into()),
         lines: lines.unwrap_or_default(),
         locals: locals.unwrap_or_default(),

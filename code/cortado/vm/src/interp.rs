@@ -395,6 +395,16 @@ impl Vm {
                             pending = Some(Pending::Enter(o));
                         }
                     }
+                    // Chapter 16: a callee with machine code runs it
+                    // (jit.rs), on the frame just pushed, unless it must
+                    // wait for its lock first.
+                    if self.jit.on
+                        && pending.is_none()
+                        && let Err(e) = self.jit_call(t)
+                        && let Err(e) = self.throw(t, e, base_frames)
+                    {
+                        return Err(e);
+                    }
                     continue 'frames;
                 }};
             }
@@ -454,11 +464,18 @@ impl Vm {
             macro_rules! jump {
                 ($to:expr) => {{
                     let to = $to;
-                    if to < pc && self.safepoint.requested.load(Relaxed) {
-                        let f = t.frames.last_mut().expect("frame");
-                        f.pc = to;
-                        f.sp = r.sp;
-                        continue 'frames;
+                    if to < pc {
+                        // Chapter 16: a loop's backward branches count
+                        // toward compiling its method.
+                        if self.jit.on {
+                            m.jit.backedge();
+                        }
+                        if self.safepoint.requested.load(Relaxed) {
+                            let f = t.frames.last_mut().expect("frame");
+                            f.pc = to;
+                            f.sp = r.sp;
+                            continue 'frames;
+                        }
                     }
                     pc = to;
                 }};
@@ -1097,8 +1114,9 @@ impl Vm {
                     // methods, super.m() and I.super.m().
                     op::INVOKESPECIAL => {
                         let index = u2(code, pc + 1);
-                        let callee = match cls.cache[usize::from(index)].get() {
-                            Some(e) => e.clone(),
+                        let callee = match cls.special[usize::from(index)].get()
+                        {
+                            Some(&m) => Entry::Method(m),
                             None => check!(self.resolve_special(cls, index)),
                         };
                         let Entry::Method(callee) = callee else {
@@ -1676,7 +1694,7 @@ impl Vm {
     /// the native as a frame of its own ("Native Method"), so cortado
     /// gives it one, long enough for the trace to record it; unwinding
     /// pops it, since it has no handlers.
-    fn throw_from_native(
+    pub(crate) fn throw_from_native(
         &mut self,
         t: &mut Thread,
         m: &MethodRef,

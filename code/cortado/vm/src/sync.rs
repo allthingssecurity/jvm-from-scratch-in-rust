@@ -72,6 +72,12 @@ impl<T: Word> Cell<T> {
         T::from_word(self.v.swap(v.to_word(), Ordering::AcqRel))
     }
 
+    /// Where the value is, for machine code that reads it (chapter 16):
+    /// the word, low half first on x86-64.
+    pub fn addr(&self) -> usize {
+        self.v.as_ptr() as usize
+    }
+
     /// Sets `new` if the value is `old`; the value found either way.
     pub fn compare_exchange(&self, old: T, new: T) -> Result<T, T> {
         self.v
