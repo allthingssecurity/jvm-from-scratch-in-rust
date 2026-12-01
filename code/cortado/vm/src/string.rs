@@ -81,12 +81,14 @@ impl Vm {
     /// pushes for a literal (JVMS 5.1: the same literal is the same
     /// object everywhere) and what String.intern returns.
     pub(crate) fn intern_units(&mut self, units: &[u16]) -> Result<Ref, Abort> {
-        if let Some(&s) = self.interned.get(units) {
+        if let Some(&s) = self.interned.lock().unwrap().get(units) {
             return Ok(s);
         }
         let s = self.new_string_units(units)?;
-        self.interned.insert(units.into(), s);
-        Ok(s)
+        // Another thread may have interned the same text meanwhile: JVMS
+        // 5.1 wants one String, the first.
+        let mut table = self.interned.lock().unwrap();
+        Ok(*table.entry(units.into()).or_insert(s))
     }
 
     pub(crate) fn intern(&mut self, s: &str) -> Result<Ref, Abort> {

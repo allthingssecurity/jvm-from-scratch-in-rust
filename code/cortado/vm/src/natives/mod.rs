@@ -53,12 +53,10 @@ fn nothing(_: &mut Vm, _: &mut Thread, _: &[u64]) -> Result<u64, Abort> {
 
 /// The chapter that adds a native cortado does not have yet, judged by
 /// its class: method handles are chapter 11's, reflection, class loaders
-/// and modules chapter 12's, monitors and parking chapter 15's.
+/// and modules chapter 12's.
 pub(crate) fn chapter_of(class: &str, name: &str) -> u32 {
     if class.starts_with("java/lang/invoke/") {
         11
-    } else if matches!(name, "wait0" | "park" | "unpark") {
-        15
     } else if class.contains("reflect")
         || class == "java/lang/ClassLoader"
         || class == "java/lang/Module"

@@ -16,7 +16,7 @@
 #![allow(unsafe_code)]
 
 use crate::abort::{Abort, Kind as AbortKind};
-use crate::class::{ClassId, Loader, Method};
+use crate::class::{ClassId, Loader, Method, MethodRef};
 use crate::heap::Ref;
 use crate::interp::Thread;
 use crate::object::{self, Kind};
@@ -25,7 +25,7 @@ use classfile::descriptor::{self, FieldType};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::ffi::{CStr, CString, c_char, c_void};
-use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 /// JNI_VERSION_21, what GetVersion answers.
 pub(crate) const JNI_VERSION: i32 = 0x0015_0000;
@@ -59,24 +59,30 @@ pub(crate) struct Table(pub [*const c_void; 235]);
 // one writes; sharing it between threads is sharing read-only data.
 unsafe impl Sync for Table {}
 
-/// What C code holds, and what the VM keeps for it: local references
-/// (freed when the native returns), global references (until
-/// DeleteGlobalRef), buffers handed out by Get...Chars and
-/// Get...ArrayElements, and the exception a native has pending.
-#[derive(Default)]
+/// What C code holds on one thread, and what the VM keeps for it: local
+/// references (freed when the native returns), buffers handed out by
+/// Get...Chars and Get...ArrayElements, and the exception a native has
+/// pending. Global references are every thread's (`Globals`).
 pub(crate) struct Handles {
     pub locals: Vec<Ref>,
-    pub globals: Vec<Ref>,
-    /// Which globals are weak (chapter 14: they do not keep their
-    /// object alive).
-    weak: Vec<bool>,
-    free_globals: Vec<usize>,
     /// PushLocalFrame's marks.
     frames: Vec<usize>,
     buffers: HashMap<usize, usize>,
     /// A Java exception (Thrown) or a stop of cortado's, raised by a JNI
     /// function and handed back when the native returns.
     pending: Option<Abort>,
+    pub globals: Arc<Mutex<Globals>>,
+}
+
+/// The global references, which any thread may make and use, and the
+/// libraries loaded (chapter 15: shared, behind a lock).
+#[derive(Default)]
+pub(crate) struct Globals {
+    pub refs: Vec<Ref>,
+    /// Which globals are weak (chapter 14: they do not keep their
+    /// object alive).
+    weak: Vec<bool>,
+    free: Vec<usize>,
     /// Libraries opened, by path, and their handles.
     pub libraries: Vec<(String, usize)>,
 }
@@ -88,23 +94,14 @@ pub(crate) struct Handles {
 const GLOBAL: usize = 2;
 const WEAK: usize = 1;
 
-impl Handles {
-    /// What C holds, for the collector: every local and strong global
-    /// reference and the pending exception, which `f` may rewrite (a
-    /// moving collector, chapter 14).
+impl Globals {
+    /// The strong global references, for the collector, which `f` may
+    /// rewrite (a moving collector, chapter 14).
     pub(crate) fn each_root(&mut self, f: &mut dyn FnMut(&mut Ref)) {
-        self.locals.iter_mut().for_each(&mut *f);
-        for (g, &weak) in self.globals.iter_mut().zip(&self.weak) {
+        for (g, &weak) in self.refs.iter_mut().zip(&self.weak) {
             if !weak && *g != 0 {
                 f(g);
             }
-        }
-        if let Some(Abort {
-            kind: AbortKind::Thrown(r),
-            ..
-        }) = &mut self.pending
-        {
-            f(r);
         }
     }
 
@@ -113,10 +110,35 @@ impl Handles {
     /// cleared (HotSpot's WeakProcessor does the same for its weak
     /// handles).
     pub(crate) fn update_weak(&mut self, alive: impl Fn(Ref) -> Ref) {
-        for (g, &weak) in self.globals.iter_mut().zip(&self.weak) {
+        for (g, &weak) in self.refs.iter_mut().zip(&self.weak) {
             if weak && *g != 0 {
                 *g = alive(*g);
             }
+        }
+    }
+}
+
+impl Handles {
+    pub(crate) fn new(globals: Arc<Mutex<Globals>>) -> Handles {
+        Handles {
+            locals: Vec::new(),
+            frames: Vec::new(),
+            buffers: HashMap::new(),
+            pending: None,
+            globals,
+        }
+    }
+
+    /// What this thread's C code holds, for the collector: its local
+    /// references and the pending exception.
+    pub(crate) fn each_root(&mut self, f: &mut dyn FnMut(&mut Ref)) {
+        self.locals.iter_mut().for_each(&mut *f);
+        if let Some(Abort {
+            kind: AbortKind::Thrown(r),
+            ..
+        }) = &mut self.pending
+        {
+            f(r);
         }
     }
 
@@ -132,16 +154,17 @@ impl Handles {
         if r == 0 {
             return std::ptr::null_mut();
         }
-        let i = match self.free_globals.pop() {
+        let mut g = self.globals.lock().expect("JNI globals");
+        let i = match g.free.pop() {
             Some(i) => {
-                self.globals[i] = r;
-                self.weak[i] = tag == WEAK;
+                g.refs[i] = r;
+                g.weak[i] = tag == WEAK;
                 i
             }
             None => {
-                self.globals.push(r);
-                self.weak.push(tag == WEAK);
-                self.globals.len() - 1
+                g.refs.push(r);
+                g.weak.push(tag == WEAK);
+                g.refs.len() - 1
             }
         };
         (((i + 1) << 3) | tag) as Jobj
@@ -156,16 +179,18 @@ impl Handles {
             return 0;
         }
         let i = (v >> 3) - 1;
-        let r = if v & 3 == 0 {
-            self.locals.get(i)
-        } else {
-            self.globals.get(i)
-        };
-        match r {
+        if v & 3 == 0 {
+            return match self.locals.get(i) {
+                Some(&r) if r != 0 => r,
+                _ => fatal(&format!("bad JNI reference {v:#x}")),
+            };
+        }
+        let g = self.globals.lock().expect("JNI globals");
+        match g.refs.get(i) {
             Some(&r) if r != 0 => r,
             // A weak global whose object the collector freed is null
             // (JNI's NewWeakGlobalRef).
-            Some(_) if v & 3 == WEAK && self.weak.get(i) == Some(&true) => 0,
+            Some(_) if v & 3 == WEAK && g.weak.get(i) == Some(&true) => 0,
             _ => fatal(&format!("bad JNI reference {v:#x}")),
         }
     }
@@ -174,10 +199,11 @@ impl Handles {
         let v = o as usize;
         if v & 3 != 0 && v >> 3 > 0 {
             let i = (v >> 3) - 1;
-            if let Some(g) = self.globals.get_mut(i) {
-                *g = 0;
-                self.weak[i] = false;
-                self.free_globals.push(i);
+            let mut g = self.globals.lock().expect("JNI globals");
+            if let Some(r) = g.refs.get_mut(i) {
+                *r = 0;
+                g.weak[i] = false;
+                g.free.push(i);
             }
         }
     }
@@ -668,7 +694,7 @@ fn method_id(m: &Method, vm: &Vm) -> *mut c_void {
     (((m.class + 1) << 32) | i) as *mut c_void
 }
 
-fn method_of(vm: &Vm, id: *mut c_void) -> Option<Rc<Method>> {
+fn method_of(vm: &Vm, id: *mut c_void) -> Option<MethodRef> {
     let v = id as usize;
     let c = (v >> 32).checked_sub(1)?;
     vm.classes.get(c)?.methods.get(v & 0xffff_ffff).cloned()
@@ -941,7 +967,7 @@ fn get_method_id(
         })
     };
     match found.filter(|m| m.is_static() == is_static) {
-        Some(m) => method_id(&m, vm),
+        Some(m) => method_id(m, vm),
         None => {
             raise(vm, t, Abort::exception("java.lang.NoSuchMethodError", name));
             null()
@@ -1054,7 +1080,7 @@ fn set_field(env: Env, o: Jobj, fid: *mut c_void, is_static: bool, v: u64) {
     } else {
         v
     };
-    object::store(&mut vm.heap, base, off, kind, v);
+    object::store(&vm.heap, base, off, kind, v);
 }
 
 /// What a Call...Method finds its arguments in: C varargs (the registers
@@ -1232,8 +1258,8 @@ fn call_method(
         }
         slots.push(u64::from(this));
     }
-    slots.extend(vm.c_args(&m, args));
-    let r = jtry!(vm, t, vm.call_java(t, m.clone(), &slots), 0);
+    slots.extend(vm.c_args(m, args));
+    let r = jtry!(vm, t, vm.call_java(t, m, &slots), 0);
     if new.is_some() {
         return vm.jni.local(slots[0] as Ref) as u64;
     }
@@ -1764,7 +1790,7 @@ pub(crate) extern "C" fn new_object_array(
     let Some(e) = vm.class_arg(c) else {
         return null();
     };
-    let k = vm.classes[e].clone();
+    let k = vm.classes[e];
     let name = if k.array.is_some() {
         format!("[{}", k.name)
     } else {
@@ -2267,7 +2293,7 @@ mod tests {
 
     #[test]
     fn handles_say_whether_they_are_local_or_global() {
-        let mut h = Handles::default();
+        let mut h = Handles::new(Default::default());
         let l = h.local(64);
         let g = h.global(72, GLOBAL);
         assert_eq!((h.get(l), h.get(g)), (64, 72));

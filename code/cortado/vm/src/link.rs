@@ -5,12 +5,13 @@
 //! index them. The subtype test of checkcast, instanceof and aastore
 //! lives here too.
 use crate::abort::Abort;
-use crate::class::{Class, ClassId, Entry, Method, java_signature};
+use crate::class::{
+    Class, ClassId, Entry, Method, MethodRef, java_signature, same_method,
+};
 use crate::op;
 use crate::runtime::Vm;
 use classfile::access;
 use classfile::descriptor;
-use std::rc::Rc;
 
 fn icce(msg: String) -> Abort {
     Abort::exception("java.lang.IncompatibleClassChangeError", msg)
@@ -29,7 +30,7 @@ impl Vm {
     /// that overrides it (JVMS 5.4.5), the methods that override nothing
     /// appended; then an entry for each interface method no class in the
     /// chain declares, holding what JVMS 5.4.6 step 3 selects.
-    pub(crate) fn vtable(&self, c: &Class) -> Vec<Rc<Method>> {
+    pub(crate) fn vtable(&self, c: &Class) -> Vec<MethodRef> {
         let mut vt = match c.super_class {
             Some(s) => self.classes[s].vtable().to_vec(),
             None => Vec::new(),
@@ -38,12 +39,12 @@ impl Vm {
             let mut placed = false;
             for (i, e) in vt.iter_mut().enumerate() {
                 if self.overrides(m, c, i, e) {
-                    *e = m.clone();
+                    *e = *m;
                     placed = true;
                 }
             }
             if !placed {
-                vt.push(m.clone());
+                vt.push(*m);
             }
         }
         // `c` is not in the class table yet, and is not an interface.
@@ -54,7 +55,7 @@ impl Vm {
         for &i in &c.all_interfaces {
             for im in self.classes[i].itable_methods() {
                 let at = vt.iter().position(|e| same_sig(e, im));
-                if at.is_some_and(|k| !from_interface(&vt[k])) {
+                if at.is_some_and(|k| !from_interface(vt[k])) {
                     continue; // a class declares it: step 2 wins
                 }
                 let m = self.interface_choice(c, &im.name, &im.descriptor);
@@ -99,9 +100,9 @@ impl Vm {
     pub(crate) fn select(
         &self,
         c: &Class,
-        vt: &[Rc<Method>],
+        vt: &[MethodRef],
         mr: &Method,
-    ) -> Rc<Method> {
+    ) -> MethodRef {
         let mut k = Some(c);
         while let Some(class) = k {
             let found = class
@@ -109,14 +110,12 @@ impl Vm {
                 .iter()
                 .find(|m| same_sig(m, mr) && !m.is_static() && !m.is_private());
             if let Some(m) = found {
-                return m.clone();
+                return m;
             }
             k = class.super_class.map(|s| &*self.classes[s]);
         }
         let entry = vt.iter().rev().find(|e| same_sig(e, mr));
-        entry
-            .expect("a vtable entry for every interface method")
-            .clone()
+        entry.expect("a vtable entry for every interface method")
     }
 
     /// JVMS 5.4.3.3: the maximally-specific superinterface methods of `c`
@@ -128,11 +127,12 @@ impl Vm {
         c: &Class,
         name: &str,
         desc: &str,
-    ) -> Vec<Rc<Method>> {
-        let found: Vec<&Rc<Method>> = c
+    ) -> Vec<MethodRef> {
+        let found: Vec<MethodRef> = c
             .all_interfaces
             .iter()
             .filter_map(|&i| self.classes[i].method(name, desc))
+            .copied()
             .filter(|m| !m.is_private() && !m.is_static())
             .collect();
         let below = |a: &Method, b: &Method| {
@@ -142,7 +142,7 @@ impl Vm {
         found
             .iter()
             .filter(|m| !found.iter().any(|n| below(m, n)))
-            .map(|m| (*m).clone())
+            .copied()
             .collect()
     }
 
@@ -150,18 +150,13 @@ impl Vm {
     /// If there is none, an abstract one stands in, and a call throws
     /// AbstractMethodError; if there are several, a method made here
     /// throws IncompatibleClassChangeError when called.
-    fn interface_choice(
-        &self,
-        c: &Class,
-        name: &str,
-        desc: &str,
-    ) -> Rc<Method> {
+    fn interface_choice(&self, c: &Class, name: &str, desc: &str) -> MethodRef {
         let ms = self.maximally_specific(c, name, desc);
-        let concrete: Vec<&Rc<Method>> =
+        let concrete: Vec<&MethodRef> =
             ms.iter().filter(|m| !m.is_abstract()).collect();
         match concrete.len() {
-            0 => ms[0].clone(),
-            1 => concrete[0].clone(),
+            0 => ms[0],
+            1 => concrete[0],
             _ => {
                 let names: Vec<String> = ms
                     .iter()
@@ -169,7 +164,7 @@ impl Vm {
                     .collect();
                 let msg =
                     format!("Conflicting default methods:{}", names.concat());
-                Rc::new(Method::conflict(c, name, desc, msg))
+                Box::leak(Box::new(Method::conflict(c, name, desc, msg)))
             }
         }
     }
@@ -183,7 +178,7 @@ impl Vm {
         from: &Class,
         index: u16,
         opcode: u8,
-    ) -> Result<(Rc<Method>, ClassId), Abort> {
+    ) -> Result<(MethodRef, ClassId), Abort> {
         let Some((class, name, desc)) = from.member_ref(index) else {
             let e = format!("constant pool index {index} is not a Methodref");
             return Err(Abort::exception("java.lang.VerifyError", e));
@@ -196,7 +191,7 @@ impl Vm {
         if let Some(m) = self.polymorphic_intrinsic(id, name, desc) {
             return Ok((m, id));
         }
-        let c = self.classes[id].clone();
+        let c = self.classes[id];
         let tag_is_interface = from.is_interface_ref(index);
         let found = if c.is_interface() {
             if opcode == op::INVOKEVIRTUAL {
@@ -214,17 +209,17 @@ impl Vm {
             // JVMS 5.4.3.4: C itself, then Object's public instance
             // methods, then the superinterfaces.
             let object = c.super_class.map(|o| &self.classes[o]);
-            let public = |m: &&Rc<Method>| {
+            let public = |m: &&MethodRef| {
                 m.access & access::PUBLIC != 0 && !m.is_static()
             };
             if let Some(m) = c.method(name, desc) {
-                Some(m.clone())
+                Some(*m)
             } else if let Some(m) =
                 object.and_then(|o| o.method(name, desc)).filter(public)
             {
-                Some(m.clone())
+                Some(*m)
             } else {
-                self.in_superinterfaces(&c, name, desc)
+                self.in_superinterfaces(c, name, desc)
             }
         } else {
             if opcode == op::INVOKEINTERFACE {
@@ -243,7 +238,7 @@ impl Vm {
             // superinterfaces.
             match self.find_method(id, name, desc) {
                 Some(m) => Some(m),
-                None => self.in_superinterfaces(&c, name, desc),
+                None => self.in_superinterfaces(c, name, desc),
             }
         };
         let m = found.ok_or_else(|| {
@@ -252,7 +247,7 @@ impl Vm {
                 format!("'{}'", sig()),
             )
         })?;
-        self.check_access(from, &m)?;
+        self.check_access(from, m)?;
         Ok((m, id))
     }
 
@@ -264,11 +259,11 @@ impl Vm {
         c: &Class,
         name: &str,
         desc: &str,
-    ) -> Option<Rc<Method>> {
+    ) -> Option<MethodRef> {
         let ms = self.maximally_specific(c, name, desc);
         let mut concrete = ms.iter().filter(|m| !m.is_abstract());
         if let (Some(m), None) = (concrete.next(), concrete.next()) {
-            return Some(m.clone());
+            return Some(*m);
         }
         c.all_interfaces
             .iter()
@@ -309,7 +304,7 @@ impl Vm {
             Entry::Method(m)
         } else if opcode == op::INVOKEINTERFACE && !object_method {
             let i = &self.classes[m.class];
-            let at = i.itable_methods().position(|x| Rc::ptr_eq(x, &m));
+            let at = i.itable_methods().position(|x| same_method(x, m));
             Entry::Interface(m, id, at)
         } else if m.is_private() {
             Entry::Method(m)
@@ -319,10 +314,10 @@ impl Vm {
             // from an interface sits where the named class put it.
             let at = if self.classes[m.class].is_interface() {
                 let named = self.classes[id].vtable();
-                named.iter().position(|x| same_sig(x, &m))
+                named.iter().position(|x| same_sig(x, m))
             } else {
                 let own = self.classes[m.class].vtable();
-                own.iter().position(|x| Rc::ptr_eq(x, &m))
+                own.iter().position(|x| same_method(x, m))
             };
             Entry::Virtual(m, at.expect("a vtable entry for every method"))
         };
@@ -341,7 +336,7 @@ impl Vm {
         index: u16,
     ) -> Result<Entry, Abort> {
         let (m, id) = self.resolve_method(from, index, op::INVOKESPECIAL)?;
-        let named = self.classes[id].clone();
+        let named = self.classes[id];
         let sig = || java_signature(&named.name, &m.name, &m.descriptor);
         if m.name == "<init>" {
             if m.class != id {
@@ -378,10 +373,10 @@ impl Vm {
                 }
                 _ => id,
             };
-            let c = self.classes[start].clone();
+            let c = self.classes[start];
             match self.find_method(start, &m.name, &m.descriptor) {
                 Some(x) if !x.is_static() => x,
-                _ => self.interface_choice(&c, &m.name, &m.descriptor),
+                _ => self.interface_choice(c, &m.name, &m.descriptor),
             }
         };
         let entry = Entry::Method(selected);
@@ -448,7 +443,7 @@ impl Vm {
         from: &Class,
         id: ClassId,
     ) -> Result<(), Abort> {
-        let c = self.classes[id].clone();
+        let c = self.classes[id];
         // An array class is as accessible as its element class, which
         // loading it resolved; this chapter does not check that again.
         if c.array.is_some() || c.package() == from.package() {
@@ -457,7 +452,7 @@ impl Vm {
         // Chapter 12: a public class is accessible if its module exports
         // its package to the accessor's module (JVMS 5.4.4).
         if c.access() & access::PUBLIC != 0 {
-            return match self.module_access(from, &c) {
+            return match self.module_access(from, c) {
                 None => Ok(()),
                 Some(msg) => {
                     let e = "java.lang.IllegalAccessError";
@@ -469,7 +464,7 @@ impl Vm {
             "failed to access class {} from class {} ({})",
             dotted(&c.name),
             dotted(&from.name),
-            self.in_modules(&c, from)
+            self.in_modules(c, from)
         );
         Err(Abort::exception("java.lang.IllegalAccessError", msg))
     }
@@ -503,7 +498,7 @@ impl Vm {
             "class {} tried to access {abs}{kind}method '{}' ({})",
             dotted(&from.name),
             m.java_name(),
-            self.in_modules(from, &self.classes[m.class])
+            self.in_modules(from, self.classes[m.class])
         );
         // HotSpot adds why a nest host was not accepted.
         let why: Vec<String> = [from.id, m.class]
@@ -544,7 +539,7 @@ impl Vm {
         if let Some((h, _)) = self.classes[id].nest_host.get() {
             return *h;
         }
-        let c = self.classes[id].clone();
+        let c = self.classes[id];
         let me = dotted(&c.name);
         let (host, why) = match c.nest_host_name().map(str::to_string) {
             None => {

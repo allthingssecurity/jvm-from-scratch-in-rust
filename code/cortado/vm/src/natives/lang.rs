@@ -25,9 +25,29 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
         ("java/lang/Object", "clone", _) => {
             |vm, _, a| Ok(reference(vm.clone_object(r(a[0]))?))
         }
-        // With one thread no one waits, so there is no one to wake.
-        // Chapter 15 adds monitors and wait0.
-        ("java/lang/Object", "notify" | "notifyAll", "()V") => nothing,
+        // Monitors (chapter 15, monitor.rs). wait0 throws an
+        // InterruptedException, with the interrupt cleared, if the thread
+        // is interrupted before or while it waits (ObjectMonitor::wait).
+        ("java/lang/Object", "notify", "()V") => |vm, _, a| {
+            vm.notify(r(a[0]), false)?;
+            Ok(0)
+        },
+        ("java/lang/Object", "notifyAll", "()V") => |vm, _, a| {
+            vm.notify(r(a[0]), true)?;
+            Ok(0)
+        },
+        ("java/lang/Object", "wait0", "(J)V") => |vm, t, a| {
+            let ms = a[1] as i64;
+            if ms < 0 {
+                let e = "java.lang.IllegalArgumentException";
+                return Err(Abort::exception(e, "timeout value is negative"));
+            }
+            if vm.wait(t, r(a[0]), ms)? {
+                let e = "java.lang.InterruptedException";
+                return Err(Abort::exception(e, ""));
+            }
+            Ok(0)
+        },
         ("java/lang/System", "registerNatives", _) => nothing,
         ("java/lang/ClassLoader", "registerNatives", _) => nothing,
         ("java/lang/System", "currentTimeMillis", _) => |_, _, _| {
@@ -80,7 +100,7 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
         // (chapter 13). The most it can hold leaves out one survivor
         // space, which is always empty, as in HotSpot (chapter 14).
         ("java/lang/Runtime", "maxMemory", "()J") => {
-            |vm, _, _| Ok((vm.heap.size() - vm.heap.to.capacity()) as u64)
+            |vm, _, _| Ok((vm.heap.size() - vm.heap.to().capacity()) as u64)
         }
         ("java/lang/Runtime", "totalMemory", "()J") => {
             |vm, _, _| Ok(vm.heap.capacity() as u64)
@@ -244,7 +264,7 @@ fn class_natives(class: &str, name: &str, desc: &str) -> Option<Native> {
             let Some(c) = vm.class_of_mirror(r(a[0])) else {
                 return Ok(0);
             };
-            let k = vm.classes[c].clone();
+            let k = vm.classes[c];
             let Some(f) = k.file.as_ref() else {
                 return Ok(0);
             };
@@ -261,7 +281,7 @@ fn class_natives(class: &str, name: &str, desc: &str) -> Option<Native> {
             let Some(names) = names else { return Ok(0) };
             let mut out = Vec::new();
             for n in names {
-                if let Ok(id) = vm.load_from(&k, &n) {
+                if let Ok(id) = vm.load_from(k, &n) {
                     out.push(vm.mirror(id)?);
                 }
             }
@@ -481,7 +501,7 @@ impl Vm {
         let internal = name.replace('.', "/");
         let known = self
             .loader_of_object(loader)
-            .and_then(|l| self.by_name.get(&(l, internal.clone())).copied());
+            .and_then(|l| self.lookup(l, &internal));
         if loader != 0 && known.is_none() {
             let s = self.new_string(name)?;
             let d = "(Ljava/lang/String;)Ljava/lang/Class;";

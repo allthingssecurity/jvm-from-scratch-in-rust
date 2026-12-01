@@ -16,7 +16,7 @@ pub(super) fn lookup(class: &str, name: &str, _desc: &str) -> Option<Native> {
                 return Ok(0);
             };
             let n = vm.string(r(a[1])).replace('.', "/");
-            if let Some(&id) = vm.by_name.get(&(l, n.clone())) {
+            if let Some(id) = vm.lookup(l, &n) {
                 return Ok(reference(vm.mirror(id)?));
             }
             // The platform loader's own classes come from lib/modules.
@@ -117,7 +117,8 @@ fn load_library(
     }
     // The JDK's libraries are linked against HotSpot's libjvm.so (for
     // its JVM_ functions): it has to be there first, symbols global.
-    if loader == Loader::Boot && vm.jni.libraries.is_empty() {
+    let none = vm.globals.lock().unwrap().libraries.is_empty();
+    if loader == Loader::Boot && none {
         let jvm = format!("{}/lib/server/libjvm.so", vm.props.java_home);
         let h = crate::jni::open_global(&jvm).map_err(|m| {
             Abort::exception("java.lang.UnsatisfiedLinkError", m)
@@ -125,7 +126,7 @@ fn load_library(
         if vm.trace.natives {
             eprintln!("[library] opened {jvm} (for the JDK's libraries)");
         }
-        vm.jni.libraries.push((jvm, h));
+        vm.globals.lock().unwrap().libraries.push((jvm, h));
     }
     let handle = match crate::jni::open_library(&path) {
         Ok(h) => h,
@@ -138,7 +139,11 @@ fn load_library(
     if vm.trace.natives {
         eprintln!("[library] opened {path}");
     }
-    vm.jni.libraries.push((path.clone(), handle));
+    vm.globals
+        .lock()
+        .unwrap()
+        .libraries
+        .push((path.clone(), handle));
     let version = vm.jni_on_load(t, handle, loader)?;
     let ok = [
         0x0001_0001,

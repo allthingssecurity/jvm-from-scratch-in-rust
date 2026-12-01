@@ -5,12 +5,11 @@
 //! array classes made by the VM; and linking, which prepares a class and
 //! gives it a vtable and an itable.
 use crate::abort::Abort;
-use crate::class::{Array, Class, ClassId, Itable, Loader, Method, State};
+use crate::class::{Array, Class, ClassId, Itable, Loader, MethodRef, State};
 use crate::object::{self, Kind};
 use crate::runtime::Vm;
 use classfile::descriptor::{self, FieldType};
 use classfile::{ClassFile, access};
-use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 fn icce(msg: String) -> Abort {
@@ -56,7 +55,7 @@ impl Vm {
         loader: Loader,
         name: &str,
     ) -> Result<ClassId, Abort> {
-        if let Some(&id) = self.by_name.get(&(loader, name.to_string())) {
+        if let Some(id) = self.lookup(loader, name) {
             return Ok(id);
         }
         if name.starts_with('[') {
@@ -66,11 +65,12 @@ impl Vm {
         // the platform loader, which cortado does not have) before it
         // looks at the class path: java.base cannot be replaced from there.
         let boot = (Loader::Boot, name.to_string());
-        let id = match self.by_name.get(&boot) {
-            Some(&id) => Some(id),
+        let found = self.by_name.lock().unwrap().get(&boot).copied();
+        let id = match found {
+            Some(id) => Some(id),
             None => {
                 let pkg = crate::class::package(name);
-                let module = self.modules.boot_module_of(pkg);
+                let module = self.mods().boot_module_of(pkg);
                 match self.boot.find(name, module.as_deref())? {
                     Some((b, source)) => {
                         Some(self.define(Loader::Boot, name, &b, &source)?)
@@ -80,7 +80,7 @@ impl Vm {
             }
         };
         if let Some(id) = id {
-            self.by_name.insert((loader, name.to_string()), id);
+            self.record(loader, name, id);
             return Ok(id);
         }
         if loader == Loader::Boot {
@@ -89,8 +89,9 @@ impl Vm {
         // Then the platform loader's modules (chapter 12): what the JDK's
         // BuiltinClassLoader does for a package of a module it was given.
         let platform = (Loader::Platform, name.to_string());
-        if let Some(&id) = self.by_name.get(&platform) {
-            self.by_name.insert((loader, name.to_string()), id);
+        let found = self.by_name.lock().unwrap().get(&platform).copied();
+        if let Some(id) = found {
+            self.record(loader, name, id);
             return Ok(id);
         }
         let pkg = crate::class::package(name);
@@ -98,7 +99,7 @@ impl Vm {
             let found = self.boot.find(name, Some(&m))?;
             if let Some((b, source)) = found {
                 let id = self.define(Loader::Platform, name, &b, &source)?;
-                self.by_name.insert((loader, name.to_string()), id);
+                self.record(loader, name, id);
                 return Ok(id);
             }
         }
@@ -136,15 +137,38 @@ impl Vm {
         self.loading.push(key);
         let supers = self.load_supers(loader, &file);
         self.loading.pop();
-        let mut class = self.make_class(loader, file, supers?)?;
+        let supers = supers?;
         let pkg = crate::class::package(name);
-        match loader {
-            Loader::Boot => class.module = self.modules.boot_module_of(pkg),
-            Loader::Platform => class.module = self.platform_module_of(pkg),
-            Loader::App => {}
+        let module = match loader {
+            Loader::Boot => self.mods().boot_module_of(pkg),
+            Loader::Platform => self.platform_module_of(pkg),
+            Loader::App => None,
+        };
+        // Chapter 15: another thread may have defined the class while
+        // this one loaded its supers. The class table and the names
+        // change under the loader lock, and no Java code runs under it.
+        let shared = self.shared.clone();
+        let _lock = shared.loader_lock.lock();
+        if let Some(id) = self.lookup(loader, name) {
+            return Ok(id);
         }
-        self.by_name.insert((loader, name.to_string()), class.id);
+        let mut class = self.make_class(loader, file, supers)?;
+        class.module = module;
+        self.record(loader, name, class.id);
         Ok(self.add_class(class, source))
+    }
+
+    /// The class `loader` has under `name`, if any.
+    pub(crate) fn lookup(&self, loader: Loader, name: &str) -> Option<ClassId> {
+        let names = self.by_name.lock().expect("class names");
+        names.get(&(loader, name.to_string())).copied()
+    }
+
+    /// Records `id` as `loader`'s class `name` (JVMS 5.3: `loader` is an
+    /// initiating loader of it).
+    fn record(&self, loader: Loader, name: &str, id: ClassId) {
+        let mut names = self.by_name.lock().expect("class names");
+        names.insert((loader, name.to_string()), id);
     }
 
     /// The class of a parsed file whose supers are loaded.
@@ -181,7 +205,7 @@ impl Vm {
             let n = class.name.replace('/', ".").replace('+', "/");
             eprintln!("[class,load] {n} source: {source}");
         }
-        self.classes.push(Rc::new(class));
+        self.classes.push(Box::leak(Box::new(class)));
         if self.trace.layout {
             self.print_layout(id);
         }
@@ -206,16 +230,23 @@ impl Vm {
         let loader = self.classes[lookup].loader;
         let file = parse(bytes, "a hidden class")?;
         let supers = self.load_supers(loader, &file)?;
+        // The nest host first: finding it may load it, and make_class
+        // gives the new class the next index in the class table, which
+        // a class loaded in between would take (found by chapter 20's work
+        // with java.base's StreamSpliterators).
+        let host = nestmate.then(|| self.nest_host(lookup));
         let original = file.name().to_string();
+        let shared = self.shared.clone();
+        let _lock = shared.loader_lock.lock();
         let class = self.make_class(loader, file, supers)?;
         let name = format!("{original}+0x{:016x}", class.id);
         let class = class.into_hidden(name);
-        let source = if nestmate {
-            let host = self.nest_host(lookup);
-            let _ = class.nest_host.set((host, None));
-            self.classes[host].name.replace('/', ".")
-        } else {
-            "__JVM_LookupDefineClass__".to_string()
+        let source = match host {
+            Some(host) => {
+                let _ = class.nest_host.set((host, None));
+                self.classes[host].name.replace('/', ".")
+            }
+            None => "__JVM_LookupDefineClass__".to_string(),
         };
         Ok(self.add_class(class, &source))
     }
@@ -229,7 +260,7 @@ impl Vm {
         bytes: &[u8],
     ) -> Result<ClassId, Abort> {
         let loader = self.classes[lookup].loader;
-        if self.by_name.contains_key(&(loader, name.to_string())) {
+        if self.lookup(loader, name).is_some() {
             let n = name.replace('/', ".");
             let e = format!("duplicate class definition: {n}");
             return Err(Abort::exception("java.lang.LinkageError", e));
@@ -251,7 +282,7 @@ impl Vm {
             Some(n) => n.to_string(),
             None => parse(bytes, "a class")?.name().to_string(),
         };
-        if let Some(&id) = self.by_name.get(&(loader, name.clone())) {
+        if let Some(id) = self.lookup(loader, &name) {
             let c = &self.classes[id];
             let n = name.replace('/', ".");
             let msg = format!(
@@ -364,7 +395,7 @@ impl Vm {
         loader: Loader,
         name: &str,
     ) -> Result<ClassId, Abort> {
-        if let Some(&id) = self.by_name.get(&(loader, name.to_string())) {
+        if let Some(id) = self.lookup(loader, name) {
             return Ok(id);
         }
         let Some(FieldType::Array(inner)) = descriptor::field(name) else {
@@ -378,8 +409,8 @@ impl Vm {
         };
         let defining =
             component.map_or(Loader::Boot, |c| self.classes[c].loader);
-        if let Some(&id) = self.by_name.get(&(defining, name.to_string())) {
-            self.by_name.insert((loader, name.to_string()), id);
+        if let Some(id) = self.lookup(defining, name) {
+            self.record(loader, name, id);
             return Ok(id);
         }
         let object = self.load_with(Loader::Boot, "java/lang/Object")?;
@@ -388,6 +419,12 @@ impl Vm {
             self.load_with(Loader::Boot, "java/lang/Cloneable")?,
             self.load_with(Loader::Boot, "java/io/Serializable")?,
         ];
+        let shared = self.shared.clone();
+        let _lock = shared.loader_lock.lock();
+        if let Some(id) = self.lookup(defining, name) {
+            self.record(loader, name, id);
+            return Ok(id);
+        }
         let array = Array {
             elem: Kind::of(&inner),
             component,
@@ -399,9 +436,9 @@ impl Vm {
         if component.is_none() {
             c.module = Some("java.base".into());
         }
-        self.by_name.insert((defining, name.to_string()), id);
-        self.by_name.insert((loader, name.to_string()), id);
-        self.classes.push(Rc::new(c));
+        self.record(defining, name, id);
+        self.record(loader, name, id);
+        self.classes.push(Box::leak(Box::new(c)));
         if self.trace.layout {
             let (base, size) =
                 (object::array_base(array.elem), array.elem.size());
@@ -419,7 +456,7 @@ impl Vm {
     /// cortado selects every method a call can reach here, into the
     /// vtable and itable (chapter 6), as HotSpot does when it links.
     pub(crate) fn link(&mut self, id: ClassId) -> Result<(), Abort> {
-        let c = self.classes[id].clone();
+        let c = self.classes[id];
         if c.state.get() != State::Loaded {
             return Ok(());
         }
@@ -438,6 +475,13 @@ impl Vm {
         if verify {
             self.verify(id)?;
         }
+        // Chapter 15: one thread prepares the class; another that got
+        // here at the same time finds it linked.
+        let shared = self.shared.clone();
+        let _lock = shared.loader_lock.lock();
+        if c.state.get() != State::Loaded {
+            return Ok(());
+        }
         if c.static_size > 0 {
             // Chapter 13: a header, so that the collector's walk over the
             // heap can step over the block; the fields start after it.
@@ -450,7 +494,7 @@ impl Vm {
             self.heap.put::<u32>(r, object::CLASS, crate::heap::STATICS);
             c.statics.set(r + 8);
         }
-        let (vtable, itable) = self.tables(&c);
+        let (vtable, itable) = self.tables(c);
         let _ = c.vtable.set(vtable);
         let _ = c.itable.set(itable);
         c.state.set(State::Linked);
@@ -462,7 +506,7 @@ impl Vm {
 
     /// The vtable and itable of `c`, whose superclass and superinterfaces
     /// are linked.
-    fn tables(&self, c: &Class) -> (Vec<Rc<Method>>, Vec<Itable>) {
+    fn tables(&self, c: &Class) -> (Vec<MethodRef>, Vec<Itable>) {
         if c.is_interface() {
             return (Vec::new(), Vec::new());
         }

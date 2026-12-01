@@ -37,14 +37,16 @@
 //! see, let alone update. Elsewhere an allocation that does not fit in
 //! eden goes to the old generation.
 use crate::abort::Abort;
-use crate::class::{Class, ClassId, Entry, Method};
+use crate::class::{ClassId, Entry, Method, MethodRef};
 use crate::heap::{AGE_MASK, AGE_SHIFT, FREE, Heap, MARKED, Ref, STATICS};
 use crate::interp::Thread;
 use crate::object::{self, Kind};
-use crate::runtime::{Vm, out_of_memory};
-use std::cell::Cell;
+use crate::runtime::{Shared, Vm, out_of_memory};
+use crate::sync::Cell;
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::sync::{MutexGuard, RwLockWriteGuard};
 use std::time::{Duration, Instant};
 
 /// The heap -Xms gives when the command line does not.
@@ -60,7 +62,7 @@ pub(crate) struct Slots {
 
 /// A method's reference maps, by pc; None for a method the verifier
 /// could not type.
-pub(crate) type RefMaps = Option<Rc<HashMap<usize, Slots>>>;
+pub(crate) type RefMaps = Option<Arc<HashMap<usize, Slots>>>;
 
 /// The four kinds of java.lang.ref.Reference (HotSpot's ReferenceType).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,7 +74,7 @@ pub(crate) enum RefKind {
 }
 
 /// What the collector knows about each class, by class id.
-pub(crate) type Layouts = Vec<Option<Rc<Layout>>>;
+pub(crate) type Layouts = Vec<Option<Arc<Layout>>>;
 
 /// What the collector needs to know about a class's instances.
 pub(crate) struct Layout {
@@ -83,13 +85,9 @@ pub(crate) struct Layout {
     reference: Option<(RefKind, usize, usize)>,
 }
 
-/// The collector's state and what `-Xtrace:gc` reports.
-#[derive(Default)]
-pub(crate) struct Gc {
-    /// Collections may run: the boot is over.
-    pub enabled: bool,
-    /// The next GC point lets its allocation through: it just collected.
-    pub skip: bool,
+/// The collector's settings, fixed before the program starts.
+#[derive(Default, Clone, Copy)]
+pub(crate) struct Config {
     /// `-Xgc:stress`: collect at every GC point, and fill what was left
     /// behind with 0xff so that a reference the collector missed is
     /// caught.
@@ -100,6 +98,11 @@ pub(crate) struct Gc {
     pub verify: bool,
     /// -Xms: the capacity the heap never shrinks below.
     pub initial: usize,
+}
+
+/// The collector's state and what `-Xtrace:gc` reports.
+#[derive(Default)]
+pub(crate) struct Gc {
     pub count: u32,
     pub young: u32,
     pub full: u32,
@@ -142,26 +145,34 @@ pub(crate) const SYSTEM_GC: &str = "System.gc()";
 
 const REFERENCE: &str = "java/lang/ref/Reference";
 
+/// How big a thread's TLAB is: HotSpot sizes them by allocation rate;
+/// cortado takes a fixed 32 KB, or what eden has left.
+const TLAB: usize = 32 << 10;
+
 impl Vm {
-    /// Allocates `bytes`: in eden, or in the old generation if it is
-    /// large or eden is full, growing it toward -Xmx; an OutOfMemoryError
-    /// if even that fails. Never collects: only a GC point may
-    /// (gc_wanted).
+    /// Allocates `bytes`: in this thread's TLAB, a piece of eden (chapter
+    /// 15), or in the old generation if it is large or eden is full,
+    /// growing it toward -Xmx; an OutOfMemoryError if even that fails.
+    /// Never collects: only a GC point may (gc_wanted).
     pub(crate) fn allocate(&mut self, bytes: usize) -> Result<Ref, Abort> {
-        if !self.is_large(bytes)
-            && let Some(r) = self.heap.alloc_young(bytes)
-        {
-            return Ok(r);
+        let n = bytes.next_multiple_of(8).max(8);
+        if !self.is_large(n) {
+            let (top, end) = self.tlab;
+            if end - top >= n {
+                self.tlab.0 = top + n;
+                self.heap.counted();
+                return Ok(top as Ref);
+            }
+            // A new TLAB; what is left of the old one becomes a gap the
+            // heap walk can step over.
+            if let Some((s, e)) = self.heap.tlab(n, TLAB) {
+                self.heap.fill_gap(top, end);
+                self.tlab = (s + n, e);
+                self.heap.counted();
+                return Ok(s as Ref);
+            }
         }
-        if let Some(r) = self.heap.alloc(bytes) {
-            return Ok(r);
-        }
-        if self.heap.grow(bytes)
-            && let Some(r) = self.heap.alloc(bytes)
-        {
-            return Ok(r);
-        }
-        Err(out_of_memory())
+        self.allocate_old(n)
     }
 
     /// `bytes` in the old generation, which never moves them.
@@ -185,37 +196,33 @@ impl Vm {
     }
 
     /// Whether the GC point that is about to allocate `bytes` should
-    /// collect first: when eden cannot take them, or, for a large object,
-    /// when the old generation cannot without growing.
+    /// collect first: when neither this thread's TLAB nor eden can take
+    /// them, or, for a large object, when the old generation cannot
+    /// without growing.
     pub(crate) fn gc_wanted(&mut self, bytes: usize) -> bool {
         if !self.gc_allowed() {
             return false;
         }
-        if std::mem::take(&mut self.gc.skip) {
+        if std::mem::take(&mut self.gc_skip) {
             return false;
         }
-        if self.gc.stress {
+        if self.gc_config.stress {
             return true;
         }
         if self.is_large(bytes) {
             return self.heap.room() < bytes && !self.heap.has_free(bytes);
         }
-        self.heap.eden.room() < bytes
+        self.tlab.1 - self.tlab.0 < bytes && self.heap.eden.room() < bytes
     }
 
     /// Whether a collection may run here at all: not during the boot,
     /// not in Java code that Rust called, not while C holds a pointer
     /// into the heap (GetPrimitiveArrayCritical: HotSpot's GCLocker).
     pub(crate) fn gc_allowed(&self) -> bool {
-        self.gc.enabled && self.nesting <= 1 && self.critical == 0
+        self.gc_enabled.load(Ordering::Acquire)
+            && self.nesting <= 1
+            && self.critical == 0
     }
-
-    /// Chapter 15 stops every other thread at a safepoint here before
-    /// the collector runs. With one thread there is nothing to stop.
-    fn stop_the_world(&mut self) {}
-
-    /// And lets them go again.
-    fn resume_the_world(&mut self) {}
 
     /// A collection at a GC point of thread `t`, which is about to
     /// allocate `bytes`. `extra` are slots Rust holds for the GC point (a
@@ -225,8 +232,11 @@ impl Vm {
     /// one, unless the old generation could not take everything that
     /// might survive it, and a full one, then one that clears soft
     /// references, if the allocation still would not fit (HotSpot's
-    /// GenCollectedHeap::satisfy_failed_allocation). Afterwards, the
-    /// Reference Handler's work.
+    /// GenCollectedHeap::satisfy_failed_allocation). First every other
+    /// thread stops at a safepoint (chapter 15); if one cannot, because
+    /// it is blocked inside Java code that Rust called, the collection
+    /// waits for a better moment and the allocation goes to the old
+    /// generation.
     #[inline(never)]
     pub(crate) fn collect(
         &mut self,
@@ -236,29 +246,35 @@ impl Vm {
         cause: &str,
         bytes: usize,
     ) {
-        self.stop_the_world();
-        let mut roots = Extra { slots: extra, refs };
-        if cause == SYSTEM_GC {
-            self.full(t, &mut roots, cause, false);
-        } else {
-            let stressed_full = self.gc.stress && self.gc.count % 8 == 7;
-            if self.young_is_safe() && !stressed_full {
-                self.young(t, &mut roots, cause);
+        let Some(mut world) = self.stop_the_world(t) else {
+            self.gc_skip = true;
+            return;
+        };
+        let mut x = Extra { slots: extra, refs };
+        {
+            let mut threads = Threads::new(self, t, &mut world);
+            let stress = threads.me.gc_config.stress;
+            let shared = threads.me.shared.clone();
+            if cause == SYSTEM_GC {
+                full(&shared, &mut threads, &mut x, cause, false);
             } else {
-                self.full(t, &mut roots, cause, false);
-            }
-            if !self.would_fit(bytes) {
-                self.full(t, &mut roots, cause, false);
-                if !self.would_fit(bytes) {
-                    self.full(t, &mut roots, cause, true);
+                let count = shared.gc.lock().expect("gc").count;
+                let stressed_full = stress && count % 8 == 7;
+                if young_is_safe(&shared.heap) && !stressed_full {
+                    young(&shared, &mut threads, &mut x, cause);
+                } else {
+                    full(&shared, &mut threads, &mut x, cause, false);
+                }
+                if !would_fit(&shared.heap, bytes) {
+                    full(&shared, &mut threads, &mut x, cause, false);
+                    if !would_fit(&shared.heap, bytes) {
+                        full(&shared, &mut threads, &mut x, cause, true);
+                    }
                 }
             }
         }
-        self.resume_the_world();
-        self.gc.skip = true;
-        if self.gc.pending != 0 {
-            self.reference_handler(t);
-        }
+        self.resume_the_world(world);
+        self.gc_skip = true;
     }
 
     /// The GC point before a native call: the arguments, copied out of
@@ -273,271 +289,22 @@ impl Vm {
         m: &Method,
         args: &mut [u64],
     ) {
-        let refs = arg_refs(m);
-        self.collect(t, args, &refs, ALLOCATION, 0);
+        t.extra = args.to_vec();
+        t.extra_refs = arg_refs(m);
+        self.collect(t, &mut [], &[], ALLOCATION, 0);
+        args.copy_from_slice(&t.extra);
+        t.extra.clear();
     }
 
-    /// HotSpot's promotion guarantee (collection_attempt_is_safe): a
-    /// young collection runs only if the old generation could take
-    /// everything in the young one. Like HotSpot, cortado counts only
-    /// contiguous space, above `top`: free chunks may be too small for
-    /// the objects that need them, and the old generation is never
-    /// compacted.
-    fn young_is_safe(&self) -> bool {
-        let h = &self.heap;
-        h.old_contiguous() >= h.eden.used() + h.from.used()
-    }
-
-    /// Whether an allocation of `bytes` would succeed now.
-    fn would_fit(&self, bytes: usize) -> bool {
-        let h = &self.heap;
-        let old = h.has_free(bytes) || h.size() - h.old_top() >= bytes;
-        old || (!self.is_large(bytes) && h.eden.room() >= bytes)
-    }
-
-    /// The Reference Handler's work, which HotSpot's thread of that name
-    /// does in Java (Reference.processPendingReferences): take the
-    /// pending list, run each jdk.internal.ref.Cleaner, put every other
-    /// reference on its ReferenceQueue. cortado runs no other thread
-    /// before chapter 15, so it does the work itself, on the thread that
-    /// collected, right after the collection.
-    fn reference_handler(&mut self, t: &mut Thread) {
-        let r = self.call_static(
-            t,
-            REFERENCE,
-            "processPendingReferences",
-            "()V",
-            &[],
-        );
-        if let Err(e) = r
-            && self.trace.gc
-        {
-            eprintln!("[gc] the Reference Handler's work failed: {e}");
+    /// The reference maps of method `m`, computed by the verifier the
+    /// first time a collection finds the method on a stack.
+    pub(crate) fn ref_maps(&mut self, m: &MethodRef) -> RefMaps {
+        if let Some(r) = m.ref_maps.get() {
+            return r.clone();
         }
-    }
-
-    /// A young collection (HotSpot's DefNewGeneration::collect).
-    fn young(&mut self, t: &mut Thread, extra: &mut Extra, cause: &str) {
-        let start = Instant::now();
-        let before = self.heap.used();
-        if self.gc.verify {
-            self.verify_heap("before a young collection", true);
-        }
-        let slots = self.frame_ref_slots(t);
-        let soft = self.soft_policy(false);
-        let tenuring = match self.gc.tenuring {
-            0 => INITIAL_TENURING,
-            n => n,
-        };
-        let stress = self.gc.stress;
-        let (heap, classes, layouts, mut roots) = self.parts();
-        let mut c = Copier::new(heap, classes, layouts, tenuring);
-        c.soft = soft;
-        // The roots: frames, the native's arguments, statics, the VM's
-        // tables; then the old objects on dirty cards; then everything
-        // they reach.
-        for &i in &slots {
-            t.stack[i] = u64::from(c.evacuate(t.stack[i] as Ref));
-        }
-        extra.each(|r| *r = c.evacuate(*r));
-        c.statics();
-        roots.each(&mut |r| *r = c.evacuate(*r));
-        let cards = c.cards();
-        c.drain();
-        // References: alive if their referent was copied.
-        let young = |h: &Heap, v: Ref| {
-            if h.is_young(v) {
-                h.forwardee(v)
-            } else {
-                Some(v)
-            }
-        };
-        let (head, cleared) =
-            process(c.heap, &c.discovered, young, *roots.pending);
-        *roots.pending = head;
-        roots.jni.update_weak(|r| young(c.heap, r).unwrap_or(0));
-        c.heap.flip(stress);
-        let (promoted, ages) = (c.promoted_bytes, c.ages);
-        let survivor = self.heap.from.capacity();
-        self.gc.promoted += promoted as u64;
-        self.gc.tenuring = tenuring_threshold(&ages, survivor);
-        add(&mut self.gc.cleared, cleared);
-        self.gc.young += 1;
-        self.gc.cards += cards as u64;
-        if self.gc.verify {
-            self.verify_heap("after a young collection", false);
-        }
-        self.log_gc("Young", cause, before, start);
-    }
-
-    /// A full collection: mark everything reachable, young and old;
-    /// clear the references whose referents were not reached; sweep the
-    /// old generation; then move every live young object to it, with a
-    /// young collection that promotes all. `clear_soft` clears every
-    /// softly reachable referent, the last thing HotSpot tries before an
-    /// OutOfMemoryError.
-    fn full(
-        &mut self,
-        t: &mut Thread,
-        extra: &mut Extra,
-        cause: &str,
-        clear_soft: bool,
-    ) {
-        let start = Instant::now();
-        let before = self.heap.used();
-        if self.gc.verify {
-            self.verify_heap("before a full collection", false);
-        }
-        let slots = self.frame_ref_slots(t);
-        let soft = self.soft_policy(clear_soft);
-        self.heap.clean_cards();
-        let (heap, classes, layouts, mut roots) = self.parts();
-        let mut m = Marker {
-            heap,
-            classes,
-            layouts,
-            work: Vec::new(),
-            discovered: Vec::new(),
-            live_young: 0,
-            soft,
-        };
-        for &i in &slots {
-            m.mark(t.stack[i] as Ref);
-        }
-        extra.each(|r| m.mark(*r));
-        m.statics();
-        roots.each(&mut |r| m.mark(*r));
-        m.drain();
-        let live_young = m.live_young;
-        let (head, cleared) =
-            process(m.heap, &m.discovered, marked, *roots.pending);
-        *roots.pending = head;
-        roots.jni.update_weak(|r| marked(m.heap, r).unwrap_or(0));
-        add(&mut self.gc.cleared, cleared);
-        let classes = &self.classes;
-        let size_of = |h: &Heap, r: Ref| object_size(classes, h, r);
-        self.heap.sweep(&size_of, self.gc.stress);
-        // Every live young object goes to the old generation, if it can
-        // take them; else they stay, and the allocation that wanted the
-        // room fails.
-        if live_young <= self.heap.old_contiguous() {
-            self.promote_all(t, extra);
-        } else {
-            self.unmark_young();
-        }
-        self.resize();
-        self.gc.full += 1;
-        if self.gc.verify {
-            self.verify_heap("after a full collection", false);
-        }
-        self.log_gc("Full", cause, before, start);
-    }
-
-    /// The second half of a full collection: a young collection in which
-    /// every live object is promoted. References were decided by the
-    /// marking, so referents are ordinary fields here.
-    fn promote_all(&mut self, t: &mut Thread, extra: &mut Extra) {
-        let slots = self.frame_ref_slots(t);
-        let stress = self.gc.stress;
-        let (heap, classes, layouts, mut roots) = self.parts();
-        let mut c = Copier::new(heap, classes, layouts, 0);
-        c.discover = false;
-        for &i in &slots {
-            t.stack[i] = u64::from(c.evacuate(t.stack[i] as Ref));
-        }
-        extra.each(|r| *r = c.evacuate(*r));
-        c.statics();
-        roots.each(&mut |r| *r = c.evacuate(*r));
-        c.cards();
-        c.drain();
-        let young = |h: &Heap, v: Ref| {
-            if h.is_young(v) {
-                h.forwardee(v)
-            } else {
-                Some(v)
-            }
-        };
-        roots.jni.update_weak(|r| young(c.heap, r).unwrap_or(0));
-        c.heap.flip(stress);
-        let promoted = c.promoted_bytes;
-        self.gc.promoted += promoted as u64;
-    }
-
-    /// The heap, the classes and what the collector knows about them,
-    /// and the VM's roots: the parts of the VM a collection works on,
-    /// borrowed apart.
-    fn parts(&mut self) -> (&mut Heap, &[Rc<Class>], &mut Layouts, Roots<'_>) {
-        let Vm {
-            heap,
-            classes,
-            gc,
-            primitives,
-            interned,
-            resolved_names,
-            call_sites,
-            thread_object,
-            scoped_cache,
-            out_of_memory,
-            modules,
-            jni,
-            ..
-        } = self;
-        let classes: &[Rc<Class>] = classes;
-        let Gc {
-            layouts, pending, ..
-        } = gc;
-        let roots = Roots {
-            classes,
-            primitives,
-            interned,
-            resolved_names,
-            call_sites,
-            singles: [thread_object, scoped_cache, out_of_memory],
-            pending,
-            modules,
-            jni,
-        };
-        (heap, classes, layouts, roots)
-    }
-
-    /// A full collection that could not empty the young generation
-    /// leaves its marks; they go, so that the next one starts clean.
-    fn unmark_young(&mut self) {
-        let classes = &self.classes;
-        let size_of = |h: &Heap, r: Ref| object_size(classes, h, r);
-        let mut live = Vec::new();
-        self.heap.walk_young(&size_of, |r, _, _| live.push(r));
-        for r in live {
-            let m = self.heap.get::<u32>(r, object::MARK);
-            self.heap.put::<u32>(r, object::MARK, m & !MARKED);
-        }
-    }
-
-    /// The SoftReference policy for this collection, and SoftReference's
-    /// clock, which the JDK compares with each reference's timestamp
-    /// (HotSpot's LRUMaxHeapPolicy and update_soft_ref_master_clock).
-    fn soft_policy(&mut self, clear_all: bool) -> SoftPolicy {
-        let now = now_ms();
-        let soft = "java/lang/ref/SoftReference";
-        let Some(&id) = self.by_name.get(&(crate::Loader::Boot, soft.into()))
-        else {
-            return SoftPolicy::default();
-        };
-        let Some((block, clock, _)) = self.static_field(id, "clock") else {
-            return SoftPolicy::default();
-        };
-        let ts = self.off(soft, "timestamp");
-        if block != 0 {
-            self.heap.put::<i64>(block, clock, now);
-        }
-        let free_mb = (self.heap.size() - self.heap.used()) >> 20;
-        self.gc.soft_interval = free_mb as i64 * 1000;
-        SoftPolicy {
-            clear_all,
-            now,
-            interval: self.gc.soft_interval,
-            timestamp: ts,
-        }
+        let maps = self.compute_ref_maps(m).map(Arc::new);
+        let _ = m.ref_maps.set(maps.clone());
+        maps
     }
 
     /// The stack slots of thread `t` that hold references, by the maps
@@ -546,7 +313,7 @@ impl Vm {
     /// arguments are the callee's now), the innermost one at its saved
     /// stack pointer. A collector that moves objects cannot guess: a
     /// frame without a map is a bug in cortado.
-    fn frame_ref_slots(&mut self, t: &Thread) -> Vec<usize> {
+    pub(crate) fn frame_ref_slots(&mut self, t: &Thread) -> Vec<usize> {
         let mut out = Vec::new();
         for (i, f) in t.frames.iter().enumerate() {
             let m = &f.method;
@@ -576,134 +343,494 @@ impl Vm {
         out
     }
 
-    /// After a full collection: grow the old generation if less than
-    /// 40% of it is free, shrink it if more than 70% is, never below its
-    /// share of -Xms or above -Xmx.
-    fn resize(&mut self) {
-        let live = self.heap.old_used();
-        let cap = self.heap.old_capacity();
-        let low = live * 100 / (100 - MIN_FREE);
-        let high = live * 100 / (100 - MAX_FREE);
-        let least = self.gc.initial.saturating_sub(self.heap.old_start());
-        if cap < low {
-            self.heap.set_old_capacity(low);
-        } else if cap > high {
-            self.heap.set_old_capacity(high.max(least));
-        }
-    }
-
-    /// `-Xtrace:gc`'s line, HotSpot's -Xlog:gc line: heap used before
-    /// and after and its capacity, in megabytes rounded down as
-    /// gcTraceTime.cpp rounds them, and the pause.
-    fn log_gc(&mut self, kind: &str, cause: &str, before: usize, s: Instant) {
-        let pause = s.elapsed();
-        self.gc.pauses.push(pause);
-        if self.trace.gc {
-            const M: usize = 1 << 20;
-            eprintln!(
-                "[gc] GC({}) Pause {kind} ({cause}) {}M->{}M({}M) {:.3}ms",
-                self.gc.count,
-                before / M,
-                self.heap.used() / M,
-                self.heap.capacity() / M,
-                pause.as_secs_f64() * 1000.0
-            );
-        }
-        self.gc.count += 1;
-    }
-
-    /// The reference maps of method `m`, computed by the verifier the
-    /// first time a collection finds the method on a stack.
-    pub(crate) fn ref_maps(&mut self, m: &Rc<Method>) -> RefMaps {
-        if let Some(r) = m.ref_maps.get() {
-            return r.clone();
-        }
-        let maps = self.compute_ref_maps(m).map(Rc::new);
-        let _ = m.ref_maps.set(maps.clone());
-        maps
+    /// The references this thread's view of the VM keeps for itself: its
+    /// java.lang.Thread, its scoped value cache, its JNI local handles
+    /// and pending exception, and the objects it holds thin locks on.
+    fn own_roots(&mut self, f: &mut dyn FnMut(&mut Ref)) {
+        let mut each = |r: &mut Ref| {
+            if *r != 0 {
+                f(r);
+            }
+        };
+        each(&mut self.thread_object);
+        each(&mut self.scoped_cache);
+        self.jni.each_root(&mut each);
+        self.lock_stack.iter_mut().for_each(&mut each);
     }
 
     /// `-Xtrace:gc`'s summary when the program ends.
     pub fn gc_report(&self) -> String {
-        let total: Duration = self.gc.pauses.iter().sum();
-        let max = self.gc.pauses.iter().max().copied().unwrap_or_default();
-        let [s, w, p] = self.gc.cleared;
+        let g = self.gc.lock().expect("gc");
+        let total: Duration = g.pauses.iter().sum();
+        let max = g.pauses.iter().max().copied().unwrap_or_default();
+        let [s, w, p] = g.cleared;
         format!(
             "[gc] {} collections ({} young, {} full), {:.3}ms in all, \
              longest {:.3}ms; heap {}K of {}K used, -Xmx {}K; {}K \
              promoted; {} dirty cards scanned; references cleared: {s} \
              soft, {w} weak, {p} phantom",
-            self.gc.count,
-            self.gc.young,
-            self.gc.full,
+            g.count,
+            g.young,
+            g.full,
             total.as_secs_f64() * 1000.0,
             max.as_secs_f64() * 1000.0,
             self.heap.used() >> 10,
             self.heap.capacity() >> 10,
             self.heap.size() >> 10,
-            self.gc.promoted >> 10,
-            self.gc.cards,
+            g.promoted >> 10,
+            g.cards,
         )
     }
+}
 
-    /// `-Xgc:verify`: every reference in every object points to an
-    /// object (or a block of statics), and, before a young collection,
-    /// every old object with a reference into the young generation is on
-    /// a dirty card. A failure is a bug in cortado: a missing write
-    /// barrier, a root the collector did not update.
-    fn verify_heap(&mut self, when: &str, cards: bool) {
-        let classes = &self.classes;
-        let size_of = |h: &Heap, r: Ref| object_size(classes, h, r);
-        let h = &self.heap;
-        let mut young = std::collections::HashSet::new();
-        h.walk_young(&size_of, |r, _, _| {
-            young.insert(r);
-        });
-        let valid = |v: Ref| -> bool {
-            if v == 0 {
-                return true;
+/// Every thread of the VM during a collection: the one that collects
+/// (`me`, on `t`) and the others, stopped at safepoints.
+struct Threads<'a> {
+    me: &'a mut Vm,
+    t: &'a mut Thread,
+    others: &'a mut [crate::safepoint::Stopped<'static>],
+}
+
+impl<'a> Threads<'a> {
+    fn new(
+        me: &'a mut Vm,
+        t: &'a mut Thread,
+        others: &'a mut World,
+    ) -> Threads<'a> {
+        Threads {
+            me,
+            t,
+            others: &mut others.threads,
+        }
+    }
+
+    /// Each thread's reference slots: for this collection, computed
+    /// first, with the verifier's maps.
+    fn slots(&mut self) -> Vec<Vec<usize>> {
+        let mut out = vec![self.me.frame_ref_slots(self.t)];
+        for o in self.others.iter() {
+            out.push(self.me.frame_ref_slots(o.t));
+        }
+        out
+    }
+
+    /// Calls `f` with every root that belongs to a thread: the slots of
+    /// its frames (`slots`, from `Threads::slots`) and its own roots.
+    fn each(&mut self, slots: &[Vec<usize>], f: &mut dyn FnMut(&mut Ref)) {
+        let mut stack = |t: &mut Thread, s: &[usize]| {
+            for &i in s {
+                let mut r = t.stack[i] as Ref;
+                f(&mut r);
+                t.stack[i] = u64::from(r);
             }
-            if h.is_young(v) {
-                return young.contains(&v);
-            }
-            if h.is_old_start(v) {
-                return h.get::<u32>(v, object::CLASS) != FREE;
-            }
-            // Unsafe's base of a class's static fields (chapter 11).
-            v >= 8
-                && h.is_old_start(v - 8)
-                && h.get::<u32>(v - 8, object::CLASS) == STATICS
         };
-        let check = |r: Ref, old: bool| {
-            let c = h.get::<u32>(r, object::CLASS) as usize;
-            assert!(
-                c < classes.len(),
-                "verify ({when}): object {r} has class word {c:#x}"
-            );
-            for off in ref_fields(classes, h, r) {
-                let v = h.get::<u32>(r, off);
-                assert!(
-                    valid(v),
-                    "verify ({when}): {}@{r} +{off} holds {v}, no object",
-                    classes[c].name
-                );
-                if cards && old && v != 0 && h.is_young(v) {
-                    assert!(
-                        h.is_dirty(r),
-                        "verify ({when}): old {}@{r} +{off} holds young \
-                         {v} on a clean card",
-                        classes[c].name
-                    );
+        stack(self.t, &slots[0]);
+        for (o, s) in self.others.iter_mut().zip(&slots[1..]) {
+            stack(o.t, s);
+        }
+        // What Rust holds at a GC point: a native's arguments.
+        let mut extra = |t: &mut Thread| {
+            for (v, &is_ref) in t.extra.iter_mut().zip(&t.extra_refs) {
+                if is_ref && *v != 0 {
+                    let mut r = *v as Ref;
+                    f(&mut r);
+                    *v = u64::from(r);
                 }
             }
         };
-        h.walk_young(&size_of, |r, _, _| check(r, false));
-        h.walk(&size_of, |r, class, _| {
-            if class != FREE && class != STATICS {
-                check(r, true);
+        extra(self.t);
+        for o in self.others.iter_mut() {
+            extra(o.t);
+        }
+        // The objects synchronized methods locked (chapter 15).
+        let mut monitors = |t: &mut Thread| {
+            for fr in t.frames.iter_mut().filter(|fr| fr.monitor != 0) {
+                f(&mut fr.monitor);
             }
-        });
+        };
+        monitors(self.t);
+        for o in self.others.iter_mut() {
+            monitors(o.t);
+        }
+        self.me.own_roots(f);
+        for o in self.others.iter_mut() {
+            o.vm.own_roots(f);
+        }
     }
+
+    /// Every thread's TLAB is given back: what is left of it becomes a
+    /// gap in eden (the collector is about to walk or empty eden).
+    fn retire_tlabs(&mut self) {
+        let heap = &self.me.shared.heap;
+        let (s, e) = std::mem::take(&mut self.me.tlab);
+        heap.fill_gap(s, e);
+        for o in self.others.iter_mut() {
+            let (s, e) = std::mem::take(&mut o.vm.tlab);
+            heap.fill_gap(s, e);
+        }
+    }
+}
+
+pub(crate) use crate::safepoint::World;
+
+/// HotSpot's promotion guarantee (collection_attempt_is_safe): a young
+/// collection runs only if the old generation could take everything in
+/// the young one. Like HotSpot, cortado counts only contiguous space,
+/// above `top`: free chunks may be too small for the objects that need
+/// them, and the old generation is never compacted.
+fn young_is_safe(h: &Heap) -> bool {
+    h.old_contiguous() >= h.eden.used() + h.from().used()
+}
+
+/// Whether an allocation of `bytes` would succeed now.
+fn would_fit(h: &Heap, bytes: usize) -> bool {
+    let large = bytes >= h.eden.capacity() / 2;
+    let old = h.has_free(bytes) || h.size() - h.old_top() >= bytes;
+    old || (!large && h.eden.room() >= bytes)
+}
+
+/// A young collection (HotSpot's DefNewGeneration::collect).
+fn young(sh: &Shared, threads: &mut Threads, x: &mut Extra, cause: &str) {
+    let start = Instant::now();
+    threads.retire_tlabs();
+    let before = sh.heap.used();
+    if sh.gc_config.verify {
+        verify_heap(sh, "before a young collection", true);
+    }
+    let slots = threads.slots();
+    let soft = soft_policy(sh, false);
+    let mut g = sh.gc.lock().expect("gc");
+    let g = &mut *g;
+    let tenuring = match g.tenuring {
+        0 => INITIAL_TENURING,
+        n => n,
+    };
+    let mut c = Copier::new(&sh.heap, &sh.classes, &mut g.layouts, tenuring);
+    c.soft = soft;
+    // The roots: every thread's frames and own references, the
+    // native's arguments, statics, the VM's tables; then the old
+    // objects on dirty cards; then everything they reach.
+    threads.each(&slots, &mut |r| *r = c.evacuate(*r));
+    x.each(|r| *r = c.evacuate(*r));
+    c.statics();
+    let mut roots = Roots::lock(sh, &mut g.pending);
+    roots.each(&mut |r| *r = c.evacuate(*r));
+    let cards = c.cards();
+    c.drain();
+    // References: alive if their referent was copied.
+    let young = |h: &Heap, v: Ref| {
+        if h.is_young(v) {
+            h.forwardee(v)
+        } else {
+            Some(v)
+        }
+    };
+    let (head, cleared) = process(c.heap, &c.discovered, young, *roots.pending);
+    *roots.pending = head;
+    roots.globals.update_weak(|r| young(c.heap, r).unwrap_or(0));
+    drop(roots);
+    rekey_monitors(sh, young);
+    c.heap.flip(sh.gc_config.stress);
+    let (promoted, ages) = (c.promoted_bytes, c.ages);
+    let survivor = sh.heap.from().capacity();
+    g.promoted += promoted as u64;
+    g.tenuring = tenuring_threshold(&ages, survivor);
+    add(&mut g.cleared, cleared);
+    g.young += 1;
+    g.cards += cards as u64;
+    let pending = g.pending;
+    drop(c);
+    if sh.gc_config.verify {
+        verify_heap(sh, "after a young collection", false);
+    }
+    log_gc(sh, g, "Young", cause, before, start);
+    if pending != 0 {
+        sh.threads.reference_pending();
+    }
+}
+
+/// A full collection: mark everything reachable, young and old; clear
+/// the references whose referents were not reached; sweep the old
+/// generation; then move every live young object to it, with a young
+/// collection that promotes all. `clear_soft` clears every softly
+/// reachable referent, the last thing HotSpot tries before an
+/// OutOfMemoryError.
+fn full(
+    sh: &Shared,
+    threads: &mut Threads,
+    x: &mut Extra,
+    cause: &str,
+    clear_soft: bool,
+) {
+    let start = Instant::now();
+    threads.retire_tlabs();
+    let before = sh.heap.used();
+    if sh.gc_config.verify {
+        verify_heap(sh, "before a full collection", false);
+    }
+    let slots = threads.slots();
+    let soft = soft_policy(sh, clear_soft);
+    sh.heap.clean_cards();
+    let mut g = sh.gc.lock().expect("gc");
+    let g = &mut *g;
+    let mut m = Marker {
+        heap: &sh.heap,
+        classes: &sh.classes,
+        layouts: &mut g.layouts,
+        work: Vec::new(),
+        discovered: Vec::new(),
+        live_young: 0,
+        soft,
+    };
+    threads.each(&slots, &mut |r| m.mark(*r));
+    x.each(|r| m.mark(*r));
+    m.statics();
+    let mut roots = Roots::lock(sh, &mut g.pending);
+    roots.each(&mut |r| m.mark(*r));
+    m.drain();
+    let live_young = m.live_young;
+    let (head, cleared) =
+        process(m.heap, &m.discovered, marked, *roots.pending);
+    *roots.pending = head;
+    roots
+        .globals
+        .update_weak(|r| marked(m.heap, r).unwrap_or(0));
+    drop(roots);
+    rekey_monitors(sh, marked);
+    add(&mut g.cleared, cleared);
+    let size_of = |h: &Heap, r: Ref| object_size(&sh.classes, h, r);
+    sh.heap.sweep(&size_of, sh.gc_config.stress);
+    // Every live young object goes to the old generation, if it can
+    // take them; else they stay, and the allocation that wanted the
+    // room fails.
+    if live_young <= sh.heap.old_contiguous() {
+        g.promoted += promote_all(sh, g, threads, x) as u64;
+    } else {
+        unmark_young(sh);
+    }
+    resize(sh);
+    g.full += 1;
+    let pending = g.pending;
+    if sh.gc_config.verify {
+        verify_heap(sh, "after a full collection", false);
+    }
+    log_gc(sh, g, "Full", cause, before, start);
+    if pending != 0 {
+        sh.threads.reference_pending();
+    }
+}
+
+/// The second half of a full collection: a young collection in which
+/// every live object is promoted. References were decided by the
+/// marking, so referents are ordinary fields here. Returns the bytes
+/// promoted.
+fn promote_all(
+    sh: &Shared,
+    g: &mut Gc,
+    threads: &mut Threads,
+    x: &mut Extra,
+) -> usize {
+    let slots = threads.slots();
+    let mut c = Copier::new(&sh.heap, &sh.classes, &mut g.layouts, 0);
+    c.discover = false;
+    threads.each(&slots, &mut |r| *r = c.evacuate(*r));
+    x.each(|r| *r = c.evacuate(*r));
+    c.statics();
+    let mut roots = Roots::lock(sh, &mut g.pending);
+    roots.each(&mut |r| *r = c.evacuate(*r));
+    c.cards();
+    c.drain();
+    let young = |h: &Heap, v: Ref| {
+        if h.is_young(v) {
+            h.forwardee(v)
+        } else {
+            Some(v)
+        }
+    };
+    roots.globals.update_weak(|r| young(c.heap, r).unwrap_or(0));
+    drop(roots);
+    rekey_monitors(sh, young);
+    c.heap.flip(sh.gc_config.stress);
+    c.promoted_bytes
+}
+
+/// The inflated monitors follow their objects (chapter 15); the
+/// monitors of objects that died go. `alive` gives an object's new
+/// address, None if it died.
+fn rekey_monitors(sh: &Shared, alive: impl Fn(&Heap, Ref) -> Option<Ref>) {
+    let mut table = sh.monitors.table.write().expect("monitors");
+    let old = std::mem::take(&mut *table);
+    for (o, m) in old {
+        if let Some(n) = alive(&sh.heap, o) {
+            table.insert(n, m);
+        }
+    }
+}
+
+/// A full collection that could not empty the young generation leaves
+/// its marks; they go, so that the next one starts clean.
+fn unmark_young(sh: &Shared) {
+    let size_of = |h: &Heap, r: Ref| object_size(&sh.classes, h, r);
+    let mut live = Vec::new();
+    sh.heap.walk_young(&size_of, |r, class, _| {
+        if class != FREE {
+            live.push(r)
+        }
+    });
+    for r in live {
+        let m = sh.heap.get::<u32>(r, object::MARK);
+        sh.heap.put::<u32>(r, object::MARK, m & !MARKED);
+    }
+}
+
+/// The SoftReference policy for this collection, and SoftReference's
+/// clock, which the JDK compares with each reference's timestamp
+/// (HotSpot's LRUMaxHeapPolicy and update_soft_ref_master_clock).
+fn soft_policy(sh: &Shared, clear_all: bool) -> SoftPolicy {
+    let now = now_ms();
+    let soft = "java/lang/ref/SoftReference";
+    let key = (crate::Loader::Boot, soft.to_string());
+    let Some(id) = sh.by_name.lock().expect("classes").get(&key).copied()
+    else {
+        return SoftPolicy::default();
+    };
+    let c = &sh.classes[id];
+    let block = c.statics.get();
+    let field = |name: &str| {
+        let mut k = Some(id);
+        while let Some(i) = k {
+            let class = &sh.classes[i];
+            if let Some(f) = class.fields.iter().find(|f| f.name == name) {
+                return Some(f.offset);
+            }
+            k = class.super_class;
+        }
+        None
+    };
+    let (Some(clock), Some(ts)) = (field("clock"), field("timestamp")) else {
+        return SoftPolicy::default();
+    };
+    if block != 0 {
+        sh.heap.put::<i64>(block, clock, now);
+    }
+    let free_mb = (sh.heap.size() - sh.heap.used()) >> 20;
+    let interval = free_mb as i64 * 1000;
+    sh.gc.lock().expect("gc").soft_interval = interval;
+    SoftPolicy {
+        clear_all,
+        now,
+        interval,
+        timestamp: ts,
+    }
+}
+
+/// After a full collection: grow the old generation if less than 40%
+/// of it is free, shrink it if more than 70% is, never below its share
+/// of -Xms or above -Xmx.
+fn resize(sh: &Shared) {
+    let h = &sh.heap;
+    let live = h.old_used();
+    let cap = h.old_capacity();
+    let low = live * 100 / (100 - MIN_FREE);
+    let high = live * 100 / (100 - MAX_FREE);
+    let least = sh.gc_config.initial.saturating_sub(h.old_start());
+    if cap < low {
+        h.set_old_capacity(low);
+    } else if cap > high {
+        h.set_old_capacity(high.max(least));
+    }
+}
+
+/// `-Xtrace:gc`'s line, HotSpot's -Xlog:gc line: heap used before and
+/// after and its capacity, in megabytes rounded down as gcTraceTime.cpp
+/// rounds them, and the pause.
+fn log_gc(
+    sh: &Shared,
+    g: &mut Gc,
+    kind: &str,
+    cause: &str,
+    before: usize,
+    s: Instant,
+) {
+    let pause = s.elapsed();
+    g.pauses.push(pause);
+    if sh.trace.gc {
+        const M: usize = 1 << 20;
+        eprintln!(
+            "[gc] GC({}) Pause {kind} ({cause}) {}M->{}M({}M) {:.3}ms",
+            g.count,
+            before / M,
+            sh.heap.used() / M,
+            sh.heap.capacity() / M,
+            pause.as_secs_f64() * 1000.0
+        );
+    }
+    g.count += 1;
+}
+
+/// `-Xgc:verify`: every reference in every object points to an object
+/// (or a block of statics), and, before a young collection, every old
+/// object with a reference into the young generation is on a dirty card.
+/// A failure is a bug in cortado: a missing write barrier, a root the
+/// collector did not update.
+fn verify_heap(sh: &Shared, when: &str, cards: bool) {
+    let classes = &sh.classes;
+    let size_of = |h: &Heap, r: Ref| object_size(classes, h, r);
+    let h = &sh.heap;
+    let mut young = std::collections::HashSet::new();
+    h.walk_young(&size_of, |r, class, _| {
+        if class != FREE {
+            young.insert(r);
+        }
+    });
+    let valid = |v: Ref| -> bool {
+        if v == 0 {
+            return true;
+        }
+        if h.is_young(v) {
+            return young.contains(&v);
+        }
+        if h.is_old_start(v) {
+            return h.get::<u32>(v, object::CLASS) != FREE;
+        }
+        // Unsafe's base of a class's static fields (chapter 11).
+        v >= 8
+            && h.is_old_start(v - 8)
+            && h.get::<u32>(v - 8, object::CLASS) == STATICS
+    };
+    let check = |r: Ref, old: bool| {
+        let c = h.get::<u32>(r, object::CLASS) as usize;
+        assert!(
+            c < classes.len(),
+            "verify ({when}): object {r} has class word {c:#x}"
+        );
+        for off in ref_fields(classes, h, r) {
+            let v = h.get::<u32>(r, off);
+            assert!(
+                valid(v),
+                "verify ({when}): {}@{r} +{off} holds {v}, no object",
+                classes[c].name
+            );
+            if cards && old && v != 0 && h.is_young(v) {
+                assert!(
+                    h.is_dirty(r),
+                    "verify ({when}): old {}@{r} +{off} holds young \
+                     {v} on a clean card",
+                    classes[c].name
+                );
+            }
+        }
+    };
+    h.walk_young(&size_of, |r, class, _| {
+        if class != FREE {
+            check(r, false);
+        }
+    });
+    h.walk(&size_of, |r, class, _| {
+        if class != FREE && class != STATICS {
+            check(r, true);
+        }
+    });
 }
 
 /// Slots Rust holds for a GC point, and which of them are references.
@@ -763,29 +890,46 @@ pub(crate) fn arg_refs(m: &Method) -> Vec<bool> {
     v
 }
 
-/// Every place outside the heap where the VM keeps a reference.
+/// Every place outside the heap and the threads where the VM keeps a
+/// reference, locked for the collection.
 struct Roots<'a> {
-    classes: &'a [Rc<Class>],
-    primitives: &'a mut Vec<(char, Ref)>,
-    interned: &'a mut HashMap<Box<[u16]>, Ref>,
-    resolved_names: &'a mut HashMap<i64, Ref>,
-    call_sites: &'a mut HashMap<(usize, usize), crate::invoke::Linked>,
-    singles: [&'a mut Ref; 3],
+    classes: &'a crate::class::ClassTable,
+    primitives: MutexGuard<'a, Vec<(char, Ref)>>,
+    interned: MutexGuard<'a, HashMap<Box<[u16]>, Ref>>,
+    resolved_names: MutexGuard<'a, HashMap<i64, Ref>>,
+    call_sites:
+        RwLockWriteGuard<'a, HashMap<(usize, usize), crate::invoke::Linked>>,
+    out_of_memory: &'a Cell<Ref>,
     /// The pending-Reference list's head.
     pending: &'a mut Ref,
-    modules: &'a mut crate::module::Modules,
-    jni: &'a mut crate::jni::Handles,
+    modules: MutexGuard<'a, crate::module::Modules>,
+    globals: MutexGuard<'a, crate::jni::Globals>,
+    threads: MutexGuard<'a, Vec<Option<Arc<crate::thread::ThreadEntry>>>>,
 }
 
-impl Roots<'_> {
+impl<'a> Roots<'a> {
+    fn lock(sh: &'a Shared, pending: &'a mut Ref) -> Roots<'a> {
+        Roots {
+            classes: &sh.classes,
+            primitives: sh.primitives.lock().expect("primitives"),
+            interned: sh.interned.lock().expect("interned"),
+            resolved_names: sh.resolved_names.lock().expect("names"),
+            call_sites: sh.call_sites.write().expect("call sites"),
+            out_of_memory: &sh.out_of_memory,
+            pending,
+            modules: sh.modules.lock().expect("modules"),
+            globals: sh.globals.lock().expect("JNI globals"),
+            threads: sh.threads.table.lock().expect("threads"),
+        }
+    }
+
     /// Calls `f` with each root, which it may rewrite: every class's
     /// Class object, the error its initialization left and the
     /// references its constant pool cache holds (String literals, method
     /// types, call site appendices); the primitive types' Class objects;
     /// the interned Strings; ResolvedMethodNames; linked call sites; the
-    /// main thread, its scoped value cache, the preallocated
-    /// OutOfMemoryError and the pending-Reference list; the module
-    /// graph's objects; and JNI's local and strong global handles.
+    /// preallocated OutOfMemoryError and the pending-Reference list; the
+    /// module graph's objects; and JNI's strong global handles.
     fn each(&mut self, f: &mut dyn FnMut(&mut Ref)) {
         let mut each = |r: &mut Ref| {
             if *r != 0 {
@@ -797,7 +941,7 @@ impl Roots<'_> {
             each(&mut v);
             c.set(v);
         };
-        for c in self.classes {
+        for c in self.classes.iter() {
             cell(&c.mirror);
             cell(&c.init_error);
             for e in c.cache.iter().filter_map(|e| e.get()) {
@@ -811,15 +955,18 @@ impl Roots<'_> {
         for l in self.call_sites.values() {
             cell(&l.appendix);
         }
+        cell(self.out_of_memory);
         self.primitives.iter_mut().for_each(|p| each(&mut p.1));
         self.interned.values_mut().for_each(&mut each);
         self.resolved_names.values_mut().for_each(&mut each);
-        for s in self.singles.iter_mut() {
-            each(s);
-        }
         each(self.pending);
         self.modules.each_ref(&mut each);
-        self.jni.each_root(&mut each);
+        self.globals.each_root(&mut each);
+        for e in self.threads.iter().flatten() {
+            let mut v = e.object.get();
+            each(&mut v);
+            e.object.set(v);
+        }
     }
 }
 
@@ -853,10 +1000,10 @@ type Found = (Ref, RefKind, usize, usize);
 
 /// What the collector knows about class `c` (made the first time).
 fn layout(
-    classes: &[Rc<Class>],
+    classes: &crate::class::ClassTable,
     layouts: &mut Layouts,
     c: ClassId,
-) -> Rc<Layout> {
+) -> Arc<Layout> {
     if let Some(Some(l)) = layouts.get(c) {
         return l.clone();
     }
@@ -902,7 +1049,7 @@ fn layout(
         }
         _ => None,
     };
-    let l = Rc::new(Layout {
+    let l = Arc::new(Layout {
         offsets: offsets.into(),
         reference,
     });
@@ -915,7 +1062,11 @@ fn layout(
 
 /// The offsets of every reference field of object `r` (a Reference's
 /// referent included), for -Xgc:verify.
-fn ref_fields(classes: &[Rc<Class>], h: &Heap, r: Ref) -> Vec<usize> {
+fn ref_fields(
+    classes: &crate::class::ClassTable,
+    h: &Heap,
+    r: Ref,
+) -> Vec<usize> {
     let c = h.get::<u32>(r, object::CLASS) as ClassId;
     let k = &classes[c];
     if let Some(a) = k.array {
@@ -943,8 +1094,8 @@ fn ref_fields(classes: &[Rc<Class>], h: &Heap, r: Ref) -> Vec<usize> {
 /// The young collection's state: Cheney's copying algorithm, with the
 /// to-space as its queue and a list of the objects it promoted.
 struct Copier<'a> {
-    heap: &'a mut Heap,
-    classes: &'a [Rc<Class>],
+    heap: &'a Heap,
+    classes: &'a crate::class::ClassTable,
     layouts: &'a mut Layouts,
     tenuring: u32,
     /// Notice References (a full collection's second half does not).
@@ -961,8 +1112,8 @@ struct Copier<'a> {
 
 impl<'a> Copier<'a> {
     fn new(
-        heap: &'a mut Heap,
-        classes: &'a [Rc<Class>],
+        heap: &'a Heap,
+        classes: &'a crate::class::ClassTable,
         layouts: &'a mut Layouts,
         tenuring: u32,
     ) -> Copier<'a> {
@@ -1029,12 +1180,15 @@ impl<'a> Copier<'a> {
     /// guarantee (young_is_safe) means there is some; if fragmentation
     /// leaves no chunk that fits, the survivor space takes it.
     fn promote(&mut self, size: usize) -> Ref {
-        let h = &mut *self.heap;
-        let old = h
-            .alloc(size)
-            .or_else(|| if h.grow(size) { h.alloc(size) } else { None });
+        let h = self.heap;
+        let old = h.alloc_promoted(size).or_else(|| {
+            if h.grow(size) {
+                h.alloc_promoted(size)
+            } else {
+                None
+            }
+        });
         if let Some(r) = old {
-            h.count -= 1; // a copy, not an allocation
             return r;
         }
         h.alloc_to(size)
@@ -1045,7 +1199,7 @@ impl<'a> Copier<'a> {
     /// Statics live in the old generation and are scanned at every
     /// collection, so stores into them need no card.
     fn statics(&mut self) {
-        for c in self.classes {
+        for c in self.classes.iter() {
             let block = c.statics.get();
             if block == 0 {
                 continue;
@@ -1148,9 +1302,9 @@ impl<'a> Copier<'a> {
     /// Cheney's scan: the objects copied to the survivor space, in
     /// order, and the promoted ones, until nothing new is copied.
     fn drain(&mut self) {
-        let mut scan = self.heap.to.start;
+        let mut scan = self.heap.to().start;
         loop {
-            while scan < self.heap.to.top {
+            while scan < self.heap.to().top() {
                 let r = scan as Ref;
                 scan += object_size(self.classes, self.heap, r);
                 self.scan(r);
@@ -1169,7 +1323,7 @@ impl<'a> Copier<'a> {
 /// `discovered` field (a Reference noted twice is cleared once).
 /// Returns the list's new head and how many of each kind were cleared.
 fn process(
-    heap: &mut Heap,
+    heap: &Heap,
     found: &[Found],
     alive: impl Fn(&Heap, Ref) -> Option<Ref>,
     mut head: Ref,
@@ -1224,8 +1378,8 @@ fn marked(h: &Heap, v: Ref) -> Option<Ref> {
 /// The full collection's state: chapter 13's marking, over both
 /// generations.
 struct Marker<'a> {
-    heap: &'a mut Heap,
-    classes: &'a [Rc<Class>],
+    heap: &'a Heap,
+    classes: &'a crate::class::ClassTable,
     layouts: &'a mut Layouts,
     work: Vec<Ref>,
     discovered: Vec<Found>,
@@ -1260,7 +1414,7 @@ impl Marker<'_> {
     }
 
     fn statics(&mut self) {
-        for c in self.classes {
+        for c in self.classes.iter() {
             let block = c.statics.get();
             if block == 0 {
                 continue;
@@ -1344,7 +1498,7 @@ fn tenuring_threshold(ages: &[usize; 16], survivor: usize) -> u32 {
 /// The size in the heap of the object at `r`: its class's instance size,
 /// or an array's header and elements, rounded to 8 as `alloc` rounds.
 pub(crate) fn object_size(
-    classes: &[Rc<crate::class::Class>],
+    classes: &crate::class::ClassTable,
     h: &Heap,
     r: Ref,
 ) -> usize {

@@ -5,11 +5,10 @@
 //! the thread's frames and a nested run of the interpreter runs it,
 //! as chapter 8 runs an initializer.
 use crate::abort::Abort;
-use crate::class::{ClassId, Loader, Method};
+use crate::class::{ClassId, Loader, MethodRef};
 use crate::heap::Ref;
 use crate::interp::{Frame, MAX_FRAMES, Thread};
 use crate::runtime::Vm;
-use std::rc::Rc;
 
 /// Rust calls running inside each other (initializers, constructors of
 /// exceptions, natives that call back): each is a Rust call of the
@@ -24,7 +23,7 @@ impl Vm {
     pub(crate) fn call_java(
         &mut self,
         t: &mut Thread,
-        m: Rc<Method>,
+        m: MethodRef,
         args: &[u64],
     ) -> Result<u64, Abort> {
         if self.trace.call {
@@ -36,7 +35,7 @@ impl Vm {
             );
         }
         if m.is_native() {
-            return self.call_native(&m, t, args);
+            return self.call_native(m, t, args);
         }
         let lp = t.frames.last().map_or(0, |f| f.sp);
         let top = lp + m.max_locals + m.max_stack;
@@ -49,14 +48,26 @@ impl Vm {
         }
         t.stack[lp..lp + args.len()].copy_from_slice(args);
         let base = t.frames.len();
-        let class = self.classes[m.class].clone();
+        let class = self.classes[m.class];
+        let sync = m.is_synchronized();
+        let is_static = m.is_static();
         t.frames.push(Frame {
             pc: 0,
             lp,
             sp: lp + m.max_locals,
             method: m,
             class,
+            monitor: 0,
         });
+        if sync {
+            let o = if is_static {
+                self.mirror(m.class)?
+            } else {
+                args[0] as Ref
+            };
+            t.frames.last_mut().expect("frame").monitor = o;
+            self.monitor_enter(t, o);
+        }
         self.nesting += 1;
         let r = self.run(t, base);
         self.nesting -= 1;
@@ -120,7 +131,7 @@ impl Vm {
         id: ClassId,
         name: &str,
         desc: &str,
-    ) -> Result<Rc<Method>, Abort> {
+    ) -> Result<MethodRef, Abort> {
         let found = if name == "<init>" {
             self.classes[id].method(name, desc).cloned()
         } else {

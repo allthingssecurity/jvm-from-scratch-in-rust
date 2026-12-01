@@ -6,17 +6,94 @@ use crate::abort::Abort;
 use crate::heap::Ref;
 use crate::natives::{self, Native};
 use crate::object::{self, Kind};
+use crate::sync::Cell;
 use classfile::access;
 use classfile::attribute::{Handler, LineNumber, LocalVariable};
 use classfile::descriptor;
 use classfile::{Attribute, ClassFile, Constant, ConstantPool, Member};
 use jimage::Image;
-use std::cell::{Cell, OnceCell};
 use std::path::PathBuf;
-use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::OnceLock;
 
 /// The index of a class in the VM's class table.
 pub type ClassId = usize;
+
+/// A class or a method, as everything in the VM refers to it. cortado
+/// unloads no class, so once made, classes and their methods live as
+/// long as the process: a `&'static` reference, which threads share
+/// without counting (chapter 15; until chapter 14 they were `Rc`s, and
+/// an `Arc`'s atomic count on every call made calls half again as
+/// slow).
+pub type ClassRef = &'static Class;
+pub type MethodRef = &'static Method;
+
+/// Whether `a` and `b` are the same method, not two equal ones.
+pub fn same_method(a: &Method, b: &Method) -> bool {
+    std::ptr::eq(a, b)
+}
+
+/// The most classes a VM holds (Spring Boot loads about 7,000).
+const MAX_CLASSES: usize = 1 << 17;
+
+/// The class table (chapter 15): every thread reads it on nearly every
+/// instruction, so reading takes no lock. A class, once in, is there for
+/// good (cortado unloads nothing), so the table is an array of slots
+/// that are each written once, and a count; new classes are added by the
+/// thread holding the loader lock (loader.rs).
+pub struct ClassTable {
+    slots: Box<[OnceLock<ClassRef>]>,
+    len: std::sync::atomic::AtomicUsize,
+}
+
+#[allow(clippy::len_without_is_empty)]
+impl ClassTable {
+    pub fn new() -> ClassTable {
+        ClassTable {
+            slots: (0..MAX_CLASSES).map(|_| OnceLock::new()).collect(),
+            len: Default::default(),
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.len.load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    /// Adds class `c`, whose id must be the next index.
+    pub fn push(&self, c: ClassRef) {
+        let id = c.id;
+        assert_eq!(id, self.len(), "a class out of turn");
+        if self.slots[id].set(c).is_err() {
+            panic!("cortado: class table slot {id} taken twice");
+        }
+        self.len.store(id + 1, std::sync::atomic::Ordering::Release);
+    }
+
+    pub fn get(&self, id: ClassId) -> Option<&ClassRef> {
+        self.slots.get(id)?.get()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &ClassRef> {
+        (0..self.len()).filter_map(|i| self.slots[i].get())
+    }
+}
+
+impl Default for ClassTable {
+    fn default() -> ClassTable {
+        ClassTable::new()
+    }
+}
+
+impl std::ops::Index<ClassId> for ClassTable {
+    type Output = ClassRef;
+    #[inline(always)]
+    fn index(&self, id: ClassId) -> &ClassRef {
+        match self.slots[id].get() {
+            Some(c) => c,
+            None => panic!("cortado: no class {id}"),
+        }
+    }
+}
 
 /// The class loaders cortado has (JVMS 5.3). A class is named by its
 /// name and its defining loader together: the boot loader's
@@ -130,11 +207,18 @@ pub enum State {
     Erroneous,
 }
 
-impl State {
-    /// Whether an instruction that needs the class initialized may go
-    /// ahead: it is, or this thread is initializing it (JVMS 5.5 step 3).
-    pub fn usable(self) -> bool {
-        matches!(self, State::Initialized | State::BeingInitialized)
+impl crate::sync::Word for State {
+    fn to_word(self) -> u64 {
+        self as u64
+    }
+    fn from_word(w: u64) -> State {
+        match w {
+            0 => State::Loaded,
+            1 => State::Linked,
+            2 => State::BeingInitialized,
+            3 => State::Initialized,
+            _ => State::Erroneous,
+        }
     }
 }
 
@@ -152,18 +236,18 @@ pub struct Class {
     /// Every superinterface, direct or not, each once: for a class, its
     /// superclass's first. Each interface comes after its own supers.
     pub all_interfaces: Vec<ClassId>,
-    pub methods: Vec<Rc<Method>>,
+    pub methods: Vec<MethodRef>,
     /// The method invokevirtual selects for each vtable index; a
     /// subclass keeps its superclass's entries at the same indexes.
     /// Linking fills it in.
-    pub(crate) vtable: OnceCell<Vec<Rc<Method>>>,
+    pub(crate) vtable: OnceLock<Vec<MethodRef>>,
     /// For each interface the class implements, the method invokeinterface
     /// selects for each of that interface's methods. Linking fills it in.
-    pub(crate) itable: OnceCell<Vec<Itable>>,
+    pub(crate) itable: OnceLock<Vec<Itable>>,
     /// Its nest host (JVMS 5.4.4), found the first time access control
     /// needs it, and why it is its own host if the NestHost attribute
     /// named another class that did not accept it.
-    pub(crate) nest_host: OnceCell<(ClassId, Option<String>)>,
+    pub(crate) nest_host: OnceLock<(ClassId, Option<String>)>,
     /// The fields this class declares, with their offsets: instance
     /// fields in each object, static fields in the block at `statics`.
     pub fields: Vec<Field>,
@@ -189,14 +273,17 @@ pub struct Class {
     /// that every later NoClassDefFoundError gives as its cause, as
     /// HotSpot's initialization error table does (0 for none).
     pub(crate) init_error: Cell<Ref>,
+    /// The thread initializing it, as its index plus one (JVMS 5.5's
+    /// "being initialized by thread T"); 0 when none is.
+    pub(crate) init_thread: Cell<usize>,
     /// Resolved constant pool entries, indexed like the pool and filled
     /// the first time an instruction uses an entry (JVMS 5.4.3: once
     /// resolution succeeds, the same entry always resolves the same way).
     /// HotSpot keeps the same thing in its ConstantPoolCache.
-    pub(crate) cache: Box<[OnceCell<Entry>]>,
+    pub(crate) cache: Box<[OnceLock<Entry>]>,
     /// The name of its module (chapter 12): the module that has its
     /// package in its loader's package table, None for an unnamed one.
-    pub module: Option<Rc<str>>,
+    pub module: Option<Arc<str>>,
 }
 
 /// A field as declared in its class, placed.
@@ -233,7 +320,7 @@ pub struct Array {
 /// `Class::itable_methods`.
 pub struct Itable {
     pub interface: ClassId,
-    pub methods: Vec<Rc<Method>>,
+    pub methods: Vec<MethodRef>,
 }
 
 /// What a constant pool entry resolved to.
@@ -241,13 +328,13 @@ pub struct Itable {
 pub(crate) enum Entry {
     /// A method called directly: invokestatic, invokespecial, and
     /// invokevirtual or invokeinterface of a private method.
-    Method(Rc<Method>),
+    Method(MethodRef),
     /// invokevirtual: the resolved method and its vtable index.
-    Virtual(Rc<Method>, usize),
+    Virtual(MethodRef, usize),
     /// invokeinterface: the resolved method, the interface the
     /// instruction names, and the method's index in its own interface's
     /// part of an itable (None for a private method, called directly).
-    Interface(Rc<Method>, ClassId, Option<usize>),
+    Interface(MethodRef, ClassId, Option<usize>),
     Class(ClassId),
     Field(FieldRef),
     /// What `ldc` pushes for a String or Class constant: the interned
@@ -268,6 +355,9 @@ pub(crate) struct FieldRef {
     pub offset: usize,
     pub kind: Kind,
     pub is_static: bool,
+    /// ACC_VOLATILE (chapter 15): read and written with the ordering the
+    /// Java memory model asks for (JLS 17.4).
+    pub volatile: bool,
 }
 
 /// A method, ready to run.
@@ -275,7 +365,7 @@ pub struct Method {
     pub class: ClassId,
     /// Its class's defining loader.
     pub loader: Loader,
-    pub class_name: Rc<str>,
+    pub class_name: Arc<str>,
     pub name: String,
     pub descriptor: String,
     pub access: u16,
@@ -296,7 +386,7 @@ pub struct Method {
     pub(crate) jni: Cell<usize>,
     /// Which slots hold references at each pc, for the collector
     /// (chapter 13), computed the first time a collection needs them.
-    pub(crate) ref_maps: OnceCell<crate::gc::RefMaps>,
+    pub(crate) ref_maps: OnceLock<crate::gc::RefMaps>,
     /// Its exception table (JVMS 4.7.3): which handler catches what.
     pub handlers: Box<[Handler]>,
     /// Its LineNumberTable (JVMS 4.7.12), for stack traces.
@@ -353,8 +443,42 @@ impl Intrinsic {
 }
 
 impl Method {
+    /// A copy, for a hidden class's methods, which take its new name.
+    fn duplicate(&self) -> Method {
+        Method {
+            class: self.class,
+            loader: self.loader,
+            class_name: self.class_name.clone(),
+            name: self.name.clone(),
+            descriptor: self.descriptor.clone(),
+            access: self.access,
+            max_stack: self.max_stack,
+            max_locals: self.max_locals,
+            code: self.code.clone(),
+            arg_slots: self.arg_slots,
+            ret_slots: self.ret_slots,
+            native: self.native,
+            native_used: self.native_used.clone(),
+            jni: self.jni.clone(),
+            ref_maps: OnceLock::new(),
+            handlers: self.handlers.clone(),
+            lines: self.lines.clone(),
+            locals: self.locals.clone(),
+            conflict: self.conflict.clone(),
+            intrinsic: self.intrinsic,
+            hidden: self.hidden,
+            caller_sensitive: self.caller_sensitive,
+        }
+    }
+
     pub fn is_static(&self) -> bool {
         self.access & access::STATIC != 0
+    }
+
+    /// ACC_SYNCHRONIZED: the method locks its receiver or class (JVMS
+    /// 2.11.10).
+    pub fn is_synchronized(&self) -> bool {
+        self.access & 0x0020 != 0
     }
 
     pub fn is_native(&self) -> bool {
@@ -401,7 +525,7 @@ impl Method {
             native: None,
             native_used: Cell::new(false),
             jni: Cell::new(0),
-            ref_maps: OnceCell::new(),
+            ref_maps: OnceLock::new(),
             handlers: Box::default(),
             lines: Box::default(),
             locals: Box::default(),
@@ -442,7 +566,7 @@ impl Method {
             native: None,
             native_used: Cell::new(false),
             jni: Cell::new(0),
-            ref_maps: OnceCell::new(),
+            ref_maps: OnceLock::new(),
             handlers: Box::default(),
             lines: Box::default(),
             locals: Box::default(),
@@ -513,11 +637,14 @@ impl Class {
     ) -> Result<Class, Abort> {
         let (super_class, interfaces, all_interfaces) = supers;
         let name = file.name().to_string();
-        let class_name: Rc<str> = name.as_str().into();
+        let class_name: Arc<str> = name.as_str().into();
         let methods = file
             .methods
             .iter()
-            .map(|m| method(&file, id, loader, &class_name, m).map(Rc::new))
+            .map(|m| {
+                method(&file, id, loader, &class_name, m)
+                    .map(|m| &*Box::leak(Box::new(m)))
+            })
             .collect::<Result<_, _>>()?;
         let extra = if loader == Loader::Boot {
             injected(&name)
@@ -525,7 +652,7 @@ impl Class {
             &[]
         };
         let (fields, fields_end, static_size) = fields(&file, extra, super_end);
-        let cache = (0..file.pool.count()).map(|_| OnceCell::new()).collect();
+        let cache = (0..file.pool.count()).map(|_| OnceLock::new()).collect();
         Ok(Class {
             id,
             name,
@@ -535,9 +662,9 @@ impl Class {
             interfaces,
             all_interfaces,
             methods,
-            vtable: OnceCell::new(),
-            itable: OnceCell::new(),
-            nest_host: OnceCell::new(),
+            vtable: OnceLock::new(),
+            itable: OnceLock::new(),
+            nest_host: OnceLock::new(),
             fields,
             fields_end,
             instance_size: fields_end.next_multiple_of(8),
@@ -548,6 +675,7 @@ impl Class {
             mirror: Cell::new(0),
             hidden: None,
             init_error: Cell::new(0),
+            init_thread: Cell::new(0),
             cache,
             module: (loader == Loader::Boot).then(|| "java.base".into()),
         })
@@ -559,14 +687,14 @@ impl Class {
     /// frames in stack traces.
     pub fn into_hidden(mut self, name: String) -> Class {
         let original = std::mem::replace(&mut self.name, name);
-        let class_name: Rc<str> = self.name.as_str().into();
+        let class_name: Arc<str> = self.name.as_str().into();
         self.methods = std::mem::take(&mut self.methods)
             .into_iter()
             .map(|m| {
-                let mut m = Rc::try_unwrap(m).ok().expect("a new method");
+                let mut m = m.duplicate();
                 m.class_name = class_name.clone();
                 m.hidden = true;
-                Rc::new(m)
+                &*Box::leak(Box::new(m))
             })
             .collect();
         self.hidden = Some(original);
@@ -584,9 +712,9 @@ impl Class {
         object: &Class,
         interfaces: Vec<ClassId>,
     ) -> Class {
-        let vtable = OnceCell::new();
+        let vtable = OnceLock::new();
         let _ = vtable.set(object.vtable().to_vec());
-        let itable = OnceCell::new();
+        let itable = OnceLock::new();
         let _ = itable.set(Vec::new());
         Class {
             id,
@@ -599,7 +727,7 @@ impl Class {
             methods: Vec::new(),
             vtable,
             itable,
-            nest_host: OnceCell::new(),
+            nest_host: OnceLock::new(),
             fields: Vec::new(),
             fields_end: object::HEADER,
             instance_size: 0,
@@ -610,6 +738,7 @@ impl Class {
             mirror: Cell::new(0),
             hidden: None,
             init_error: Cell::new(0),
+            init_thread: Cell::new(0),
             cache: Box::default(),
             module: Some("java.base".into()),
         }
@@ -622,7 +751,7 @@ impl Class {
     }
 
     /// Its vtable; empty until it is linked.
-    pub fn vtable(&self) -> &[Rc<Method>] {
+    pub fn vtable(&self) -> &[MethodRef] {
         self.vtable.get().map_or(&[], |v| v)
     }
 
@@ -677,7 +806,7 @@ impl Class {
     /// The methods an interface puts in an itable: its instance methods,
     /// abstract or default, but not private ones, which are called
     /// directly. A method's position here is its itable index.
-    pub fn itable_methods(&self) -> impl Iterator<Item = &Rc<Method>> {
+    pub fn itable_methods(&self) -> impl Iterator<Item = &MethodRef> {
         self.methods.iter().filter(|m| m.is_virtual())
     }
 
@@ -701,7 +830,7 @@ impl Class {
     }
 
     /// The method this class declares with this name and descriptor.
-    pub fn method(&self, name: &str, desc: &str) -> Option<&Rc<Method>> {
+    pub fn method(&self, name: &str, desc: &str) -> Option<&MethodRef> {
         self.methods
             .iter()
             .find(|m| m.name == name && m.descriptor == desc)
@@ -875,7 +1004,7 @@ fn method(
     file: &ClassFile,
     class: ClassId,
     loader: Loader,
-    class_name: &Rc<str>,
+    class_name: &Arc<str>,
     m: &Member,
 ) -> Result<Method, Abort> {
     let name = file.pool.utf8(m.name).unwrap_or("").to_string();
@@ -932,7 +1061,7 @@ fn method(
         native,
         native_used: Cell::new(false),
         jni: Cell::new(0),
-        ref_maps: OnceCell::new(),
+        ref_maps: OnceLock::new(),
         handlers: code.map_or(Box::default(), |c| c.handlers.clone().into()),
         lines: lines.unwrap_or_default(),
         locals: locals.unwrap_or_default(),

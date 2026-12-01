@@ -14,7 +14,7 @@
 //! ClassVerifier (verifier.cpp at jdk-21+35), so that a VerifyError says
 //! the same on both JVMs.
 use crate::abort::Abort;
-use crate::class::{Class, ClassId, Loader, Method};
+use crate::class::{Class, ClassId, ClassRef, Loader, MethodRef, same_method};
 use crate::gc::Slots;
 use crate::op;
 use crate::runtime::Vm;
@@ -25,7 +25,6 @@ use classfile::stackmap::{self as sm, FrameKind};
 use classfile::{ClassFile, Constant, Member, access};
 use std::collections::HashMap;
 use std::fmt::Write;
-use std::rc::Rc;
 
 /// Why checking a method stopped: a verification failure, or something
 /// else Java can see (a class that assignability needed did not load).
@@ -62,7 +61,7 @@ fn titled(e: Stop, message: String) -> Stop {
 
 /// The method being checked.
 struct Cx<'a> {
-    class: &'a Rc<Class>,
+    class: &'a ClassRef,
     pool: &'a classfile::ConstantPool,
     name: &'a str,
     code: &'a Code,
@@ -112,7 +111,7 @@ impl Vm {
     /// failure is a VerifyError (or a ClassFormatError, for an exception
     /// table that points between instructions), with HotSpot's message.
     pub(crate) fn verify(&mut self, id: ClassId) -> Result<(), Abort> {
-        let c = self.classes[id].clone();
+        let c = self.classes[id];
         // A hidden class names itself by a name no loader knows.
         self.verifying_hidden = c.hidden.clone().map(|n| (n, id));
         let r = self.verify_class(&c);
@@ -126,11 +125,11 @@ impl Vm {
     /// None if the method does not type-check that way.
     pub(crate) fn compute_ref_maps(
         &mut self,
-        m: &Rc<Method>,
+        m: &MethodRef,
     ) -> Option<HashMap<usize, Slots>> {
-        let c = self.classes[m.class].clone();
+        let c = self.classes[m.class];
         let file = c.file.as_ref()?;
-        let i = c.methods.iter().position(|x| Rc::ptr_eq(x, m))?;
+        let i = c.methods.iter().position(|x| same_method(x, m))?;
         let member = &file.methods[i];
         let code = member.attributes.iter().find_map(|a| match a {
             Attribute::Code(c) => Some(c),
@@ -161,7 +160,7 @@ impl Vm {
         self.load_with(loader, name)
     }
 
-    fn verify_class(&mut self, c: &Rc<Class>) -> Result<(), Abort> {
+    fn verify_class(&mut self, c: &ClassRef) -> Result<(), Abort> {
         let Some(file) = c.file.as_ref() else {
             return Ok(());
         };
@@ -202,7 +201,7 @@ impl Vm {
 
     fn verify_method(
         &mut self,
-        c: &Rc<Class>,
+        c: &ClassRef,
         file: &ClassFile,
         m: &Member,
         code: &Code,
@@ -340,7 +339,7 @@ impl Vm {
     /// catch type a Throwable. Returns the range the handlers cover.
     fn handler_table(
         &mut self,
-        c: &Rc<Class>,
+        c: &ClassRef,
         pool: &classfile::ConstantPool,
         code: &Code,
         starts: &[bool],

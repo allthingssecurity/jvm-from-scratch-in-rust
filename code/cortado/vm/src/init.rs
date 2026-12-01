@@ -1,4 +1,5 @@
-//! Initialization (JVMS 5.5): the twelve steps, for a VM with one thread.
+//! Initialization (JVMS 5.5): the twelve steps, with the waiting of
+//! steps 1 and 2 since chapter 15.
 //!
 //! An initializer runs inside the instruction that needed it, as a nested
 //! call of the interpreter on the same thread's frames, the way HotSpot's
@@ -6,7 +7,7 @@
 //! the procedure is one Rust function, and an exception thrown out of an
 //! initializer comes back to it as a value.
 use crate::abort::{Abort, Kind};
-use crate::class::{Class, ClassId, State};
+use crate::class::{Class, ClassId, ClassRef, State};
 use crate::heap::Ref;
 use crate::interp::Thread;
 use crate::object;
@@ -22,23 +23,39 @@ impl Vm {
     ) -> Result<(), Abort> {
         // "Prior to initialization, a class or interface must be linked."
         self.link(id)?;
-        let c = self.classes[id].clone();
-        // Steps 1 and 2 take C's initialization lock and wait while
-        // another thread initializes C. With one thread there is no one
-        // to wait for; chapter 15 adds both.
-        match c.state.get() {
-            // Step 3: this thread is initializing C already, so this is a
-            // recursive request. Step 4: C is initialized.
-            State::BeingInitialized | State::Initialized => return Ok(()),
-            // Step 5.
-            State::Erroneous => {
-                return Err(self.could_not_initialize(t, &c));
+        let c = self.classes[id];
+        let me = self.index + 1;
+        let shared = self.shared.clone();
+        // Step 1: C's initialization lock (one lock for all classes in
+        // cortado; HotSpot has one per class, its init_monitor).
+        let mut lock = shared.init_lock.lock().expect("init lock");
+        loop {
+            match c.state.get() {
+                // Step 2: another thread is initializing C: wait until it
+                // is done (a safe thread, safepoint.rs), then look again.
+                State::BeingInitialized if c.init_thread.get() != me => {
+                    lock = self.blocking(t, || {
+                        shared.init_cond.wait(lock).expect("init lock")
+                    });
+                }
+                // Step 3: this thread is initializing C already, so this
+                // is a recursive request. Step 4: C is initialized.
+                State::BeingInitialized | State::Initialized => {
+                    return Ok(());
+                }
+                // Step 5.
+                State::Erroneous => {
+                    drop(lock);
+                    return Err(self.could_not_initialize(t, c));
+                }
+                State::Loaded | State::Linked => break,
             }
-            State::Loaded | State::Linked => {}
         }
         // Step 6.
+        c.init_thread.set(me);
         c.state.set(State::BeingInitialized);
-        self.set_constants(&c)?;
+        drop(lock);
+        self.set_constants(c)?;
         // Step 7: the superclass, then the superinterfaces that declare
         // a non-abstract, non-static method.
         if !c.is_interface() {
@@ -48,7 +65,7 @@ impl Vm {
             }
             for s in supers {
                 if let Err(e) = self.initialize(t, s) {
-                    self.failed(t, &c, &e);
+                    self.failed(t, c, &e);
                     return Err(e);
                 }
             }
@@ -57,17 +74,20 @@ impl Vm {
         // javac's `<clinit>` sets $assertionsDisabled by calling
         // Class.desiredAssertionStatus().
         // Step 9.
-        let e = match self.run_initializer(t, &c) {
+        let e = match self.run_initializer(t, c) {
             // Step 10.
             Ok(()) => {
+                let _lock = shared.init_lock.lock().expect("init lock");
                 c.state.set(State::Initialized);
+                c.init_thread.set(0);
+                shared.init_cond.notify_all();
                 return Ok(());
             }
             Err(e) => e,
         };
         // Steps 11 and 12. What is kept for later is the exception itself,
         // as in HotSpot (InstanceKlass::initialize_impl).
-        self.failed(t, &c, &e);
+        self.failed(t, c, &e);
         let e = match e.kind {
             Kind::Thrown(ex) if !self.is_error(ex) => {
                 match self.wrap_in_initializer_error(t, ex) {
@@ -94,20 +114,37 @@ impl Vm {
         }
     }
 
+    /// Whether an instruction that needs class `id` initialized may go
+    /// ahead: it is, or this thread is initializing it (JVMS 5.5 step 3).
+    #[inline]
+    pub(crate) fn class_usable(&self, id: ClassId) -> bool {
+        let c = &self.classes[id];
+        match c.state.get() {
+            State::Initialized => true,
+            State::BeingInitialized => c.init_thread.get() == self.index + 1,
+            _ => false,
+        }
+    }
+
     /// Step 9: run `<clinit>`, if C has one, on top of the thread's
     /// frames, until it returns or throws.
     fn run_initializer(
         &mut self,
         t: &mut Thread,
-        c: &std::rc::Rc<Class>,
+        c: ClassRef,
     ) -> Result<(), Abort> {
         let m = c.method("<clinit>", "()V").cloned();
-        self.inits += 1;
+        let n = self
+            .inits
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if self.trace.init {
             let none = if m.is_none() { "(no method)" } else { "" };
+            let who = match self.thread_object {
+                0 => "main".to_string(),
+                t => self.thread_name(t),
+            };
             eprintln!(
-                "[class,init] {} Initializing '{}'{none} by thread \"main\"",
-                self.inits - 1,
+                "[class,init] {n} Initializing '{}'{none} by thread \"{who}\"",
                 c.name
             );
         }
@@ -119,7 +156,13 @@ impl Vm {
     /// HotSpot, cortado keeps an ExceptionInInitializerError that
     /// describes why, for the NoClassDefFoundError of every later use.
     fn failed(&mut self, t: &mut Thread, c: &Class, e: &Abort) {
-        c.state.set(State::Erroneous);
+        {
+            let shared = self.shared.clone();
+            let _lock = shared.init_lock.lock().expect("init lock");
+            c.state.set(State::Erroneous);
+            c.init_thread.set(0);
+            shared.init_cond.notify_all();
+        }
         if let Kind::Thrown(ex) = e.kind {
             let r = self.initialization_error(t, ex).unwrap_or(0);
             c.init_error.set(r);
@@ -169,7 +212,7 @@ impl Vm {
                 }
             };
             let statics = class.statics.get();
-            object::store(&mut self.heap, statics, f.offset, f.kind, v);
+            object::store(&self.heap, statics, f.offset, f.kind, v);
         }
         Ok(())
     }

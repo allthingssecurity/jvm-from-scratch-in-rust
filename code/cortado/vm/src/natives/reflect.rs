@@ -133,8 +133,8 @@ fn constant_pool(class: &str, name: &str) -> Option<Native> {
             let c = vm.pool_class(r(a[1]))?;
             let n = vm.classes[c].pool().class_name(a[2] as u16);
             let n = n.ok_or_else(wrong_type)?.to_string();
-            let k = vm.classes[c].clone();
-            let id = vm.load_from(&k, &n)?;
+            let k = vm.classes[c];
+            let id = vm.load_from(k, &n)?;
             Ok(reference(vm.mirror(id)?))
         },
         _ => return None,

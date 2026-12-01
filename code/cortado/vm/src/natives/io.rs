@@ -47,7 +47,7 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
             let n = if fd == 0 {
                 std::io::stdin().read(&mut buf)
             } else {
-                vm.file(fd)?.read(&mut buf)
+                (&*vm.file(fd)?).read(&mut buf)
             }
             .map_err(io_error)?;
             if n == 0 && len > 0 {
@@ -88,13 +88,16 @@ fn files(class: &str, name: &str) -> Option<Native> {
                 return Err(Abort::exception(e, format!("{path} ({why})")));
             };
             let fd = std::os::fd::AsRawFd::as_raw_fd(&file);
-            vm.files.insert(fd, file);
+            vm.files
+                .lock()
+                .unwrap()
+                .insert(fd, std::sync::Arc::new(file));
             vm.set_fd(r(a[0]), fd);
             Ok(0)
         },
         (FIS, "read0") => |vm, _, a| {
             let mut b = [0u8];
-            let n = vm.file(vm.fd_of(r(a[0])))?.read(&mut b);
+            let n = (&*vm.file(vm.fd_of(r(a[0])))?).read(&mut b);
             Ok(int(if n.map_err(io_error)? == 0 {
                 -1
             } else {
@@ -103,6 +106,7 @@ fn files(class: &str, name: &str) -> Option<Native> {
         },
         (FIS, "available0") => |vm, _, a| {
             let f = vm.file(vm.fd_of(r(a[0])))?;
+            let mut f = &*f;
             let len = f.metadata().map_err(io_error)?.len();
             let pos = f.stream_position().map_err(io_error)?;
             Ok(int(len.saturating_sub(pos).min(i32::MAX as u64) as i32))
@@ -113,10 +117,12 @@ fn files(class: &str, name: &str) -> Option<Native> {
         },
         (FIS, "position0") => |vm, _, a| {
             let f = vm.file(vm.fd_of(r(a[0])))?;
+            let mut f = &*f;
             f.stream_position().map_err(io_error)
         },
         (FIS, "skip0") => |vm, _, a| {
             let f = vm.file(vm.fd_of(r(a[0])))?;
+            let mut f = &*f;
             let from = f.stream_position().map_err(io_error)?;
             let to = f
                 .seek(std::io::SeekFrom::Current(a[1] as i64))
@@ -127,13 +133,13 @@ fn files(class: &str, name: &str) -> Option<Native> {
             let at = vm.off("java/io/FileDescriptor", "fd");
             let fd = vm.heap.get::<i32>(r(a[0]), at);
             if fd > 2 {
-                vm.files.remove(&fd); // dropping the File closes it
+                vm.files.lock().unwrap().remove(&fd); // dropping the File closes it
             }
             vm.heap.put::<i32>(r(a[0]), at, -1);
             Ok(0)
         },
         ("java/io/FileCleanable", "cleanupClose0") => |vm, _, a| {
-            vm.files.remove(&(a[0] as i32));
+            vm.files.lock().unwrap().remove(&(a[0] as i32));
             Ok(0)
         },
         // canonicalize_md.c: the real path of the longest part that
@@ -227,8 +233,11 @@ fn canonical(p: &str) -> String {
 
 impl Vm {
     /// The open file behind descriptor `fd`.
-    fn file(&mut self, fd: i32) -> Result<&mut std::fs::File, Abort> {
-        self.files.get_mut(&fd).ok_or_else(|| {
+    fn file(
+        &mut self,
+        fd: i32,
+    ) -> Result<std::sync::Arc<std::fs::File>, Abort> {
+        self.files.lock().unwrap().get(&fd).cloned().ok_or_else(|| {
             Abort::exception("java.io.IOException", "Stream Closed")
         })
     }

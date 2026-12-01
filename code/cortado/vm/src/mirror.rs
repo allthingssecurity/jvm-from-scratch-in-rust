@@ -38,7 +38,6 @@ impl Vm {
         // "no class", as a null Klass* does for a primitive type.
         let klass = self.off(CLASS, "klass");
         self.heap.put::<i64>(r, klass, id as i64 + 1);
-        self.classes[id].mirror.set(r);
         self.set_mirror_module(r, id);
         if let Some(a) = self.classes[id].array {
             let component = match a.component {
@@ -48,7 +47,12 @@ impl Vm {
             let at = self.off(CLASS, "componentType");
             self.heap.put_ref(r, at, component);
         }
-        Ok(r)
+        // Chapter 15: published when complete, and only once; a thread
+        // that made one too late uses the first.
+        match self.classes[id].mirror.compare_exchange(0, r) {
+            Ok(_) => Ok(r),
+            Err(first) => Ok(first),
+        }
     }
 
     /// An object of class Class, not yet tied to anything.
@@ -63,13 +67,21 @@ impl Vm {
         &mut self,
         letter: char,
     ) -> Result<Ref, Abort> {
-        if let Some(&(_, r)) = self.primitives.iter().find(|p| p.0 == letter) {
+        let find =
+            |p: &[(char, Ref)]| p.iter().find(|p| p.0 == letter).map(|p| p.1);
+        if let Some(r) = find(&self.primitives.lock().unwrap()) {
             return Ok(r);
         }
         let r = self.new_mirror()?;
         let at = self.off(CLASS, "module");
-        self.heap.put_ref(r, at, self.modules.java_base);
-        self.primitives.push((letter, r));
+        let java_base = self.mods().java_base;
+        self.heap.put_ref(r, at, java_base);
+        // Another thread may have made it meanwhile: the first counts.
+        let mut p = self.primitives.lock().unwrap();
+        if let Some(r) = find(&p) {
+            return Ok(r);
+        }
+        p.push((letter, r));
         Ok(r)
     }
 
@@ -81,7 +93,8 @@ impl Vm {
 
     /// The descriptor letter of a primitive type's Class object.
     pub(crate) fn primitive_of(&self, m: Ref) -> Option<char> {
-        self.primitives.iter().find(|p| p.1 == m).map(|p| p.0)
+        let p = self.primitives.lock().unwrap();
+        p.iter().find(|p| p.1 == m).map(|p| p.0)
     }
 
     /// Class.getName's text: `java.lang.String`, `[I`, `int`.

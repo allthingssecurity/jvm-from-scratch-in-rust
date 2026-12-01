@@ -16,11 +16,11 @@ use vm::{
 
 const USAGE: &str = "usage: cortado [-cp DIR[:DIR...]] [-Dname=value] \
                      [--patch-module java.base=DIR[:DIR...]] [-XmsSIZE] [-XmxSIZE] [-Xgc:stress|verify|stress,verify] \
-                     [-Xverify:none|remote|all] [-Xjni:jdk] \
+                     [-Xverify:none|remote|all] [-Xjni:jdk] [-Xjmm:release] \
                      [-Xtrace:WHAT[,WHAT...]] CLASS [ARGS...] | \
                      -Xload:FILE\n\
                      WHAT: class+load class+init call layout heap vtable \
-                     nest exceptions natives startuptime threads indy module gc";
+                     nest exceptions natives startuptime threads indy module gc safepoint";
 
 /// Where cortado finds the JDK, as `java` does from its own path:
 /// $JAVA_HOME, else Ubuntu's OpenJDK 21.
@@ -115,6 +115,9 @@ fn main() -> ExitCode {
                     None => return usage(),
                 }
             }
+            // Chapter 15's experiment: volatile stores without a fence.
+            Some("-Xjmm:release") => vm::WEAK_VOLATILE
+                .store(true, std::sync::atomic::Ordering::Relaxed),
             // Chapter 12's experiment: bind the java.base natives cortado
             // has no Rust for to the JDK's own libraries (libzip...).
             Some("-Xjni:jdk") => jdk_libraries = true,
@@ -139,8 +142,8 @@ fn main() -> ExitCode {
         image: Some(image),
     };
     let mut vm = Vm::new(boot, ClassPath::parse(&class_path), trace, heap);
-    vm.verify = verify;
-    vm.jdk_libraries = jdk_libraries;
+    vm.set_verify(verify);
+    vm.set_jdk_libraries(jdk_libraries);
     let initial = initial.unwrap_or(DEFAULT_INITIAL.min(heap));
     vm.set_heap(initial, stress, verify_heap);
     let (class, args) = match run {

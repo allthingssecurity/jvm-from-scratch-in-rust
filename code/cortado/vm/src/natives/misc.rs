@@ -54,9 +54,8 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
             | "logLambdaFormInvoker",
             _,
         ) => nothing,
-        // Terminator.setup asks for HUP, INT and TERM handlers. cortado
-        // installs none (signals are a later chapter's) and reports the
-        // default action as the old handler, as HotSpot would.
+        // Terminator.setup asks for HUP, INT and TERM handlers; since
+        // chapter 15 cortado installs them (signals.rs).
         ("jdk/internal/misc/Signal", "findSignal0", _) => |vm, _, a| {
             let n = match vm.string(r(a[0])).as_str() {
                 "HUP" => 1,
@@ -67,7 +66,13 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
             };
             Ok(super::int(n))
         },
-        ("jdk/internal/misc/Signal", "handle0", _) => |_, _, _| Ok(0),
+        ("jdk/internal/misc/Signal", "handle0", _) => {
+            |_, _, a| Ok(crate::signals::handle(a[0] as i32, a[1] as i64) as u64)
+        }
+        ("jdk/internal/misc/Signal", "raise0", _) => |_, _, a| {
+            crate::signals::raise(a[0] as i32);
+            Ok(0)
+        },
         ("jdk/internal/misc/ScopedMemoryAccess", "registerNatives", _) => {
             nothing
         }

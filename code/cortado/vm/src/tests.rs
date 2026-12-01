@@ -259,7 +259,7 @@ fn vm_of(classes: &[&Asm], test: &str) -> Vm {
     let mut vm = Vm::new(boot, cp, Trace::default(), 1 << 20);
     // These classes are assembled by hand, without stack maps: only the
     // verifier's own tests, below, verify them.
-    vm.verify = Verify::parse("none").unwrap();
+    vm.set_verify(Verify::parse("none").unwrap());
     vm
 }
 
@@ -670,7 +670,7 @@ fn the_class_path_cannot_replace_a_boot_class() {
 /// verifier on.
 fn verify_error(a: &Asm, test: &str, desc: &str) -> String {
     let mut vm = a.vm(test);
-    vm.verify = Verify::default();
+    vm.set_verify(Verify::default());
     match vm.call("T", "f", desc, &[0]) {
         Err(Abort {
             kind: Kind::Exception("java.lang.VerifyError", msg),
@@ -685,7 +685,7 @@ fn the_verifier_accepts_good_code() {
     let mut a = Asm::new();
     a.static_method("f", "()I", 2, 0, &[0x10, 7, 0x05, 0x64, 0x06, 0x68, 0xac]);
     let mut vm = a.vm("verified");
-    vm.verify = Verify::default();
+    vm.set_verify(Verify::default());
     assert_eq!(int(vm.call("T", "f", "()I", &[])), 15);
 }
 
@@ -762,16 +762,15 @@ fn an_intrinsic_takes_the_slots_of_its_call_site() {
     let mh = "java/lang/invoke/MethodHandle";
     let mut vm = vm_of(&[&Asm::class(0x21, mh, "java/lang/Object", &[])], "mh");
     let id = vm.load(mh).unwrap();
-    let c = vm.class(id).clone();
+    let c = vm.class(id);
     assert!(!vm.is_signature_polymorphic(id, "invokeBasic"));
     // invokeBasic(MethodHandle, int, long) returns Object: this, 1, 2.
     let d = "(IJ)Ljava/lang/Object;";
-    let basic = Method::intrinsic(&c, Intrinsic::InvokeBasic, "invokeBasic", d);
+    let basic = Method::intrinsic(c, Intrinsic::InvokeBasic, "invokeBasic", d);
     assert_eq!((basic.arg_slots, basic.ret_slots), (4, 1));
     // linkToStatic(int, MemberName): static, so no `this`.
     let d = "(ILjava/lang/invoke/MemberName;)V";
-    let link =
-        Method::intrinsic(&c, Intrinsic::LinkToStatic, "linkToStatic", d);
+    let link = Method::intrinsic(c, Intrinsic::LinkToStatic, "linkToStatic", d);
     assert_eq!((link.arg_slots, link.ret_slots), (2, 0));
     assert!(link.is_static() && link.hidden);
     assert_eq!(

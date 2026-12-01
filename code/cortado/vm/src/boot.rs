@@ -217,12 +217,17 @@ impl Vm {
         let msg = self.new_string("Java heap space")?;
         let at = self.off("java/lang/Throwable", "detailMessage");
         self.heap.put_ref(r, at, msg);
-        self.out_of_memory = r;
+        self.out_of_memory.set(r);
         self.call_static(t, "java/lang/System", "initPhase1", "()V", &[])?;
         for e in EXCEPTIONS {
             self.init(t, e)?;
         }
         self.phase("Initialize java.lang classes", start);
+        // Chapter 15: the Signal Dispatcher, in the system thread group
+        // (os::initialize_jdk_signal_support, threads.cpp:667).
+        let system =
+            self.heap.get::<u32>(main_group, self.off(GROUP, "parent"));
+        self.start_signal_dispatcher(t, system)?;
         // initialize_jsr292_core_classes, after the compilers in HotSpot.
         let start = Instant::now();
         for c in JSR292 {
@@ -263,7 +268,7 @@ impl Vm {
         let id = self.known(class);
         let (block, off, kind) =
             self.static_field(id, name).expect("a static field");
-        crate::object::store(&mut self.heap, block, off, kind, v);
+        crate::object::store(&self.heap, block, off, kind, v);
     }
 
     /// create_initial_thread_group: the "system" group, made with
@@ -285,7 +290,9 @@ impl Vm {
         let id = self.known(THREAD);
         let me = self.new_object(id)?;
         // eetop is the VM's pointer to its thread; isAlive() tests it.
-        self.heap.put::<i64>(me, self.off(THREAD, "eetop"), 1);
+        // Since chapter 15 it is the thread's index in the thread table
+        // plus one (thread.rs).
+        self.register_main(me);
         self.thread_object = me;
         let name = self.new_string("main")?;
         let desc = "(Ljava/lang/ThreadGroup;Ljava/lang/String;)V";
@@ -341,6 +348,9 @@ impl Vm {
         }
         let me = self.thread_object;
         let _ = self.call_virtual(t, me, "exit", "()V", &[]);
+        // Chapter 15: main is no longer alive, and the JVM waits for the
+        // other non-daemon threads before it shuts down (DestroyJavaVM).
+        self.end_main(t);
         let _ =
             self.call_static(t, "java/lang/Shutdown", "shutdown", "()V", &[]);
         Ok(if thrown.is_some() { 1 } else { 0 })
@@ -379,11 +389,12 @@ impl Vm {
         })?;
         // Chapter 13: GC points collect in main's Java code and what it
         // calls, not before (the boot and the launcher's Rust hold
-        // references the collector cannot see) and not after.
-        self.gc.enabled = true;
-        let r = self.call_java(t, m, &[u64::from(array)]).map(|_| ());
-        self.gc.enabled = false;
-        r
+        // references the collector cannot see). Chapter 15: and after,
+        // since other threads may still run; what Rust holds from here on
+        // it passes to Java, or reads again.
+        self.gc_enabled
+            .store(true, std::sync::atomic::Ordering::Release);
+        self.call_java(t, m, &[u64::from(array)]).map(|_| ())
     }
 }
 

@@ -6,7 +6,9 @@
 //! stack, and those slots become the first locals of the callee.
 use crate::abort::Abort;
 use crate::arith;
-use crate::class::{Class, ClassId, Entry, FieldRef, Loader, Method, State};
+use crate::class::{
+    Class, ClassId, ClassRef, Entry, FieldRef, Loader, Method, MethodRef, State,
+};
 use crate::gc;
 use crate::heap::Ref;
 use crate::object::{self, Kind};
@@ -14,7 +16,7 @@ use crate::op;
 use crate::runtime::Vm;
 use classfile::Constant;
 use classfile::bytecode::mnemonic;
-use std::rc::Rc;
+use std::sync::atomic::Ordering::Relaxed;
 
 /// Slots in a thread's stack: 2^20 slots, 8 MB.
 pub const STACK_SLOTS: usize = 1 << 20;
@@ -26,8 +28,8 @@ pub const MAX_FRAMES: usize = 1 << 20;
 
 /// One activation of a method.
 pub(crate) struct Frame {
-    pub method: Rc<Method>,
-    pub class: Rc<Class>,
+    pub method: MethodRef,
+    pub class: ClassRef,
     /// The instruction this frame is at: 0 when it starts, the invoke
     /// while it waits for a callee.
     pub pc: usize,
@@ -35,12 +37,21 @@ pub(crate) struct Frame {
     pub lp: usize,
     /// The first free slot of its operand stack.
     pub sp: usize,
+    /// The object a synchronized method locked when it was entered, which
+    /// its return or its exception unlocks (chapter 15); 0 if none. The
+    /// collector keeps it up to date.
+    pub monitor: Ref,
 }
 
 /// A Java thread: its slots and the frames over them, innermost last.
 pub struct Thread {
     pub(crate) stack: Vec<u64>,
     pub(crate) frames: Vec<Frame>,
+    /// Slots Rust holds at a GC point (a native's arguments, copied out
+    /// of the frame), and which hold references: roots the collector
+    /// rewrites, whichever thread collects (chapter 15).
+    pub(crate) extra: Vec<u64>,
+    pub(crate) extra_refs: Vec<bool>,
 }
 
 impl Thread {
@@ -48,6 +59,8 @@ impl Thread {
         Thread {
             stack: vec![0; slots],
             frames: Vec::new(),
+            extra: Vec::new(),
+            extra_refs: Vec::new(),
         }
     }
 }
@@ -59,6 +72,10 @@ enum Pending {
     /// A collection, at an allocating instruction that wants this many
     /// bytes (chapters 13 and 14).
     Gc(usize),
+    /// monitorenter of an object another thread holds, or a synchronized
+    /// method's lock (chapter 15): may block, so it waits outside the
+    /// instruction, with the frames written back.
+    Enter(Ref),
 }
 
 /// The running frame's registers: the stack, the operand stack pointer
@@ -179,6 +196,14 @@ impl Vm {
         // so they happen here, outside the instruction.
         let mut pending: Option<Pending> = None;
         'frames: loop {
+            if let Some(Pending::Enter(o)) = pending {
+                pending = None;
+                self.monitor_enter(t, o);
+                continue 'frames;
+            }
+            // A safepoint poll (chapter 15): every frame is written back,
+            // and no Rust variable here holds a reference.
+            self.poll(t);
             if let Some(p) = pending.take() {
                 // Initializers and linking run Java code from Rust, where
                 // no GC point may collect (gc.rs): a GC point before
@@ -198,6 +223,7 @@ impl Vm {
                         self.collect(t, &mut [], &[], gc::ALLOCATION, bytes);
                         Ok(())
                     }
+                    Pending::Enter(_) => unreachable!("handled above"),
                 };
                 if let Err(e) = done {
                     self.throw(t, e, base)?;
@@ -205,8 +231,8 @@ impl Vm {
                 continue 'frames;
             }
             let f = t.frames.last().expect("a frame to run");
-            let m = f.method.clone();
-            let cls = f.class.clone();
+            let m = f.method;
+            let cls = f.class;
             let code: &[u8] = &m.code;
             let mut pc = f.pc;
             let mut r = Regs {
@@ -244,6 +270,14 @@ impl Vm {
                 ($v:expr, $n:expr) => {{
                     let v = $v;
                     let done = t.frames.pop().expect("frame");
+                    if done.monitor != 0 {
+                        // JVMS 2.11.10: a synchronized method's return
+                        // unlocks its monitor.
+                        if let Err(e) = self.monitor_exit(done.monitor) {
+                            t.frames.push(done);
+                            fail!(e);
+                        }
+                    }
                     if t.frames.len() == base {
                         return Ok(v);
                     }
@@ -259,7 +293,7 @@ impl Vm {
             // instruction is `$len` bytes long.
             macro_rules! invoke {
                 ($callee:expr, $len:expr) => {{
-                    let mut callee: Rc<Method> = $callee;
+                    let mut callee: MethodRef = $callee;
                     // A method handle intrinsic is not a method to run: it
                     // names, from its arguments, the method to run (and
                     // drops a trailing MemberName). invoke.rs.
@@ -337,13 +371,30 @@ impl Vm {
                     }
                     t.frames.last_mut().expect("frame").pc = pc;
                     let class = self.classes[callee.class].clone();
+                    let sync = callee.is_synchronized();
                     t.frames.push(Frame {
                         pc: 0,
                         lp: base,
                         sp: base + callee.max_locals,
                         method: callee,
                         class,
+                        monitor: 0,
                     });
+                    // JVMS 2.11.10: a synchronized method locks its
+                    // receiver, or its class's Class object, first.
+                    if sync {
+                        let f = t.frames.last().expect("frame");
+                        let o = if f.method.is_static() {
+                            let c = f.method.class;
+                            check!(self.mirror(c))
+                        } else {
+                            r.s[base] as Ref
+                        };
+                        t.frames.last_mut().expect("frame").monitor = o;
+                        if !self.try_enter(o) {
+                            pending = Some(Pending::Enter(o));
+                        }
+                    }
                     continue 'frames;
                 }};
             }
@@ -353,7 +404,7 @@ impl Vm {
             // or this thread is initializing it (step 3).
             macro_rules! init {
                 ($id:expr) => {
-                    if !self.classes[$id].state.get().usable() {
+                    if !self.class_usable($id) {
                         let f = t.frames.last_mut().expect("frame");
                         f.pc = pc;
                         f.sp = r.sp;
@@ -397,6 +448,20 @@ impl Vm {
                 ($id:expr) => {
                     self.classes[$id].state.get() == State::Initialized
                 };
+            }
+            // A branch to `to`; a backward one is a safepoint poll
+            // (chapter 15), with the frame written back at the target.
+            macro_rules! jump {
+                ($to:expr) => {{
+                    let to = $to;
+                    if to < pc && self.safepoint.requested.load(Relaxed) {
+                        let f = t.frames.last_mut().expect("frame");
+                        f.pc = to;
+                        f.sp = r.sp;
+                        continue 'frames;
+                    }
+                    pc = to;
+                }};
             }
             loop {
                 let opcode = code[pc];
@@ -471,7 +536,7 @@ impl Vm {
                                         }
                                         _ => {
                                             let id = check!(
-                                                self.resolve_class(&cls, index)
+                                                self.resolve_class(cls, index)
                                             );
                                             check!(self.mirror(id))
                                         }
@@ -872,12 +937,12 @@ impl Vm {
                     }
 
                     // Branches.
-                    op::IFEQ => pc = branch(code, pc, r.pop_i() == 0),
-                    op::IFNE => pc = branch(code, pc, r.pop_i() != 0),
-                    op::IFLT => pc = branch(code, pc, r.pop_i() < 0),
-                    op::IFGE => pc = branch(code, pc, r.pop_i() >= 0),
-                    op::IFGT => pc = branch(code, pc, r.pop_i() > 0),
-                    op::IFLE => pc = branch(code, pc, r.pop_i() <= 0),
+                    op::IFEQ => jump!(branch(code, pc, r.pop_i() == 0)),
+                    op::IFNE => jump!(branch(code, pc, r.pop_i() != 0)),
+                    op::IFLT => jump!(branch(code, pc, r.pop_i() < 0)),
+                    op::IFGE => jump!(branch(code, pc, r.pop_i() >= 0)),
+                    op::IFGT => jump!(branch(code, pc, r.pop_i() > 0)),
+                    op::IFLE => jump!(branch(code, pc, r.pop_i() <= 0)),
                     op::IF_ICMPEQ..=op::IF_ICMPLE => {
                         let (b, a) = (r.pop_i(), r.pop_i());
                         let taken = match opcode {
@@ -888,22 +953,22 @@ impl Vm {
                             op::IF_ICMPGT => a > b,
                             _ => a <= b,
                         };
-                        pc = branch(code, pc, taken);
+                        jump!(branch(code, pc, taken));
                     }
                     op::IF_ACMPEQ | op::IF_ACMPNE => {
                         let (b, a) = (r.pop(), r.pop());
-                        pc = branch(
+                        jump!(branch(
                             code,
                             pc,
                             (a == b) == (opcode == op::IF_ACMPEQ),
-                        );
+                        ));
                     }
-                    op::IFNULL => pc = branch(code, pc, r.pop() == 0),
-                    op::IFNONNULL => pc = branch(code, pc, r.pop() != 0),
-                    op::GOTO => pc = branch(code, pc, true),
+                    op::IFNULL => jump!(branch(code, pc, r.pop() == 0)),
+                    op::IFNONNULL => jump!(branch(code, pc, r.pop() != 0)),
+                    op::GOTO => jump!(branch(code, pc, true)),
                     op::GOTO_W => {
                         let off = i4(code, pc + 1) as isize;
-                        pc = pc.wrapping_add_signed(off);
+                        jump!(pc.wrapping_add_signed(off));
                     }
                     // The switches' operands start at the next multiple of
                     // 4 from the start of the code (JVMS 6.5).
@@ -917,7 +982,7 @@ impl Vm {
                             let i = key.wrapping_sub(low) as u32 as usize;
                             i4(code, at + 12 + 4 * i)
                         };
-                        pc = pc.wrapping_add_signed(off as isize);
+                        jump!(pc.wrapping_add_signed(off as isize));
                     }
                     // JVMS 6.5: the pairs are sorted by key, so we can
                     // search them by halves.
@@ -938,7 +1003,7 @@ impl Vm {
                                 hi = mid;
                             }
                         }
-                        pc = pc.wrapping_add_signed(off as isize);
+                        jump!(pc.wrapping_add_signed(off as isize));
                     }
 
                     op::IRETURN | op::FRETURN | op::ARETURN => ret!(r.pop(), 1),
@@ -949,14 +1014,13 @@ impl Vm {
                         let index = u2(code, pc + 1);
                         let slot = &cls.cache[usize::from(index)];
                         let callee = match slot.get() {
-                            Some(Entry::Method(m)) => m.clone(),
+                            Some(Entry::Method(m)) => *m,
                             // Cached only once its class is initialized.
                             _ => {
-                                let m =
-                                    check!(self.resolve_static(&cls, index));
+                                let m = check!(self.resolve_static(cls, index));
                                 init!(m.class);
                                 if settled!(m.class) {
-                                    let _ = slot.set(Entry::Method(m.clone()));
+                                    let _ = slot.set(Entry::Method(m));
                                 }
                                 m
                             }
@@ -974,11 +1038,11 @@ impl Vm {
                             // JDK links the call (JVMS 6.5 invokevirtual,
                             // signature polymorphic methods).
                             let generic = opcode == op::INVOKEVIRTUAL
-                                && check!(self.is_generic_invoker(&cls, index));
+                                && check!(self.is_generic_invoker(cls, index));
                             if generic {
                                 link!();
                             }
-                            check!(self.resolve_virtual(&cls, index, opcode));
+                            check!(self.resolve_virtual(cls, index, opcode));
                         }
                         let entry = slot.get().expect("resolved");
                         if let Entry::Linked(l) = entry {
@@ -996,7 +1060,7 @@ impl Vm {
                         };
                         let this = r.s[r.sp - mr.arg_slots] as Ref;
                         if this == 0 {
-                            fail!(null_pointer(&cls, &m, pc));
+                            fail!(null_pointer(cls, m, pc));
                         }
                         let rc = self.heap.get::<u32>(this, object::CLASS);
                         let rc = &self.classes[rc as ClassId];
@@ -1016,7 +1080,7 @@ impl Vm {
                                     (Some(_), None) if ok => mr,
                                     _ => fail!(not_implemented(
                                         rc,
-                                        &self.classes[*named]
+                                        self.classes[*named]
                                     )),
                                 }
                             }
@@ -1025,7 +1089,7 @@ impl Vm {
                         if let Some(e) = self.not_callable(callee, mr, rc.id) {
                             fail!(e);
                         }
-                        let callee = callee.clone();
+                        let callee = *callee;
                         let len = invoke_len(opcode);
                         invoke!(callee, len)
                     }
@@ -1035,18 +1099,17 @@ impl Vm {
                         let index = u2(code, pc + 1);
                         let callee = match cls.cache[usize::from(index)].get() {
                             Some(e) => e.clone(),
-                            None => check!(self.resolve_special(&cls, index)),
+                            None => check!(self.resolve_special(cls, index)),
                         };
                         let Entry::Method(callee) = callee else {
                             unreachable!("invokespecial resolves to a method")
                         };
                         let this = r.s[r.sp - callee.arg_slots] as Ref;
                         if this == 0 {
-                            fail!(null_pointer(&cls, &m, pc));
+                            fail!(null_pointer(cls, m, pc));
                         }
                         let rc = self.heap.get::<u32>(this, object::CLASS);
-                        let e =
-                            self.not_callable(&callee, &callee, rc as usize);
+                        let e = self.not_callable(callee, callee, rc as usize);
                         if let Some(e) = e {
                             fail!(e);
                         }
@@ -1058,11 +1121,11 @@ impl Vm {
                     // method; then a call of the invoker the JDK chose,
                     // with the appendix after the arguments.
                     op::INVOKEDYNAMIC => {
-                        let key = (Rc::as_ptr(&m) as usize, pc);
-                        let Some(l) = self.call_sites.get(&key) else {
-                            link!()
-                        };
-                        let l = l.clone();
+                        let key =
+                            (std::ptr::from_ref::<Method>(m) as usize, pc);
+                        let found =
+                            self.call_sites.read().unwrap().get(&key).cloned();
+                        let Some(l) = found else { link!() };
                         r.push(u64::from(l.appendix.get()));
                         invoke!(l.invoker, 5)
                     }
@@ -1072,7 +1135,7 @@ impl Vm {
                         let index = u2(code, pc + 1);
                         let id = match cls.cache[usize::from(index)].get() {
                             Some(Entry::Class(id)) => *id,
-                            _ => check!(self.resolve_class(&cls, index)),
+                            _ => check!(self.resolve_class(cls, index)),
                         };
                         init!(id);
                         gc!(self.classes[id].instance_size);
@@ -1091,7 +1154,7 @@ impl Vm {
                             }
                             _ => {
                                 let f = check!(
-                                    self.resolve_field(&cls, index, is_static)
+                                    self.resolve_field(cls, index, is_static)
                                 );
                                 if is_static {
                                     init!(f.class);
@@ -1109,10 +1172,15 @@ impl Vm {
                             r.pop() as Ref
                         };
                         if base == 0 {
-                            fail!(null_pointer(&cls, &m, pc));
+                            fail!(null_pointer(cls, m, pc));
                         }
-                        let v =
-                            object::load(&self.heap, base, f.offset, f.kind);
+                        let v = if f.volatile {
+                            object::load_volatile(
+                                &self.heap, base, f.offset, f.kind,
+                            )
+                        } else {
+                            object::load(&self.heap, base, f.offset, f.kind)
+                        };
                         if f.kind.slots() == 2 {
                             r.push2(v);
                         } else {
@@ -1133,7 +1201,7 @@ impl Vm {
                             }
                             _ => {
                                 let f = check!(
-                                    self.resolve_field(&cls, index, is_static)
+                                    self.resolve_field(cls, index, is_static)
                                 );
                                 if is_static {
                                     init!(f.class);
@@ -1156,15 +1224,17 @@ impl Vm {
                             r.pop() as Ref
                         };
                         if base == 0 {
-                            fail!(null_pointer(&cls, &m, pc));
+                            fail!(null_pointer(cls, m, pc));
                         }
-                        object::store(
-                            &mut self.heap,
-                            base,
-                            f.offset,
-                            f.kind,
-                            v,
-                        );
+                        if f.volatile {
+                            object::store_volatile(
+                                &self.heap, base, f.offset, f.kind, v,
+                            );
+                        } else {
+                            object::store(
+                                &self.heap, base, f.offset, f.kind, v,
+                            );
+                        }
                         pc += 3;
                     }
 
@@ -1173,18 +1243,34 @@ impl Vm {
                     op::ATHROW => {
                         let ex = r.pop() as Ref;
                         if ex == 0 {
-                            fail!(null_pointer(&cls, &m, pc));
+                            fail!(null_pointer(cls, m, pc));
                         }
                         fail!(Abort::thrown(ex));
                     }
-                    // JVMS 6.5 monitorenter and monitorexit. With one
-                    // thread every lock is free: what is left is the null
-                    // check. Chapter 15 adds the locks, and the
-                    // IllegalMonitorStateException of an unbalanced exit.
-                    op::MONITORENTER | op::MONITOREXIT => {
-                        if r.pop() == 0 {
-                            fail!(null_pointer(&cls, &m, pc));
+                    // JVMS 6.5 monitorenter and monitorexit (monitor.rs): a
+                    // thin lock in the fast path; an object another
+                    // thread holds waits outside the instruction, at
+                    // the next pc, with the object off the stack.
+                    op::MONITORENTER => {
+                        let o = r.pop() as Ref;
+                        if o == 0 {
+                            fail!(null_pointer(cls, m, pc));
                         }
+                        pc += 1;
+                        if !self.try_enter(o) {
+                            let f = t.frames.last_mut().expect("frame");
+                            f.pc = pc;
+                            f.sp = r.sp;
+                            pending = Some(Pending::Enter(o));
+                            continue 'frames;
+                        }
+                    }
+                    op::MONITOREXIT => {
+                        let o = r.pop() as Ref;
+                        if o == 0 {
+                            fail!(null_pointer(cls, m, pc));
+                        }
+                        check!(self.monitor_exit(o));
                         pc += 1;
                     }
                     // JVMS 6.5 checkcast and instanceof: null passes the
@@ -1200,7 +1286,7 @@ impl Vm {
                             pc += 3;
                             continue;
                         }
-                        let t = check!(self.resolve_type(&cls, index));
+                        let t = check!(self.resolve_type(cls, index));
                         let v = r.pop() as Ref;
                         let ok = v != 0 && {
                             let s = self.heap.get::<u32>(v, object::CLASS);
@@ -1254,7 +1340,7 @@ impl Vm {
                         let dims = usize::from(code[pc + 3]);
                         let id = match cls.cache[usize::from(index)].get() {
                             Some(Entry::Class(id)) => *id,
-                            _ => check!(self.resolve_class(&cls, index)),
+                            _ => check!(self.resolve_class(cls, index)),
                         };
                         gc!(0);
                         let mut counts = vec![0; dims];
@@ -1268,7 +1354,7 @@ impl Vm {
                     op::ARRAYLENGTH => {
                         let a = r.pop() as Ref;
                         if a == 0 {
-                            fail!(null_pointer(&cls, &m, pc));
+                            fail!(null_pointer(cls, m, pc));
                         }
                         let n = self.heap.get::<i32>(a, object::LENGTH);
                         r.push_i(n);
@@ -1278,7 +1364,7 @@ impl Vm {
                         let i = r.pop_i();
                         let a = r.pop() as Ref;
                         if a == 0 {
-                            fail!(null_pointer(&cls, &m, pc));
+                            fail!(null_pointer(cls, m, pc));
                         }
                         let kind = self.element_kind(a, opcode, true);
                         let off = check!(self.element(a, i, kind));
@@ -1298,14 +1384,14 @@ impl Vm {
                         let i = r.pop_i();
                         let a = r.pop() as Ref;
                         if a == 0 {
-                            fail!(null_pointer(&cls, &m, pc));
+                            fail!(null_pointer(cls, m, pc));
                         }
                         let kind = self.element_kind(a, opcode, false);
                         let off = check!(self.element(a, i, kind));
                         if opcode == op::AASTORE {
                             check!(self.store_check(a, v as Ref));
                         }
-                        object::store(&mut self.heap, a, off, kind, v);
+                        object::store(&self.heap, a, off, kind, v);
                         pc += 1;
                     }
 
@@ -1464,16 +1550,17 @@ impl Vm {
     /// where the instruction looks for it, and it runs again.
     fn link_here(&mut self, t: &mut Thread) -> Result<(), Abort> {
         let f = t.frames.last().expect("a frame");
-        let (m, cls, pc) = (f.method.clone(), f.class.clone(), f.pc);
+        let (m, cls, pc) = (f.method, f.class, f.pc);
         // JVMS 5.4.3: once linking failed, every later attempt fails with
         // the same error; HotSpot keeps its class, message and cause
         // (SystemDictionary::add_resolution_error) and throws a new one.
         let key = match m.code[pc] {
-            op::INVOKEDYNAMIC => (Rc::as_ptr(&m) as usize, pc),
+            op::INVOKEDYNAMIC => (std::ptr::from_ref::<Method>(m) as usize, pc),
             op::LDC => (cls.id, usize::from(m.code[pc + 1])),
             _ => (cls.id, usize::from(u2(&m.code, pc + 1))),
         };
-        if let Some(e) = self.resolution_errors.get(&key).cloned() {
+        let known = self.resolution_errors.lock().unwrap().get(&key).cloned();
+        if let Some(e) = known {
             return Err(self.resolution_error(t, &e));
         }
         let r = self.link_instruction(t, &m, &cls, pc);
@@ -1483,7 +1570,7 @@ impl Vm {
         }) = &r
             && let Some(e) = self.linkage_error(*ex)
         {
-            self.resolution_errors.insert(key, e);
+            self.resolution_errors.lock().unwrap().insert(key, e);
         }
         r
     }
@@ -1491,16 +1578,19 @@ impl Vm {
     fn link_instruction(
         &mut self,
         t: &mut Thread,
-        m: &Rc<Method>,
-        cls: &Rc<Class>,
+        m: &MethodRef,
+        cls: &ClassRef,
         pc: usize,
     ) -> Result<(), Abort> {
         let code = &m.code;
-        let (m, cls) = (m.clone(), cls.clone());
+        let (m, cls) = (*m, *cls);
         match code[pc] {
             op::INVOKEDYNAMIC => {
                 let l = self.link_call_site(t, &cls, u2(code, pc + 1))?;
-                self.call_sites.insert((Rc::as_ptr(&m) as usize, pc), l);
+                // JVMS 5.4.3.6: if threads race to link one call site,
+                // the first result is the one every thread uses.
+                let key = (std::ptr::from_ref::<Method>(m) as usize, pc);
+                self.call_sites.write().unwrap().entry(key).or_insert(l);
             }
             op::INVOKEVIRTUAL => {
                 let index = u2(code, pc + 1);
@@ -1568,12 +1658,14 @@ impl Vm {
             return Err(Abort::exception(e, format!("'{}'", m.java_name())));
         };
         if !m.native_used.replace(true) {
-            self.natives_called += 1;
+            let n = 1 + self
+                .natives_called
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if self.trace.natives {
                 let c = m.class_name.replace('/', ".");
                 eprintln!(
                     "[natives] {} {c}.{}{} (Rust)",
-                    self.natives_called, m.name, m.descriptor
+                    n, m.name, m.descriptor
                 );
             }
         }
@@ -1587,19 +1679,20 @@ impl Vm {
     fn throw_from_native(
         &mut self,
         t: &mut Thread,
-        m: &Rc<Method>,
+        m: &MethodRef,
         e: Abort,
         base: usize,
     ) -> Result<(), Abort> {
         if matches!(e.kind, crate::abort::Kind::Exception(..)) {
             let sp = t.frames.last().map_or(0, |f| f.sp);
-            let class = self.classes[m.class].clone();
+            let class = self.classes[m.class];
             t.frames.push(Frame {
                 pc: 0,
                 lp: sp,
                 sp,
-                method: m.clone(),
+                method: m,
                 class,
+                monitor: 0,
             });
         }
         let n = t.frames.len();

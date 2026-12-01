@@ -28,21 +28,27 @@ mod loader;
 mod memory;
 mod mirror;
 mod module;
+mod monitor;
 mod natives;
 mod npe;
 mod object;
 mod op;
 mod reflect;
 mod runtime;
+mod safepoint;
+mod signals;
 mod string;
+mod sync;
+mod thread;
 mod verify;
 mod vtype;
 
 pub use abort::{Abort, Kind};
 pub use class::{BootPath, Class, ClassId, ClassPath, Loader, Method};
 pub use gc::DEFAULT_INITIAL;
+pub use heap::WEAK_VOLATILE;
 pub use interp::Thread;
-pub use runtime::{DEFAULT_HEAP, Props, Trace, Verify, Vm};
+pub use runtime::{DEFAULT_HEAP, Props, Shared, Trace, Verify, Vm};
 
 #[cfg(test)]
 mod tests;

@@ -143,12 +143,47 @@ pub fn load(h: &Heap, r: Ref, off: usize, kind: Kind) -> u64 {
     }
 }
 
+/// `load` for a volatile field (chapter 15): a sequentially consistent
+/// read. On x86-64 the same `mov` as a plain one.
+#[inline(always)]
+pub fn load_volatile(h: &Heap, r: Ref, off: usize, kind: Kind) -> u64 {
+    let int = |v: i32| u64::from(v as u32);
+    match kind {
+        Kind::Boolean => u64::from(h.get_volatile::<u8>(r, off)),
+        Kind::Byte => int(i32::from(h.get_volatile::<i8>(r, off))),
+        Kind::Char => u64::from(h.get_volatile::<u16>(r, off)),
+        Kind::Short => int(i32::from(h.get_volatile::<i16>(r, off))),
+        Kind::Int | Kind::Float | Kind::Ref => {
+            u64::from(h.get_volatile::<u32>(r, off))
+        }
+        Kind::Long | Kind::Double => h.get_volatile::<i64>(r, off) as u64,
+    }
+}
+
+/// `store` for a volatile field: a sequentially consistent write, which
+/// no later read of this thread may pass. On x86-64 an `xchg`: the
+/// StoreLoad barrier, the only one x86 needs (chapter 15).
+#[inline(always)]
+pub fn store_volatile(h: &Heap, r: Ref, off: usize, kind: Kind, v: u64) {
+    match kind {
+        Kind::Boolean => h.put_volatile::<u8>(r, off, v as u8 & 1),
+        Kind::Byte => h.put_volatile::<u8>(r, off, v as u8),
+        Kind::Char | Kind::Short => h.put_volatile::<u16>(r, off, v as u16),
+        Kind::Int | Kind::Float => h.put_volatile::<u32>(r, off, v as u32),
+        Kind::Ref => {
+            h.put_volatile::<u32>(r, off, v as u32);
+            h.dirty(r);
+        }
+        Kind::Long | Kind::Double => h.put_volatile::<i64>(r, off, v as i64),
+    }
+}
+
 /// Writes a slot value into a field or element of `kind`, truncating an
 /// int to the field's size. A boolean keeps only its lowest bit (JVMS 6.5
 /// putfield and bastore: "narrowed by taking the bitwise AND of value
 /// and 1").
 #[inline(always)]
-pub fn store(h: &mut Heap, r: Ref, off: usize, kind: Kind, v: u64) {
+pub fn store(h: &Heap, r: Ref, off: usize, kind: Kind, v: u64) {
     match kind {
         Kind::Boolean => h.put::<u8>(r, off, v as u8 & 1),
         Kind::Byte => h.put::<u8>(r, off, v as u8),
@@ -179,15 +214,15 @@ mod tests {
 
     #[test]
     fn booleans_keep_one_bit_and_bytes_sign_extend() {
-        let mut h = Heap::new(64, 64);
+        let h = Heap::new(64, 64);
         let r = h.alloc(16).unwrap();
-        store(&mut h, r, 0, Kind::Boolean, 3);
+        store(&h, r, 0, Kind::Boolean, 3);
         assert_eq!(load(&h, r, 0, Kind::Boolean), 1);
-        store(&mut h, r, 1, Kind::Byte, 200);
+        store(&h, r, 1, Kind::Byte, 200);
         assert_eq!(load(&h, r, 1, Kind::Byte) as i32, -56);
-        store(&mut h, r, 2, Kind::Char, u64::from(-1i32 as u32));
+        store(&h, r, 2, Kind::Char, u64::from(-1i32 as u32));
         assert_eq!(load(&h, r, 2, Kind::Char), 65535);
-        store(&mut h, r, 8, Kind::Long, -7i64 as u64);
+        store(&h, r, 8, Kind::Long, -7i64 as u64);
         assert_eq!(load(&h, r, 8, Kind::Long) as i64, -7);
     }
 }

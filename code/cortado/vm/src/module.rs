@@ -15,14 +15,15 @@ use crate::heap::Ref;
 use crate::mirror::CLASS;
 use crate::runtime::Vm;
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 pub(crate) const MODULE: &str = "java/lang/Module";
 
 /// One named module.
+#[derive(Clone)]
 pub(crate) struct ModuleEntry {
     pub object: Ref,
-    pub name: Rc<str>,
+    pub name: Arc<str>,
     pub open: bool,
     /// The named modules it reads, besides itself and java.base.
     pub reads: Vec<Ref>,
@@ -32,7 +33,7 @@ pub(crate) struct ModuleEntry {
 }
 
 /// Whom a package is exported to (Module.addExports0 and friends).
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct Exports {
     pub all: bool,
     pub all_unnamed: bool,
@@ -84,7 +85,7 @@ impl Modules {
     /// The module of the boot loader's package `pkg`: java.base until
     /// the module graph exists (HotSpot looks only there too), then
     /// whichever boot module has it; None if none has.
-    pub fn boot_module_of(&self, pkg: &str) -> Option<Rc<str>> {
+    pub fn boot_module_of(&self, pkg: &str) -> Option<Arc<str>> {
         if self.java_base == 0 {
             return Some("java.base".into());
         }
@@ -105,13 +106,14 @@ impl Vm {
     }
 
     /// The platform loader's module that has package `pkg`, if any.
-    pub(crate) fn platform_module_of(&self, pkg: &str) -> Option<Rc<str>> {
+    pub(crate) fn platform_module_of(&self, pkg: &str) -> Option<Arc<str>> {
         let p = self.loaders_static("PLATFORM_LOADER");
         if p == 0 {
             return None;
         }
-        let &i = self.modules.packages.get(&(p, pkg.to_string()))?;
-        Some(self.modules.entries[i].name.clone())
+        let m = self.mods();
+        let &i = m.packages.get(&(p, pkg.to_string()))?;
+        Some(m.entries[i].name.clone())
     }
 
     /// ClassLoaders.APP_LOADER, once ClassLoaders is initialized (during
@@ -123,7 +125,8 @@ impl Vm {
     /// A static reference field of ClassLoaders, 0 until it is set.
     fn loaders_static(&self, field: &str) -> Ref {
         let key = (Loader::Boot, LOADERS.to_string());
-        let Some(&id) = self.by_name.get(&key) else {
+        let id = self.by_name.lock().unwrap().get(&key).copied();
+        let Some(id) = id else {
             return 0;
         };
         match self.static_field(id, field) {
@@ -155,16 +158,19 @@ impl Vm {
         if let Some(a) = c.array {
             return match a.component {
                 Some(e) => self.module_object(e),
-                None => self.modules.java_base,
+                None => self.mods().java_base,
             };
         }
         let loader = self.loader_object(c.loader);
         let pkg = crate::class::package(&c.name).to_string();
-        if let Some(&i) = self.modules.packages.get(&(loader, pkg)) {
-            return self.modules.entries[i].object;
-        }
-        if loader == 0 {
-            return self.modules.boot_unnamed;
+        {
+            let m = self.mods();
+            if let Some(&i) = m.packages.get(&(loader, pkg)) {
+                return m.entries[i].object;
+            }
+            if loader == 0 {
+                return m.boot_unnamed;
+            }
         }
         let at = self.off("java/lang/ClassLoader", "unnamedModule");
         self.heap.get::<u32>(loader, at)
@@ -195,7 +201,7 @@ impl Vm {
             let e = "java.lang.IllegalArgumentException";
             return Err(Abort::exception(e, "Module name cannot be null"));
         }
-        let name: Rc<str> = self.string(name_ref).into();
+        let name: Arc<str> = self.string(name_ref).into();
         let loader = self.heap.get::<u32>(module, self.off(MODULE, "loader"));
         let mut packages = Vec::new();
         if pns != 0 {
@@ -206,11 +212,12 @@ impl Vm {
                 packages.push(self.string(p).replace('.', "/"));
             }
         }
-        let i = self.modules.entries.len();
+        let mut m = self.mods();
+        let i = m.entries.len();
         for p in &packages {
             let key = (loader, p.clone());
-            if let Some(&j) = self.modules.packages.get(&key) {
-                let other = self.modules.entries[j].name.clone();
+            if let Some(&j) = m.packages.get(&key) {
+                let other = m.entries[j].name.clone();
                 let msg = format!(
                     "Package {} for module {name} is already in another \
                      module, {other}, defined to the class loader",
@@ -219,13 +226,13 @@ impl Vm {
                 let e = "java.lang.IllegalStateException";
                 return Err(Abort::exception(e, msg));
             }
-            self.modules.packages.insert(key, i);
+            m.packages.insert(key, i);
         }
         let exports = packages
             .iter()
             .map(|p| (p.clone(), Exports::default()))
             .collect();
-        self.modules.entries.push(ModuleEntry {
+        m.entries.push(ModuleEntry {
             object: module,
             name: name.clone(),
             open,
@@ -233,7 +240,8 @@ impl Vm {
             reads_all_unnamed: false,
             exports,
         });
-        self.modules.by_object.insert(module, i);
+        m.by_object.insert(module, i);
+        drop(m);
         if self.trace.module {
             let loc = if location == 0 {
                 "NULL".to_string()
@@ -243,7 +251,7 @@ impl Vm {
             eprintln!("[module,load] {name} location: {loc}");
         }
         if &*name == "java.base" {
-            self.modules.java_base = module;
+            self.mods().java_base = module;
             self.patch_java_base(module);
         }
         Ok(())
@@ -258,7 +266,7 @@ impl Vm {
             .classes
             .iter()
             .map(|c| c.mirror.get())
-            .chain(self.primitives.iter().map(|p| p.1))
+            .chain(self.primitives.lock().unwrap().iter().map(|p| p.1))
             .filter(|&m| m != 0)
             .collect();
         for m in mirrors {
@@ -269,10 +277,11 @@ impl Vm {
     /// Module.addReads0(from, to); a null `to` means every unnamed
     /// module.
     pub(crate) fn add_reads(&mut self, from: Ref, to: Ref) {
-        let Some(&i) = self.modules.by_object.get(&from) else {
+        let mut m = self.mods();
+        let Some(&i) = m.by_object.get(&from) else {
             return; // an unnamed module reads everyone already
         };
-        let e = &mut self.modules.entries[i];
+        let e = &mut m.entries[i];
         if to == 0 {
             e.reads_all_unnamed = true;
         } else if !e.reads.contains(&to) {
@@ -290,10 +299,11 @@ impl Vm {
         unnamed: bool,
     ) {
         let pkg = self.string(pn).replace('.', "/");
-        let Some(&i) = self.modules.by_object.get(&from) else {
+        let mut m = self.mods();
+        let Some(&i) = m.by_object.get(&from) else {
             return; // an unnamed module exports everything
         };
-        let Some(x) = self.modules.entries[i].exports.get_mut(&pkg) else {
+        let Some(x) = m.entries[i].exports.get_mut(&pkg) else {
             return;
         };
         match to {
@@ -305,11 +315,19 @@ impl Vm {
     }
 
     /// The named module entry of class `c`, if its module is named.
-    fn entry_of(&self, c: &Class) -> Option<&ModuleEntry> {
+    fn entry_of(&self, c: &Class) -> Option<ModuleEntry> {
         let loader = self.loader_object(c.loader);
         let pkg = crate::class::package(&c.name).to_string();
-        let &i = self.modules.packages.get(&(loader, pkg))?;
-        Some(&self.modules.entries[i])
+        let m = self.mods();
+        let &i = m.packages.get(&(loader, pkg))?;
+        Some(m.entries[i].clone())
+    }
+
+    /// The module graph, locked (chapter 15).
+    pub(crate) fn mods(
+        &self,
+    ) -> std::sync::MutexGuard<'_, crate::module::Modules> {
+        self.modules.lock().expect("the module graph")
     }
 
     /// JVMS 5.4.4's module half of class access, for a public class `to`
@@ -326,14 +344,16 @@ impl Vm {
         let Some(mt) = mt else {
             return None; // an unnamed module exports all its packages
         };
+        let mf = mf.as_ref();
         if mf.is_some_and(|m| m.object == mt.object) {
             return None;
         }
+        let java_base = self.mods().java_base;
         let reads = match mf {
             None => true,
             Some(m) => {
                 m.object == mt.object
-                    || mt.object == self.modules.java_base
+                    || mt.object == java_base
                     || m.reads.contains(&mt.object)
             }
         };

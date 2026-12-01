@@ -10,7 +10,7 @@
 //! field without running their constructors, and the reverse lookup by
 //! class and slot.
 use crate::abort::Abort;
-use crate::class::{Class, ClassId, Method};
+use crate::class::{Class, ClassId, ClassRef, Method};
 use crate::heap::Ref;
 use crate::invoke::field_descriptor;
 use crate::mirror::CLASS;
@@ -18,7 +18,6 @@ use crate::runtime::Vm;
 use classfile::annotation;
 use classfile::descriptor::{self, FieldType};
 use classfile::{Attribute, access};
-use std::rc::Rc;
 
 const METHOD: &str = "java/lang/reflect/Method";
 const CONSTRUCTOR: &str = "java/lang/reflect/Constructor";
@@ -70,7 +69,7 @@ impl Vm {
             return self.new_ref_array(elem, &[]);
         }
         self.link(id)?;
-        let c = self.classes[id].clone();
+        let c = self.classes[id];
         let mut out = Vec::new();
         for (slot, m) in c.methods.iter().enumerate() {
             let init = m.name == "<init>";
@@ -99,7 +98,7 @@ impl Vm {
             return self.new_ref_array(FIELD, &[]);
         }
         self.link(id)?;
-        let c = self.classes[id].clone();
+        let c = self.classes[id];
         let mut out = Vec::new();
         for slot in 0..c.fields.len() {
             let f = &c.fields[slot];
@@ -163,7 +162,7 @@ impl Vm {
     /// directly, as HotSpot writes them.
     fn method_object(
         &mut self,
-        c: &Rc<Class>,
+        c: &ClassRef,
         slot: usize,
         m: &Method,
     ) -> Result<Ref, Abort> {
@@ -226,7 +225,7 @@ impl Vm {
     /// A Field object for field `slot` of `c` (Reflection::new_field).
     fn field_object(
         &mut self,
-        c: &Rc<Class>,
+        c: &ClassRef,
         slot: usize,
     ) -> Result<Ref, Abort> {
         let f = &c.fields[slot];

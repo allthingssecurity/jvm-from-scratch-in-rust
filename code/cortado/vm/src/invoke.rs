@@ -11,7 +11,9 @@
 //! trailing MemberName. HotSpot's are in methodHandles.cpp and in the
 //! assembly of methodHandles_x86.cpp.
 use crate::abort::Abort;
-use crate::class::{Class, ClassId, Entry, Intrinsic, Loader, Method};
+use crate::class::{
+    ClassId, ClassRef, Entry, Intrinsic, Loader, Method, MethodRef, same_method,
+};
 use crate::heap::Ref;
 use crate::interp::Thread;
 use crate::mirror::CLASS;
@@ -19,7 +21,7 @@ use crate::object::{self, Kind};
 use crate::runtime::Vm;
 use classfile::descriptor::{self, FieldType};
 use classfile::{Attribute, Constant, access};
-use std::rc::Rc;
+use std::sync::atomic::Ordering;
 
 pub(crate) const MH: &str = "java/lang/invoke/MethodHandle";
 pub(crate) const VH: &str = "java/lang/invoke/VarHandle";
@@ -73,9 +75,9 @@ pub(crate) struct LinkError {
 /// extra argument it wants appended (JVMS 6.5 invokedynamic).
 #[derive(Clone)]
 pub(crate) struct Linked {
-    pub invoker: Rc<Method>,
+    pub invoker: MethodRef,
     /// A Cell, because a moving collector rewrites it (chapter 14).
-    pub appendix: std::cell::Cell<Ref>,
+    pub appendix: crate::sync::Cell<Ref>,
 }
 
 impl Vm {
@@ -91,8 +93,8 @@ impl Vm {
         ];
         let parts: Vec<String> = names
             .iter()
-            .zip(self.intrinsic_calls)
-            .map(|(n, c)| format!("{n} {c}"))
+            .zip(&self.intrinsic_calls)
+            .map(|(n, c)| format!("{n} {}", c.load(Ordering::Relaxed)))
             .collect();
         format!("[indy] intrinsic calls: {}", parts.join(", "))
     }
@@ -156,15 +158,18 @@ impl Vm {
         kind: Intrinsic,
         name: &str,
         desc: &str,
-    ) -> Rc<Method> {
+    ) -> MethodRef {
         let key = (kind, desc.to_string());
-        if let Some(&i) = self.intrinsic_index.get(&key) {
-            return self.intrinsics[i].clone();
+        let mh = self.classes[self.known(MH)];
+        let mut t = self.intrinsics.lock().expect("intrinsics");
+        if let Some(&i) = t.index.get(&key) {
+            return t.methods[i];
         }
-        let mh = self.classes[self.known(MH)].clone();
-        let m = Rc::new(Method::intrinsic(&mh, kind, name, desc));
-        self.intrinsic_index.insert(key, self.intrinsics.len());
-        self.intrinsics.push(m.clone());
+        let m: MethodRef =
+            Box::leak(Box::new(Method::intrinsic(mh, kind, name, desc)));
+        let i = t.methods.len();
+        t.index.insert(key, i);
+        t.methods.push(m);
         m
     }
 
@@ -197,7 +202,7 @@ impl Vm {
         id: ClassId,
         name: &str,
         desc: &str,
-    ) -> Option<Rc<Method>> {
+    ) -> Option<MethodRef> {
         if !self.is_signature_polymorphic(id, name) {
             return None;
         }
@@ -207,20 +212,22 @@ impl Vm {
 
     /// `vmtarget`, ResolvedMethodName's injected field: which method,
     /// as the class's index (plus one) and the method's position in it.
-    fn vmtarget_of(&self, m: &Rc<Method>) -> Option<i64> {
+    fn vmtarget_of(&self, m: &MethodRef) -> Option<i64> {
         if m.intrinsic.is_some() {
-            let i = self.intrinsics.iter().position(|x| Rc::ptr_eq(x, m))?;
+            let t = self.intrinsics.lock().expect("intrinsics");
+            let i = t.methods.iter().position(|x| same_method(x, m))?;
             return Some(INTRINSIC_TAG | i as i64);
         }
         let all = &self.classes[m.class].methods;
-        let i = all.iter().position(|x| Rc::ptr_eq(x, m))?;
+        let i = all.iter().position(|x| same_method(x, m))?;
         Some(((m.class as i64 + 1) << 32) | i as i64)
     }
 
-    fn method_at(&self, v: i64) -> Option<Rc<Method>> {
+    fn method_at(&self, v: i64) -> Option<MethodRef> {
         let (hi, lo) = ((v >> 32) as u32, (v & 0xffff_ffff) as usize);
         if v & INTRINSIC_TAG == INTRINSIC_TAG {
-            return self.intrinsics.get(lo).cloned();
+            let t = self.intrinsics.lock().expect("intrinsics");
+            return t.methods.get(lo).cloned();
         }
         let c = self.classes.get((hi as usize).checked_sub(1)?)?;
         c.methods.get(lo).cloned()
@@ -228,12 +235,12 @@ impl Vm {
 
     /// The ResolvedMethodName for `m`, one per method, as HotSpot keeps
     /// them in its ResolvedMethodTable.
-    fn resolved_method_name(&mut self, m: &Rc<Method>) -> Result<Ref, Abort> {
+    fn resolved_method_name(&mut self, m: &MethodRef) -> Result<Ref, Abort> {
         let Some(v) = self.vmtarget_of(m) else {
             let e = format!("no MemberName for {}", m.full_name());
             return Err(Abort::exception("java.lang.InternalError", e));
         };
-        if let Some(&r) = self.resolved_names.get(&v) {
+        if let Some(&r) = self.resolved_names.lock().unwrap().get(&v) {
             return Ok(r);
         }
         let id = self.load_with(Loader::Boot, RMN)?;
@@ -242,12 +249,13 @@ impl Vm {
         self.heap.put::<i64>(r, self.off(RMN, "vmtarget"), v);
         let holder = self.mirror(m.class)?;
         self.heap.put_ref(r, self.off(RMN, "vmholder"), holder);
-        self.resolved_names.insert(v, r);
-        Ok(r)
+        // Another thread may have made one meanwhile: the first counts.
+        let mut names = self.resolved_names.lock().expect("names");
+        Ok(*names.entry(v).or_insert(r))
     }
 
     /// The method a MemberName names, through its ResolvedMethodName.
-    pub(crate) fn member_method(&self, mn: Ref) -> Option<Rc<Method>> {
+    pub(crate) fn member_method(&self, mn: Ref) -> Option<MethodRef> {
         if mn == 0 {
             return None;
         }
@@ -266,8 +274,8 @@ impl Vm {
         &mut self,
         kind: Intrinsic,
         args: &[u64],
-    ) -> Result<(Rc<Method>, bool), Abort> {
-        self.intrinsic_calls[kind as usize] += 1;
+    ) -> Result<(MethodRef, bool), Abort> {
+        self.intrinsic_calls[kind as usize].fetch_add(1, Ordering::Relaxed);
         let npe = || Abort::exception("java.lang.NullPointerException", "");
         let broken = |what: &str| {
             let e = format!("{what} has no method to call");
@@ -306,7 +314,7 @@ impl Vm {
                 let i = self.heap.get::<i64>(mn, self.off(MN, "vmindex"));
                 let rc = &self.classes[self.class_id_of(receiver())];
                 match usize::try_from(i).ok().and_then(|i| rc.vtable().get(i)) {
-                    Some(m) => m.clone(),
+                    Some(m) => *m,
                     None => target,
                 }
             }
@@ -322,7 +330,7 @@ impl Vm {
                 let found =
                     part.and_then(|p| p.methods.get(usize::try_from(i).ok()?));
                 match found {
-                    Some(m) => m.clone(),
+                    Some(m) => *m,
                     None => {
                         let msg = format!(
                             "Class {} does not implement the requested \
@@ -494,7 +502,7 @@ impl Vm {
         slot: usize,
         put: bool,
     ) -> Result<(), Abort> {
-        let k = self.classes[owner].clone();
+        let k = self.classes[owner];
         let f = &k.fields[slot];
         let (access, offset, is_static) = (f.access, f.offset, f.is_static());
         let get = if is_static {
@@ -508,9 +516,7 @@ impl Vm {
             flags += (REF_PUT_FIELD - REF_GET_FIELD) << REF_SHIFT;
         }
         if access & access::FINAL != 0
-            && (is_static
-                || k.hidden.is_some()
-                || crate::reflect::is_record(&k))
+            && (is_static || k.hidden.is_some() || crate::reflect::is_record(k))
         {
             flags |= TRUSTED_FINAL;
         }
@@ -549,7 +555,7 @@ impl Vm {
             return self.set_field_member(mn, c, slot, false);
         }
         self.link(c)?;
-        let m = self.classes[c].methods[slot].clone();
+        let m = self.classes[c].methods[slot];
         if m.name == "<init>" {
             return self.set_member(
                 mn,
@@ -604,7 +610,7 @@ impl Vm {
             return Ok(None);
         };
         self.link(m.class)?;
-        let direct = |vm: &mut Vm, m: &Rc<Method>| {
+        let direct = |vm: &mut Vm, m: &MethodRef| {
             let k = if m.is_static() {
                 REF_INVOKE_STATIC
             } else {
@@ -632,7 +638,7 @@ impl Vm {
                     && ref_kind == REF_INVOKE_INTERFACE
                 {
                     let i =
-                        holder.itable_methods().position(|x| Rc::ptr_eq(x, &m));
+                        holder.itable_methods().position(|x| same_method(x, m));
                     let i = i.map_or(NONVIRTUAL, |i| i as i64);
                     self.set_member(
                         mn,
@@ -681,7 +687,7 @@ impl Vm {
         name: &str,
         desc: &str,
         interface: bool,
-    ) -> Option<Rc<Method>> {
+    ) -> Option<MethodRef> {
         let c = &self.classes[defc];
         if !interface {
             return self
@@ -689,7 +695,7 @@ impl Vm {
                 .or_else(|| self.in_superinterfaces(c, name, desc));
         }
         if let Some(m) = c.method(name, desc) {
-            return Some(m.clone());
+            return Some(*m);
         }
         let object = self.known("java/lang/Object");
         let public = self.classes[object]
@@ -703,7 +709,7 @@ impl Vm {
     fn set_member(
         &mut self,
         mn: Ref,
-        m: &Rc<Method>,
+        m: &MethodRef,
         vmindex: i64,
         holder: ClassId,
         kind: i32,
@@ -857,7 +863,7 @@ impl Vm {
             .find_field(id, "value", &kind.letter().to_string())
             .expect("value");
         let off = f.offset;
-        object::store(&mut self.heap, r, off, kind, bits);
+        object::store(&self.heap, r, off, kind, bits);
         Ok(r)
     }
 
@@ -929,7 +935,7 @@ impl Vm {
     pub(crate) fn resolve_constant(
         &mut self,
         t: &mut Thread,
-        cls: &Rc<Class>,
+        cls: &ClassRef,
         index: u16,
     ) -> Result<Ref, Abort> {
         if let Some(Entry::Ref(r)) = cls.cache[usize::from(index)].get() {
@@ -987,7 +993,7 @@ impl Vm {
     fn method_handle_constant(
         &mut self,
         t: &mut Thread,
-        cls: &Rc<Class>,
+        cls: &ClassRef,
         kind: u8,
         reference: u16,
     ) -> Result<Ref, Abort> {
@@ -1029,7 +1035,7 @@ impl Vm {
     fn bootstrap(
         &mut self,
         t: &mut Thread,
-        cls: &Rc<Class>,
+        cls: &ClassRef,
         i: u16,
     ) -> Result<(Ref, Ref), Abort> {
         let file = cls.file.as_ref().expect("a class file");
@@ -1062,7 +1068,7 @@ impl Vm {
     pub(crate) fn link_call_site(
         &mut self,
         t: &mut Thread,
-        cls: &Rc<Class>,
+        cls: &ClassRef,
         index: u16,
     ) -> Result<Linked, Abort> {
         let Some(Constant::InvokeDynamic {
@@ -1108,7 +1114,7 @@ impl Vm {
     pub(crate) fn link_handle_call(
         &mut self,
         t: &mut Thread,
-        cls: &Rc<Class>,
+        cls: &ClassRef,
         index: u16,
     ) -> Result<Linked, Abort> {
         let Some((class, name, desc)) = cls.member_ref(index) else {
@@ -1156,7 +1162,7 @@ impl Vm {
     fn link_dynamic_constant(
         &mut self,
         t: &mut Thread,
-        cls: &Rc<Class>,
+        cls: &ClassRef,
         bootstrap: u16,
         nat: u16,
     ) -> Result<Ref, Abort> {

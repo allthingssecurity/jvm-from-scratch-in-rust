@@ -32,13 +32,13 @@ pub(super) fn lookup(class: &str, name: &str, _desc: &str) -> Option<Native> {
         // unnamed module; classes the boot loader finds outside every
         // named module belong to it (Modules::set_bootloader_unnamed_module).
         (BOOT_LOADER, "setBootLoaderUnnamedModule0") => |vm, _, a| {
-            vm.modules.boot_unnamed = r(a[0]);
+            vm.mods().boot_unnamed = r(a[0]);
             Ok(0)
         },
         // The packages of the boot loader's modules, for Package objects.
         (BOOT_LOADER, "getSystemPackageNames") => |vm, _, _| {
             let mut names: Vec<String> = vm
-                .modules
+                .mods()
                 .packages
                 .keys()
                 .filter(|k| k.0 == 0)
@@ -53,7 +53,8 @@ pub(super) fn lookup(class: &str, name: &str, _desc: &str) -> Option<Native> {
         },
         (BOOT_LOADER, "getSystemPackageLocation") => |vm, _, a| {
             let p = vm.string(r(a[0])).replace('.', "/");
-            match vm.modules.boot_module_of(&p) {
+            let m = vm.mods().boot_module_of(&p);
+            match m {
                 Some(m) => Ok(u64::from(vm.new_string(&format!("jrt:/{m}"))?)),
                 None => Ok(0),
             }

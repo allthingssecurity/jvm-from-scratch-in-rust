@@ -4,7 +4,7 @@
 //! them, printed the way HotSpot prints them (verifier.cpp's
 //! ErrorContext).
 use std::fmt::{self, Write};
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// A verification type. A long or double takes two slots, the second
 /// holding Long2 or Double2, as HotSpot's verifier keeps them.
@@ -25,7 +25,7 @@ pub(crate) enum VType {
     Uninit(u16),
     /// A class, interface or array, by its internal name (`java/lang/
     /// String`) or array descriptor (`[I`, `[Ljava/lang/String;`).
-    Ref(Rc<str>),
+    Ref(Arc<str>),
 }
 
 impl VType {

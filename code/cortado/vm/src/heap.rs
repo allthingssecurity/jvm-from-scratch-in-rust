@@ -6,13 +6,23 @@
 //! chunks or by bumping `top`, never moved, freed by a sweep.
 //!
 //! This is cortado's first module with `unsafe` code. The heap is raw
-//! memory on purpose: the collector moves objects in it, chapter 15's
-//! threads will share it, and from chapter 16 on, machine code we
-//! generate will read and write it directly. Rust's borrow rules cannot
-//! describe memory that all of those touch, so the rest of the VM never
-//! holds a Rust reference into the heap: it holds a `Ref`, an offset, and
-//! reads and writes through `get` and `put`, which check the offset
-//! against the block.
+//! memory on purpose: the collector moves objects in it, threads share
+//! it (chapter 15), and from chapter 16 on, machine code we generate will
+//! read and write it directly. Rust's borrow rules cannot describe memory
+//! that all of those touch, so the rest of the VM never holds a Rust
+//! reference into the heap: it holds a `Ref`, an offset, and reads and
+//! writes through `get` and `put`, which check the offset against the
+//! block.
+//!
+//! Since chapter 15 several threads read and write the heap at once, and
+//! a Java program may race on a field without any lock. In Rust two
+//! threads that touch the same memory without synchronization, one of
+//! them writing, are undefined behaviour unless both use atomic
+//! operations. So every access is an atomic load or store: Relaxed for
+//! Java's plain fields, which compiles to an ordinary `mov` on x86-64,
+//! SeqCst for volatile ones (`get_volatile`, `put_volatile`, `cas`). The
+//! heap's own bookkeeping (where eden ends, the old generation's free
+//! lists) is behind atomics and a mutex, so every method takes `&self`.
 //!
 //! Two side tables describe the old generation for the collector. The
 //! card table has a byte for every 512 bytes of heap; a reference store
@@ -26,6 +36,10 @@
 
 use std::alloc::{self, Layout};
 use std::ptr::NonNull;
+use std::sync::atomic::{
+    AtomicU8, AtomicU16, AtomicU32, AtomicU64, AtomicUsize, Ordering,
+};
+use std::sync::{Mutex, MutexGuard};
 
 /// A reference to an object: its byte offset from the start of the heap,
 /// 0 for null. 32 bits, so a heap holds at most 4 GB (HotSpot's
@@ -50,7 +64,7 @@ pub const MAX_SIZE: usize = 1 << 32;
 ///
 /// `m`, the mark bit, says that a full collection reached the object;
 /// `age` counts the young collections it survived; the two lock bits
-/// are chapter 15's.
+/// are chapter 15's (monitor.rs).
 pub const MARKED: u32 = 1 << 2;
 pub const AGE_SHIFT: u32 = 3;
 pub const AGE_MASK: u32 = 0xf << AGE_SHIFT;
@@ -64,6 +78,11 @@ pub const STATICS: u32 = u32::MAX - 1;
 /// The class word of an object the young collection copied; the mark
 /// word holds where it went.
 pub const FORWARDED: u32 = u32::MAX - 2;
+
+/// `-Xjmm:release` (chapter 15's experiment): volatile stores without
+/// the StoreLoad barrier.
+pub static WEAK_VOLATILE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 /// Free chunks up to this size are kept in one list per size.
 const SMALL: usize = 256;
@@ -79,11 +98,11 @@ pub const DIRTY: u8 = 0;
 const ALIGN: usize = 64 << 10;
 
 /// A space allocated by bumping `top` from `start` to `end`.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Default)]
 pub struct Space {
     pub start: usize,
     pub end: usize,
-    pub top: usize,
+    top: AtomicUsize,
 }
 
 impl Space {
@@ -91,49 +110,56 @@ impl Space {
         Space {
             start,
             end,
-            top: start,
+            top: AtomicUsize::new(start),
         }
     }
 
+    pub fn top(&self) -> usize {
+        self.top.load(Ordering::Acquire)
+    }
+
     pub fn used(&self) -> usize {
-        self.top - self.start
+        self.top() - self.start
     }
 
     pub fn room(&self) -> usize {
-        self.end - self.top
+        self.end - self.top()
     }
 
     pub fn capacity(&self) -> usize {
         self.end - self.start
     }
 
-    fn bump(&mut self, n: usize) -> Option<Ref> {
-        if n > self.room() {
-            return None;
+    /// `n` bytes from this space, at most `want` and at least `n`; the
+    /// start and the end of what it got. A compare-and-swap, so that two
+    /// threads never get the same bytes.
+    fn bump(&self, n: usize, want: usize) -> Option<(usize, usize)> {
+        let mut top = self.top();
+        loop {
+            if n > self.end - top {
+                return None;
+            }
+            let end = (top + want.max(n)).min(self.end);
+            match self.top.compare_exchange_weak(
+                top,
+                end,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => return Some((top, end)),
+                Err(t) => top = t,
+            }
         }
-        let r = self.top as Ref;
-        self.top += n;
-        Some(r)
+    }
+
+    fn reset(&self) {
+        self.top.store(self.start, Ordering::Release);
     }
 }
 
-pub struct Heap {
-    base: NonNull<u8>,
-    /// The memory reserved: -Xmx.
-    size: usize,
-    /// The young generation: eden, and the survivor space objects are
-    /// in (`from`) and the one the next collection copies them to.
-    pub eden: Space,
-    pub from: Space,
-    pub to: Space,
-    /// Where the old generation starts: the end of the young one.
-    old_start: usize,
-    /// The end of what the old generation may use now; the collector
-    /// grows and shrinks it.
-    capacity: usize,
-    /// The next byte of the old generation never handed out: below it is
-    /// an object, a free chunk or a block of statics.
-    top: usize,
+/// The old generation's bookkeeping, which only the thread holding its
+/// lock changes.
+struct Old {
     /// Above this, memory has never been used and is still zero.
     clean: usize,
     /// Free chunks of 8, 16, ... 256 bytes, by size; larger ones apart.
@@ -141,30 +167,151 @@ pub struct Heap {
     large: Vec<(Ref, usize)>,
     /// Bytes in free chunks.
     free: usize,
-    /// One byte per card of the whole heap (only old cards are used).
-    cards: Vec<u8>,
-    /// One bit per 8 bytes: where old blocks start.
-    starts: Vec<u64>,
-    /// Objects and arrays allocated so far, for `-Xtrace:heap`.
-    pub count: u64,
 }
+
+pub struct Heap {
+    base: NonNull<u8>,
+    /// The memory reserved: -Xmx.
+    size: usize,
+    /// The young generation: eden, and the two survivor spaces; `from`
+    /// is the one that holds objects, `1 - from` the empty one.
+    pub eden: Space,
+    survivors: [Space; 2],
+    from: AtomicUsize,
+    /// Where the old generation starts: the end of the young one.
+    old_start: usize,
+    /// The end of what the old generation may use now; the collector
+    /// grows and shrinks it.
+    capacity: AtomicUsize,
+    /// The next byte of the old generation never handed out: below it is
+    /// an object, a free chunk or a block of statics. Every access checks
+    /// against it.
+    top: AtomicUsize,
+    old: Mutex<Old>,
+    /// One byte per card of the whole heap (only old cards are used).
+    cards: Box<[AtomicU8]>,
+    /// One bit per 8 bytes: where old blocks start.
+    starts: Box<[AtomicU64]>,
+    /// Objects and arrays allocated so far, for `-Xtrace:heap`.
+    count: AtomicU64,
+}
+
+// SAFETY: the block behind `base` is only read and written through
+// atomic operations (`get`, `put` and the rest below), or, for zeroing
+// and filling, while no other thread can reach the bytes (a chunk being
+// handed out, the world stopped for a collection); everything else in
+// Heap is atomics and a Mutex. So sharing a Heap between threads cannot
+// make two of them race on memory in Rust's sense.
+unsafe impl Send for Heap {}
+// SAFETY: as for Send.
+unsafe impl Sync for Heap {}
 
 /// The types a heap location can hold: Java's primitive types and
 /// references, as fixed-size integers and floats. Every bit pattern is a
 /// valid value of each, which `get` relies on. (Not `bool`: a boolean is
-/// stored as a byte.)
-pub trait Prim: Copy + private::Sealed {}
+/// stored as a byte.) Each moves through the heap as its bits, in an
+/// atomic of its size.
+pub trait Prim: Copy + private::Sealed {
+    #[doc(hidden)]
+    fn to_bits(self) -> u64;
+    #[doc(hidden)]
+    fn from_bits(b: u64) -> Self;
+}
 
 mod private {
     pub trait Sealed {}
 }
 
 macro_rules! prim {
-    ($($t:ty),*) => {
-        $(impl private::Sealed for $t {} impl Prim for $t {})*
+    ($($t:ty => $u:ty),*) => {
+        $(
+            impl private::Sealed for $t {}
+            impl Prim for $t {
+                fn to_bits(self) -> u64 {
+                    self as $u as u64
+                }
+                fn from_bits(b: u64) -> $t {
+                    b as $u as $t
+                }
+            }
+        )*
     };
 }
-prim!(u8, i8, u16, i16, u32, i32, i64, f32, f64);
+prim!(u8 => u8, i8 => u8, u16 => u16, i16 => u16, u32 => u32, i32 => u32,
+      i64 => u64);
+
+impl private::Sealed for f32 {}
+impl Prim for f32 {
+    fn to_bits(self) -> u64 {
+        u64::from(f32::to_bits(self))
+    }
+    fn from_bits(b: u64) -> f32 {
+        f32::from_bits(b as u32)
+    }
+}
+
+impl private::Sealed for f64 {}
+impl Prim for f64 {
+    fn to_bits(self) -> u64 {
+        f64::to_bits(self)
+    }
+    fn from_bits(b: u64) -> f64 {
+        f64::from_bits(b)
+    }
+}
+
+/// Loads `n` bytes at `p` as one atomic, or byte by byte if `p` is not
+/// aligned to `n` (an Unsafe access in the middle of a byte[], which Java
+/// does not promise is atomic either).
+///
+/// # Safety
+/// `p` must point to `n` bytes inside the heap's block.
+#[inline(always)]
+unsafe fn load(p: *mut u8, n: usize, o: Ordering) -> u64 {
+    // SAFETY: by the caller's promise the bytes are in the block, which
+    // lives as long as the Heap; each branch checks the alignment its
+    // atomic type needs, and every access to the block is atomic.
+    unsafe {
+        if (p as usize).is_multiple_of(n) {
+            match n {
+                1 => u64::from(AtomicU8::from_ptr(p).load(o)),
+                2 => u64::from(AtomicU16::from_ptr(p.cast()).load(o)),
+                4 => u64::from(AtomicU32::from_ptr(p.cast()).load(o)),
+                _ => AtomicU64::from_ptr(p.cast()).load(o),
+            }
+        } else {
+            let mut v = 0u64;
+            for i in 0..n {
+                let b = AtomicU8::from_ptr(p.add(i)).load(o);
+                v |= u64::from(b) << (8 * i);
+            }
+            v
+        }
+    }
+}
+
+/// Stores the low `n` bytes of `v` at `p`, as `load` reads them.
+///
+/// # Safety
+/// As for `load`.
+#[inline(always)]
+unsafe fn store(p: *mut u8, n: usize, v: u64, o: Ordering) {
+    // SAFETY: as in `load`.
+    unsafe {
+        if (p as usize).is_multiple_of(n) {
+            match n {
+                1 => AtomicU8::from_ptr(p).store(v as u8, o),
+                2 => AtomicU16::from_ptr(p.cast()).store(v as u16, o),
+                4 => AtomicU32::from_ptr(p.cast()).store(v as u32, o),
+                _ => AtomicU64::from_ptr(p.cast()).store(v, o),
+            }
+        } else {
+            for i in 0..n {
+                AtomicU8::from_ptr(p.add(i)).store((v >> (8 * i)) as u8, o);
+            }
+        }
+    }
+}
 
 impl Heap {
     /// A heap of at most `size` bytes, `initial` of them usable at
@@ -198,19 +345,36 @@ impl Heap {
             base,
             size,
             eden,
-            from,
-            to,
+            survivors: [from, to],
+            from: AtomicUsize::new(0),
             old_start,
-            capacity: initial.max(old_start + FIRST),
-            top: old_start,
-            clean: old_start,
-            small: vec![Vec::new(); SMALL / 8 + 1],
-            large: Vec::new(),
-            free: 0,
-            cards: vec![CLEAN; cards],
-            starts: vec![0; cards],
-            count: 0,
+            capacity: AtomicUsize::new(initial.max(old_start + FIRST)),
+            top: AtomicUsize::new(old_start),
+            old: Mutex::new(Old {
+                clean: old_start,
+                small: vec![Vec::new(); SMALL / 8 + 1],
+                large: Vec::new(),
+                free: 0,
+            }),
+            cards: (0..cards).map(|_| AtomicU8::new(CLEAN)).collect(),
+            starts: (0..cards).map(|_| AtomicU64::new(0)).collect(),
+            count: AtomicU64::new(0),
         }
+    }
+
+    fn old(&self) -> MutexGuard<'_, Old> {
+        self.old.lock().expect("the old generation's lock")
+    }
+
+    /// The survivor space that holds the survivors of the last young
+    /// collection.
+    pub fn from(&self) -> &Space {
+        &self.survivors[self.from.load(Ordering::Acquire)]
+    }
+
+    /// The empty one, which the next young collection copies to.
+    pub fn to(&self) -> &Space {
+        &self.survivors[1 - self.from.load(Ordering::Acquire)]
     }
 
     /// The most the heap may grow to (-Xmx).
@@ -218,25 +382,30 @@ impl Heap {
         self.size
     }
 
+    /// Objects and arrays allocated so far.
+    pub fn count(&self) -> u64 {
+        self.count.load(Ordering::Relaxed)
+    }
+
     /// What the heap may use now: eden, one survivor space (the other
     /// is always empty between collections) and the old generation's
     /// capacity, as HotSpot counts it for Runtime.totalMemory().
     pub fn capacity(&self) -> usize {
-        self.eden.capacity() + self.from.capacity() + self.old_capacity()
+        self.eden.capacity() + self.from().capacity() + self.old_capacity()
     }
 
     /// What is in use: eden, the survivor space, the old generation.
     pub fn used(&self) -> usize {
-        self.eden.used() + self.from.used() + self.old_used()
+        self.eden.used() + self.from().used() + self.old_used()
     }
 
     /// The old generation's capacity and use.
     pub fn old_capacity(&self) -> usize {
-        self.capacity - self.old_start
+        self.capacity.load(Ordering::Acquire) - self.old_start
     }
 
     pub fn old_used(&self) -> usize {
-        self.top - self.old_start - self.free
+        self.old_top() - self.old_start - self.old().free
     }
 
     /// Where the old generation starts and where its blocks end.
@@ -245,18 +414,20 @@ impl Heap {
     }
 
     pub fn old_top(&self) -> usize {
-        self.top
+        self.top.load(Ordering::Acquire)
     }
 
     /// What is left above `top` within the capacity.
     pub fn room(&self) -> usize {
-        self.capacity.saturating_sub(self.top)
+        self.capacity
+            .load(Ordering::Acquire)
+            .saturating_sub(self.old_top())
     }
 
     /// What the old generation could take in one piece, growing to
     /// -Xmx: everything above `top`.
     pub fn old_contiguous(&self) -> usize {
-        self.size - self.top
+        self.size - self.old_top()
     }
 
     /// Whether `r` is in the young generation.
@@ -268,50 +439,82 @@ impl Heap {
     /// Whether `r` is in the survivor space being copied to.
     #[inline(always)]
     pub fn in_to(&self, r: Ref) -> bool {
-        (self.to.start..self.to.end).contains(&(r as usize))
+        let to = self.to();
+        (to.start..to.end).contains(&(r as usize))
     }
 
     /// Whether a free chunk can take `bytes`.
     pub fn has_free(&self, bytes: usize) -> bool {
         let n = bytes.next_multiple_of(8).max(8);
-        let small = n <= SMALL
-            && (n / 8..=SMALL / 8).any(|k| !self.small[k].is_empty());
-        small || self.large.iter().any(|&(_, s)| s >= n)
+        let o = self.old();
+        let small =
+            n <= SMALL && (n / 8..=SMALL / 8).any(|k| !o.small[k].is_empty());
+        small || o.large.iter().any(|&(_, s)| s >= n)
     }
 
     /// Sets the old generation's capacity (as an amount, not an end),
     /// between what is in use up to `top` and -Xmx.
-    pub fn set_old_capacity(&mut self, c: usize) {
+    pub fn set_old_capacity(&self, c: usize) {
         let end = (self.old_start + c).next_multiple_of(8);
-        self.capacity = end.clamp(self.top, self.size);
+        let end = end.clamp(self.old_top(), self.size);
+        self.capacity.store(end, Ordering::Release);
     }
 
     /// Grows the capacity so that `bytes` more fit, if -Xmx allows:
     /// HotSpot too expands its heap before it gives up on an allocation.
-    pub fn grow(&mut self, bytes: usize) -> bool {
-        let want = self.top + bytes.next_multiple_of(8);
+    pub fn grow(&self, bytes: usize) -> bool {
+        let _o = self.old();
+        let want = self.old_top() + bytes.next_multiple_of(8);
         if want > self.size {
             return false;
         }
-        let more = (self.old_capacity() / 4).max(want - self.capacity);
-        self.capacity = (self.capacity + more).min(self.size);
+        let cap = self.capacity.load(Ordering::Acquire);
+        let more = ((cap - self.old_start) / 4).max(want.saturating_sub(cap));
+        self.capacity
+            .store((cap + more).min(self.size), Ordering::Release);
         true
     }
 
-    /// `bytes` of zeroed memory in eden, or None if eden is full. Eden
-    /// is reused after every young collection, so the memory is zeroed
-    /// here, as HotSpot zeroes a new object's fields.
-    pub fn alloc_young(&mut self, bytes: usize) -> Option<Ref> {
+    /// `bytes` of zeroed memory in eden, or None if eden is full (the
+    /// unit tests; the VM allocates from a thread's TLAB, `tlab`).
+    #[cfg(test)]
+    pub fn alloc_young(&self, bytes: usize) -> Option<Ref> {
         let n = bytes.checked_next_multiple_of(8)?.max(8);
-        let r = self.eden.bump(n)?;
-        self.zero(r, n);
-        self.count += 1;
-        Some(r)
+        let (r, _) = self.eden.bump(n, n)?;
+        self.zero(r as Ref, n);
+        self.count.fetch_add(1, Ordering::Relaxed);
+        Some(r as Ref)
+    }
+
+    /// A thread-local allocation buffer (chapter 15): a piece of eden,
+    /// `want` bytes or what is left if that is less, but at least
+    /// `bytes`, zeroed, that one thread allocates from by bumping its own
+    /// pointer. The start and the end; None if eden cannot give `bytes`.
+    pub fn tlab(&self, bytes: usize, want: usize) -> Option<(usize, usize)> {
+        let (s, e) = self.eden.bump(bytes, want)?;
+        self.zero(s as Ref, e - s);
+        Some((s, e))
+    }
+
+    /// Counts an object allocated from a TLAB.
+    #[inline(always)]
+    pub fn counted(&self) {
+        self.count.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Makes `[s, e)`, the unused end of a TLAB, a free chunk, so that
+    /// eden can be walked (the collector, at a safepoint).
+    pub fn fill_gap(&self, s: usize, e: usize) {
+        if e > s {
+            self.put::<u32>(s as Ref, 0, (e - s) as u32);
+            self.put::<u32>(s as Ref, 4, FREE);
+        }
     }
 
     /// `bytes` in the survivor space the young collection copies to.
-    pub fn alloc_to(&mut self, bytes: usize) -> Option<Ref> {
-        self.to.bump(bytes.next_multiple_of(8))
+    pub fn alloc_to(&self, bytes: usize) -> Option<Ref> {
+        let n = bytes.next_multiple_of(8);
+        self.to().bump(n, n).map(|(r, _)| r as Ref)
     }
 
     /// `bytes` of zeroed memory in the old generation, 8-byte aligned,
@@ -320,75 +523,90 @@ impl Heap {
     /// `top`. Memory that held objects before is zeroed here (the
     /// default values of JVMS 2.3 and 2.4); memory above `clean` is zero
     /// already.
-    pub fn alloc(&mut self, bytes: usize) -> Option<Ref> {
+    pub fn alloc(&self, bytes: usize) -> Option<Ref> {
+        let r = self.alloc_old(bytes, true)?;
+        self.count.fetch_add(1, Ordering::Relaxed);
+        Some(r)
+    }
+
+    /// The same for a copy the collector promotes: not zeroed, since
+    /// the copy fills it, and not counted as an allocation.
+    pub fn alloc_promoted(&self, bytes: usize) -> Option<Ref> {
+        self.alloc_old(bytes, false)
+    }
+
+    fn alloc_old(&self, bytes: usize, zero: bool) -> Option<Ref> {
         let n = bytes.checked_next_multiple_of(8)?.max(8);
-        if let Some(r) = self.take_free(n) {
-            self.zero(r, n);
-            self.count += 1;
+        let mut o = self.old();
+        if let Some(r) = self.take_free(&mut o, n) {
+            if zero {
+                self.zero(r, n);
+            }
             return Some(r);
         }
-        if n > self.capacity.saturating_sub(self.top) {
+        let top = self.old_top();
+        if n > self.capacity.load(Ordering::Acquire).saturating_sub(top) {
             return None;
         }
-        let r = self.top as Ref;
-        self.top += n;
-        if (r as usize) < self.clean {
-            self.zero(r, n.min(self.clean - r as usize));
+        let r = top as Ref;
+        self.top.store(top + n, Ordering::Release);
+        if zero && (r as usize) < o.clean {
+            self.zero(r, n.min(o.clean - r as usize));
         }
-        self.clean = self.clean.max(self.top);
+        o.clean = o.clean.max(top + n);
         self.set_start(r);
-        self.count += 1;
         Some(r)
     }
 
     /// A free chunk of `n` bytes: from its own list, else the first
     /// larger chunk, whose rest becomes a free chunk again.
-    fn take_free(&mut self, n: usize) -> Option<Ref> {
+    fn take_free(&self, o: &mut Old, n: usize) -> Option<Ref> {
         if n <= SMALL
-            && let Some(r) = self.small[n / 8].pop()
+            && let Some(r) = o.small[n / 8].pop()
         {
-            self.free -= n;
+            o.free -= n;
             return Some(r);
         }
         let from = (n / 8 + 1).min(SMALL / 8 + 1);
         let small = (from..=SMALL / 8)
-            .find(|&k| !self.small[k].is_empty())
-            .and_then(|k| self.small[k].pop().map(|r| (r, k * 8)));
+            .find(|&k| !o.small[k].is_empty())
+            .and_then(|k| o.small[k].pop().map(|r| (r, k * 8)));
         let (r, size) = match small {
             Some(c) => c,
             None => {
-                let i = self.large.iter().position(|&(_, s)| s >= n)?;
-                self.large.swap_remove(i)
+                let i = o.large.iter().position(|&(_, s)| s >= n)?;
+                o.large.swap_remove(i)
             }
         };
-        self.free -= size;
+        o.free -= size;
         if size > n {
-            self.add_free(r + n as Ref, size - n);
+            self.add_free(o, r + n as Ref, size - n);
         }
         Some(r)
     }
 
     /// Makes `[r, r + size)` a free chunk: a header the heap walk can
     /// read (its size and the FREE class word) and an entry in a list.
-    fn add_free(&mut self, r: Ref, size: usize) {
+    fn add_free(&self, o: &mut Old, r: Ref, size: usize) {
         self.put::<u32>(r, 0, size as u32);
         self.put::<u32>(r, 4, FREE);
         self.set_start(r);
         if size <= SMALL {
-            self.small[size / 8].push(r);
+            o.small[size / 8].push(r);
         } else {
-            self.large.push((r, size));
+            o.large.push((r, size));
         }
-        self.free += size;
+        o.free += size;
     }
 
     /// Zeroes `n` bytes at `r`.
-    fn zero(&mut self, r: Ref, n: usize) {
+    fn zero(&self, r: Ref, n: usize) {
         self.fill(r, n, 0);
     }
 
-    /// Sets the mark bit of `r`; false if it was set already.
-    pub fn mark(&mut self, r: Ref) -> bool {
+    /// Sets the mark bit of `r`; false if it was set already (the
+    /// collector, with the world stopped).
+    pub fn mark(&self, r: Ref) -> bool {
         let m = self.get::<u32>(r, 0);
         if m & MARKED != 0 {
             return false;
@@ -405,7 +623,7 @@ impl Heap {
 
     /// Copies the `n` bytes of object `from` to `to` and leaves a
     /// forwarding address behind (the young collection).
-    pub fn forward(&mut self, from: Ref, to: Ref, n: usize) {
+    pub fn forward(&self, from: Ref, to: Ref, n: usize) {
         self.copy(from, 0, to, 0, n);
         self.put::<u32>(from, 0, to);
         self.put::<u32>(from, 4, FORWARDED);
@@ -418,47 +636,50 @@ impl Heap {
     /// object goes through here (Hölzle's two-instruction barrier, as
     /// HotSpot's CardTableBarrierSet does, but on the object's card).
     #[inline(always)]
-    pub fn put_ref(&mut self, r: Ref, off: usize, v: Ref) {
+    pub fn put_ref(&self, r: Ref, off: usize, v: Ref) {
         self.put::<u32>(r, off, v);
-        self.cards[r as usize >> CARD_SHIFT] = DIRTY;
+        self.cards[r as usize >> CARD_SHIFT].store(DIRTY, Ordering::Relaxed);
     }
 
     /// Marks the card of `r` dirty.
     #[inline(always)]
-    pub fn dirty(&mut self, r: Ref) {
-        self.cards[r as usize >> CARD_SHIFT] = DIRTY;
+    pub fn dirty(&self, r: Ref) {
+        self.cards[r as usize >> CARD_SHIFT].store(DIRTY, Ordering::Relaxed);
     }
 
     pub fn is_dirty(&self, r: Ref) -> bool {
-        self.cards[r as usize >> CARD_SHIFT] == DIRTY
+        self.cards[r as usize >> CARD_SHIFT].load(Ordering::Relaxed) == DIRTY
     }
 
     /// The dirty cards of the old generation, cleaned: the young
     /// collection scans them and dirties again what still needs it.
-    pub fn take_dirty_cards(&mut self) -> Vec<usize> {
+    pub fn take_dirty_cards(&self) -> Vec<usize> {
         let first = self.old_start >> CARD_SHIFT;
-        let last = (self.top + (1 << CARD_SHIFT) - 1) >> CARD_SHIFT;
+        let last = (self.old_top() + (1 << CARD_SHIFT) - 1) >> CARD_SHIFT;
         let mut out = Vec::new();
         for c in first..last.min(self.cards.len()) {
-            if self.cards[c] == DIRTY {
-                self.cards[c] = CLEAN;
+            if self.cards[c].swap(CLEAN, Ordering::Relaxed) == DIRTY {
                 out.push(c);
             }
         }
         // Cards of the young generation are never read; stores into
         // young objects dirty them, and they are reset here.
-        self.cards[..first].fill(CLEAN);
+        for c in &self.cards[..first] {
+            c.store(CLEAN, Ordering::Relaxed);
+        }
         out
     }
 
     /// Every card clean (a full collection recomputes them).
-    pub fn clean_cards(&mut self) {
-        self.cards.fill(CLEAN);
+    pub fn clean_cards(&self) {
+        for c in self.cards.iter() {
+            c.store(CLEAN, Ordering::Relaxed);
+        }
     }
 
     /// The old blocks that start in card `c`, in address order.
     pub fn blocks_in_card(&self, c: usize) -> impl Iterator<Item = Ref> {
-        let mut bits = self.starts[c];
+        let mut bits = self.starts[c].load(Ordering::Relaxed);
         std::iter::from_fn(move || {
             if bits == 0 {
                 return None;
@@ -469,17 +690,18 @@ impl Heap {
         })
     }
 
-    fn set_start(&mut self, r: Ref) {
+    fn set_start(&self, r: Ref) {
         let w = r as usize / 8;
-        self.starts[w / 64] |= 1 << (w % 64);
+        self.starts[w / 64].fetch_or(1 << (w % 64), Ordering::Relaxed);
     }
 
     /// Whether an old block starts at `r`.
     pub fn is_old_start(&self, r: Ref) -> bool {
         let w = r as usize / 8;
         !self.is_young(r)
-            && (r as usize) < self.top
-            && self.starts[w / 64] & (1 << (w % 64)) != 0
+            && (r as usize) < self.old_top()
+            && self.starts[w / 64].load(Ordering::Relaxed) & (1 << (w % 64))
+                != 0
     }
 
     /// Calls `f` with every block of the old generation, in address
@@ -491,7 +713,7 @@ impl Heap {
         size_of: &dyn Fn(&Heap, Ref) -> usize,
         f: impl FnMut(Ref, u32, usize),
     ) {
-        self.walk_range(self.old_start, self.top, size_of, f);
+        self.walk_range(self.old_start, self.old_top(), size_of, f);
     }
 
     /// The same for the objects of eden and the survivor space.
@@ -500,8 +722,8 @@ impl Heap {
         size_of: &dyn Fn(&Heap, Ref) -> usize,
         mut f: impl FnMut(Ref, u32, usize),
     ) {
-        for s in [self.eden, self.from] {
-            self.walk_range(s.start, s.top, size_of, &mut f);
+        for s in [&self.eden, self.from()] {
+            self.walk_range(s.start, s.top(), size_of, &mut f);
         }
     }
 
@@ -530,15 +752,15 @@ impl Heap {
     /// eden is empty. With `zap`, what was left behind is filled with
     /// 0xff, so that a reference the collector missed finds a class
     /// word no class has.
-    pub fn flip(&mut self, zap: bool) {
+    pub fn flip(&self, zap: bool) {
         if zap {
-            for s in [self.eden, self.from] {
+            for s in [&self.eden, self.from()] {
                 self.fill(s.start as Ref, s.used(), 0xff);
             }
         }
-        self.eden.top = self.eden.start;
-        std::mem::swap(&mut self.from, &mut self.to);
-        self.to.top = self.to.start;
+        self.eden.reset();
+        self.from().reset();
+        self.from.fetch_xor(1, Ordering::AcqRel);
     }
 
     /// The sweep of the old generation (chapters 13 and 14): every
@@ -549,23 +771,26 @@ impl Heap {
     /// With `zap`, freed memory is filled with 0xff. Returns the number
     /// of objects freed.
     pub fn sweep(
-        &mut self,
+        &self,
         size_of: &dyn Fn(&Heap, Ref) -> usize,
         zap: bool,
     ) -> usize {
-        for l in self.small.iter_mut() {
+        let mut o = self.old();
+        for l in o.small.iter_mut() {
             l.clear();
         }
-        self.large.clear();
-        self.free = 0;
-        let (w0, w1) = (self.old_start / 8 / 64, self.top / 8 / 64 + 1);
-        let w1 = w1.min(self.starts.len());
-        self.starts[w0..w1].fill(0);
+        o.large.clear();
+        o.free = 0;
+        let top = self.old_top();
+        let (w0, w1) = (self.old_start / 8 / 64, top / 8 / 64 + 1);
+        for w in &self.starts[w0..w1.min(self.starts.len())] {
+            w.store(0, Ordering::Relaxed);
+        }
         let mut freed = 0;
         // A run of garbage and free chunks: where it starts, its size.
         let mut run: Option<(Ref, usize)> = None;
         let mut at = self.old_start;
-        while at < self.top {
+        while at < top {
             let r = at as Ref;
             let class = self.get::<u32>(r, 4);
             let mark = self.get::<u32>(r, 0);
@@ -582,7 +807,7 @@ impl Heap {
                 }
                 self.set_start(r);
                 if let Some((s, n)) = run.take() {
-                    self.free_run(s, n, zap);
+                    self.free_run(&mut o, s, n, zap);
                 }
                 continue;
             }
@@ -595,32 +820,35 @@ impl Heap {
             };
         }
         if let Some((s, n)) = run {
-            if s as usize + n == self.top {
+            if s as usize + n == top {
                 if zap {
                     self.fill(s, n, 0xff);
                 }
-                self.top = s as usize;
+                self.top.store(s as usize, Ordering::Release);
             } else {
-                self.free_run(s, n, zap);
+                self.free_run(&mut o, s, n, zap);
             }
         }
         freed
     }
 
-    fn free_run(&mut self, s: Ref, n: usize, zap: bool) {
+    fn free_run(&self, o: &mut Old, s: Ref, n: usize, zap: bool) {
         if zap {
             self.fill(s, n, 0xff);
         }
-        self.add_free(s, n);
+        self.add_free(o, s, n);
     }
 
-    fn fill(&mut self, r: Ref, n: usize, v: u8) {
+    /// Fills `n` bytes at `r` with `v`: memory being handed out, or
+    /// left behind by a collection, which no other thread reaches.
+    fn fill(&self, r: Ref, n: usize, v: u8) {
         if n == 0 {
             return;
         }
         let p = self.raw(r, 0, n);
         // SAFETY: `raw` checked that all n bytes lie inside the block;
-        // `&mut self` means no other access is in progress.
+        // no other thread can reach them now (see the method's comment),
+        // so a plain write races with nothing.
         unsafe { std::ptr::write_bytes(p, v, n) }
     }
 
@@ -630,38 +858,118 @@ impl Heap {
     /// outside the block, whatever the bytecode did: a bad one is a Rust
     /// panic, not a stray write.
     #[inline(always)]
-    fn at<T>(&self, r: Ref, off: usize) -> *mut T {
+    fn at<T>(&self, r: Ref, off: usize) -> *mut u8 {
         let a = r as usize + off;
         let end = a + size_of::<T>();
+        let top = self.top.load(Ordering::Relaxed);
         assert!(
-            a >= FIRST && end <= self.top,
-            "heap access at {a}..{end} outside 8..{}",
-            self.top
+            a >= FIRST && end <= top,
+            "heap access at {a}..{end} outside 8..{top}"
         );
         // SAFETY: a < top <= size, so the result points inside the block
         // `new` allocated, which `add` requires.
-        unsafe { self.base.as_ptr().add(a).cast::<T>() }
+        unsafe { self.base.as_ptr().add(a) }
     }
 
-    /// Reads the T at `r + off`.
+    /// Reads the T at `r + off`: a plain Java access, an atomic load
+    /// with no ordering beyond the value's own (Relaxed).
     #[inline(always)]
     pub fn get<T: Prim>(&self, r: Ref, off: usize) -> T {
         let p = self.at::<T>(r, off);
-        // SAFETY: `at` checked that all size_of::<T>() bytes are inside the
-        // block; the block was zeroed when allocated, so they are
-        // initialized; any bit pattern is a valid T (Prim); and
-        // read_unaligned has no alignment requirement. No Rust reference
-        // to the heap exists that this read could conflict with.
-        unsafe { p.read_unaligned() }
+        // SAFETY: `at` checked that all size_of::<T>() bytes are inside
+        // the block, which was zeroed when allocated, so they are
+        // initialized; any bit pattern is a valid T (Prim).
+        T::from_bits(unsafe { load(p, size_of::<T>(), Ordering::Relaxed) })
     }
 
     /// Writes `v` at `r + off`. A reference goes through `put_ref`.
     #[inline(always)]
-    pub fn put<T: Prim>(&mut self, r: Ref, off: usize, v: T) {
+    pub fn put<T: Prim>(&self, r: Ref, off: usize, v: T) {
         let p = self.at::<T>(r, off);
-        // SAFETY: as for `get`: in bounds, no alignment requirement, and
-        // `&mut self` means no other access to the heap is in progress.
-        unsafe { p.write_unaligned(v) }
+        // SAFETY: as for `get`.
+        unsafe { store(p, size_of::<T>(), v.to_bits(), Ordering::Relaxed) }
+    }
+
+    /// A volatile read (JLS 17.4): sequentially consistent. On x86-64
+    /// an ordinary load (chapter 15).
+    #[inline(always)]
+    pub fn get_volatile<T: Prim>(&self, r: Ref, off: usize) -> T {
+        let p = self.at::<T>(r, off);
+        // SAFETY: as for `get`.
+        T::from_bits(unsafe { load(p, size_of::<T>(), Ordering::SeqCst) })
+    }
+
+    /// A volatile write: sequentially consistent, so no later load of
+    /// this thread may be done before it. On x86-64 that is `xchg`, the
+    /// one barrier x86 needs (StoreLoad). `-Xjmm:release` makes it a
+    /// release store, a plain `mov`, to show what goes wrong without it.
+    #[inline(always)]
+    pub fn put_volatile<T: Prim>(&self, r: Ref, off: usize, v: T) {
+        let p = self.at::<T>(r, off);
+        let o = if WEAK_VOLATILE.load(Ordering::Relaxed) {
+            Ordering::Release
+        } else {
+            Ordering::SeqCst
+        };
+        // SAFETY: as for `get`.
+        unsafe { store(p, size_of::<T>(), v.to_bits(), o) }
+    }
+
+    /// Compare-and-swap of a 4- or 8-byte value (Unsafe's CAS, the mark
+    /// word's lock bits): sets `new` if the value is `old`, and returns
+    /// what was there. `lock cmpxchg` on x86-64.
+    pub fn cas<T: Prim>(&self, r: Ref, off: usize, old: T, new: T) -> T {
+        let p = self.at::<T>(r, off);
+        let n = size_of::<T>();
+        assert!(
+            (p as usize).is_multiple_of(n) && (n == 4 || n == 8),
+            "a compare-and-swap of {n} bytes at {}",
+            r as usize + off
+        );
+        let o = Ordering::SeqCst;
+        let (a, b) = (old.to_bits(), new.to_bits());
+        // SAFETY: `at` checked the bytes are in the block and the assert
+        // the alignment; every access to the block is atomic.
+        let v = unsafe {
+            if n == 4 {
+                let x = AtomicU32::from_ptr(p.cast());
+                let r = x.compare_exchange(a as u32, b as u32, o, o);
+                u64::from(r.unwrap_or_else(|v| v))
+            } else {
+                let x = AtomicU64::from_ptr(p.cast());
+                x.compare_exchange(a, b, o, o).unwrap_or_else(|v| v)
+            }
+        };
+        T::from_bits(v)
+    }
+}
+
+/// Copies `n` bytes from `from` to `to`, which may overlap, in atomic
+/// pieces as large as both addresses and `n` allow, in the order that
+/// does not overwrite bytes not yet copied.
+///
+/// # Safety
+/// Both ranges must lie inside the heap's block.
+unsafe fn copy_atomic(from: *mut u8, to: *mut u8, n: usize) {
+    let unit = [8, 4, 2, 1]
+        .into_iter()
+        .find(|&u| {
+            (from as usize).is_multiple_of(u)
+                && (to as usize).is_multiple_of(u)
+                && n.is_multiple_of(u)
+        })
+        .unwrap_or(1);
+    let o = Ordering::Relaxed;
+    let backward = (to as usize) > (from as usize);
+    let count = n / unit;
+    for k in 0..count {
+        let i = if backward { count - 1 - k } else { k } * unit;
+        // SAFETY: by the caller's promise both ranges are in the block;
+        // i + unit <= n, and the unit divides both addresses.
+        unsafe {
+            let v = load(from.add(i), unit, o);
+            store(to.add(i), unit, v, o);
+        }
     }
 }
 
@@ -669,14 +977,7 @@ impl Heap {
     /// Copies `n` bytes from `src + so` to `dst + do_`, which may
     /// overlap (System.arraycopy within one array, Object.clone). The
     /// copy may carry references, so `dst`'s card is dirty.
-    pub fn copy(
-        &mut self,
-        src: Ref,
-        so: usize,
-        dst: Ref,
-        do_: usize,
-        n: usize,
-    ) {
+    pub fn copy(&self, src: Ref, so: usize, dst: Ref, do_: usize, n: usize) {
         if n == 0 {
             return;
         }
@@ -685,34 +986,55 @@ impl Heap {
         self.at::<u8>(src, so + n - 1);
         let to = self.at::<u8>(dst, do_);
         self.at::<u8>(dst, do_ + n - 1);
-        // SAFETY: `at` checked that both ranges lie inside the allocated
-        // block; ptr::copy allows them to overlap, and no Rust reference
-        // into the heap exists.
-        unsafe { std::ptr::copy(from, to, n) }
+        // SAFETY: `at` checked that both ranges lie inside the block.
+        unsafe { copy_atomic(from, to, n) }
         self.dirty(dst);
     }
-}
 
-impl Heap {
-    /// A copy of `n` bytes at `r + off` (JNI's Get...ArrayElements).
+    /// A copy of `n` bytes at `r + off` (JNI's Get...ArrayElements), read
+    /// eight bytes at a time where they are aligned.
     pub fn bytes(&self, r: Ref, off: usize, n: usize) -> Vec<u8> {
-        let mut out = vec![0; n];
-        if n > 0 {
-            let from = self.raw(r, off, n);
-            // SAFETY: `raw` checked that all n bytes are inside the
-            // block; `out` is a separate allocation of n bytes.
-            unsafe { std::ptr::copy_nonoverlapping(from, out.as_mut_ptr(), n) }
+        let mut out = vec![0u8; n];
+        if n == 0 {
+            return out;
+        }
+        let p = self.raw(r, off, n);
+        let mut i = 0;
+        while i < n {
+            let w = if (p as usize + i).is_multiple_of(8) && i + 8 <= n {
+                8
+            } else {
+                1
+            };
+            // SAFETY: `raw` checked that all n bytes are in the block.
+            let v = unsafe { load(p.add(i), w, Ordering::Relaxed) };
+            out[i..i + w].copy_from_slice(&v.to_le_bytes()[..w]);
+            i += w;
         }
         out
     }
 
     /// Writes `b` at `r + off` (JNI's Release...ArrayElements).
-    pub fn put_bytes(&mut self, r: Ref, off: usize, b: &[u8]) {
-        if !b.is_empty() {
-            let to = self.raw(r, off, b.len());
-            // SAFETY: as in `bytes`, the other way; `&mut self` means no
-            // other access to the heap is in progress.
-            unsafe { std::ptr::copy_nonoverlapping(b.as_ptr(), to, b.len()) }
+    pub fn put_bytes(&self, r: Ref, off: usize, b: &[u8]) {
+        let n = b.len();
+        if n == 0 {
+            return;
+        }
+        let p = self.raw(r, off, n);
+        let mut i = 0;
+        while i < n {
+            let w = if (p as usize + i).is_multiple_of(8) && i + 8 <= n {
+                8
+            } else {
+                1
+            };
+            let mut v = [0u8; 8];
+            v[..w].copy_from_slice(&b[i..i + w]);
+            // SAFETY: `raw` checked that all n bytes are in the block.
+            unsafe {
+                store(p.add(i), w, u64::from_le_bytes(v), Ordering::Relaxed)
+            };
+            i += w;
         }
     }
 
@@ -744,7 +1066,7 @@ mod tests {
 
     #[test]
     fn bump_allocation_is_aligned_and_zeroed() {
-        let mut h = Heap::new(64, 64);
+        let h = Heap::new(64, 64);
         let a = h.alloc(12).unwrap();
         let b = h.alloc(1).unwrap();
         assert_eq!((a, b), (8, 24)); // 12 rounds up to 16
@@ -757,18 +1079,18 @@ mod tests {
 
     #[test]
     fn a_full_heap_says_so() {
-        let mut h = Heap::new(64, 64);
+        let h = Heap::new(64, 64);
         assert_eq!(h.alloc(48), Some(8));
         assert_eq!(h.alloc(16), None); // 56 used, 8 left
         assert_eq!(h.alloc(8), Some(56));
         assert_eq!(h.alloc(1), None);
-        assert_eq!(h.count, 2);
+        assert_eq!(h.count(), 2);
     }
 
     #[test]
     #[should_panic(expected = "outside")]
     fn reading_past_the_allocated_part_panics() {
-        let mut h = Heap::new(64, 64);
+        let h = Heap::new(64, 64);
         let a = h.alloc(8).unwrap();
         h.get::<i64>(a, 4);
     }
@@ -785,7 +1107,7 @@ mod tests {
         16
     }
 
-    fn object(h: &mut Heap) -> Ref {
+    fn object(h: &Heap) -> Ref {
         let r = h.alloc(16).unwrap();
         h.put::<u32>(r, 4, 1);
         r
@@ -793,8 +1115,8 @@ mod tests {
 
     #[test]
     fn a_sweep_frees_unmarked_objects_and_merges_neighbours() {
-        let mut h = Heap::new(1024, 1024);
-        let [a, b, c, d] = [0; 4].map(|_| object(&mut h));
+        let h = Heap::new(1024, 1024);
+        let [a, b, c, d] = [0; 4].map(|_| object(&h));
         h.mark(a);
         h.mark(d);
         assert_eq!(h.sweep(&sixteen, false), 2);
@@ -812,9 +1134,9 @@ mod tests {
 
     #[test]
     fn garbage_at_the_top_goes_back_to_the_bump_region() {
-        let mut h = Heap::new(1024, 1024);
-        let a = object(&mut h);
-        let _b = object(&mut h);
+        let h = Heap::new(1024, 1024);
+        let a = object(&h);
+        let _b = object(&h);
         h.mark(a);
         h.sweep(&sixteen, false);
         assert_eq!(h.used(), 16);
@@ -823,10 +1145,10 @@ mod tests {
 
     #[test]
     fn a_larger_chunk_is_split() {
-        let mut h = Heap::new(1024, 1024);
-        let a = object(&mut h);
-        let _ = [0; 3].map(|_| object(&mut h));
-        let e = object(&mut h);
+        let h = Heap::new(1024, 1024);
+        let a = object(&h);
+        let _ = [0; 3].map(|_| object(&h));
+        let e = object(&h);
         h.mark(e);
         h.sweep(&sixteen, false);
         assert_eq!(h.alloc(24), Some(a));
@@ -837,7 +1159,7 @@ mod tests {
 
     #[test]
     fn the_capacity_grows_up_to_the_maximum() {
-        let mut h = Heap::new(64, 256);
+        let h = Heap::new(64, 256);
         assert_eq!(h.alloc(64), None);
         assert!(h.grow(64));
         assert!(h.alloc(64).is_some());
@@ -849,8 +1171,8 @@ mod tests {
         // -Xms16m: a third young, aligned to 64 KB; survivors a tenth.
         let h = Heap::new(16 << 20, 16 << 20);
         assert_eq!(h.old_start(), 5440 << 10);
-        assert_eq!(h.from.capacity(), 512 << 10);
-        assert_eq!(h.to.capacity(), 512 << 10);
+        assert_eq!(h.from().capacity(), 512 << 10);
+        assert_eq!(h.to().capacity(), 512 << 10);
         assert_eq!(h.eden.end, (5440 - 1024) << 10);
         assert!(h.is_young(h.eden.start as Ref));
         assert!(!h.is_young(h.old_start() as Ref));
@@ -858,7 +1180,7 @@ mod tests {
 
     #[test]
     fn the_barrier_dirties_the_objects_card_and_cards_list_starts() {
-        let mut h = Heap::new(3 << 20, 4 << 20);
+        let h = Heap::new(3 << 20, 4 << 20);
         let young = h.alloc_young(16).unwrap();
         let a = h.alloc(16).unwrap();
         let b = h.alloc(600).unwrap();
@@ -875,7 +1197,7 @@ mod tests {
 
     #[test]
     fn a_forwarded_object_says_where_it_went() {
-        let mut h = Heap::new(3 << 20, 4 << 20);
+        let h = Heap::new(3 << 20, 4 << 20);
         let a = h.alloc_young(16).unwrap();
         h.put::<u32>(a, 4, 7);
         h.put::<i32>(a, 8, 42);

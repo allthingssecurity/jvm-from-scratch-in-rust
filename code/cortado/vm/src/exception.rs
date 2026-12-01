@@ -10,12 +10,11 @@
 //! Throwable.backtrace, a field only it reads, as an int[] of (class,
 //! method, pc) triples.
 use crate::abort::{Abort, Kind};
-use crate::class::{ClassId, Loader};
+use crate::class::{ClassId, Loader, same_method};
 use crate::heap::Ref;
 use crate::interp::{Frame, Thread};
 use crate::object;
 use crate::runtime::Vm;
-use std::rc::Rc;
 
 /// HotSpot's MaxJavaStackTraceDepth: frames kept per exception.
 const MAX_DEPTH: usize = 1024;
@@ -84,8 +83,9 @@ impl Vm {
         name: &str,
         msg: &str,
     ) -> Result<Ref, Abort> {
-        if name == "java.lang.OutOfMemoryError" && self.out_of_memory != 0 {
-            let r = self.out_of_memory;
+        let oom = self.out_of_memory.get();
+        if name == "java.lang.OutOfMemoryError" && oom != 0 {
+            let r = oom;
             self.fill_in_stack_trace(&t.frames, r);
             return Ok(r);
         }
@@ -145,7 +145,7 @@ impl Vm {
             .map(|fr| {
                 let m = &fr.method;
                 let all = &self.classes[m.class].methods;
-                let index = all.iter().position(|x| Rc::ptr_eq(x, m));
+                let index = all.iter().position(|x| same_method(x, m));
                 let index = index.expect("a frame's method is in its class");
                 [m.class as u32, index as u32, fr.pc as u32]
             })
@@ -192,7 +192,7 @@ impl Vm {
         let base = object::array_base(object::Kind::Ref);
         for (i, &(c, m, pc)) in frames.iter().take(depth as usize).enumerate() {
             let e = self.heap.get::<u32>(elements, base + 4 * i);
-            let class = self.classes[c].clone();
+            let class = self.classes[c];
             let method = &class.methods[m];
             let mirror = self.mirror(c)?;
             let declaring = self.intern(&class.name.replace('/', "."))?;
@@ -339,7 +339,7 @@ impl Vm {
         let class = self.class_id_of(ex);
         while t.frames.len() > base {
             let f = t.frames.last().expect("a frame above base");
-            let (m, cls, pc) = (f.method.clone(), f.class.clone(), f.pc);
+            let (m, cls, pc) = (f.method, f.class, f.pc);
             self.trace_exception(ex, &m.class_name, &m.name, &m.descriptor, pc);
             for h in m.handlers.iter() {
                 let range = usize::from(h.start_pc)..usize::from(h.end_pc);
@@ -347,7 +347,7 @@ impl Vm {
                     continue;
                 }
                 if h.catch_type != 0 {
-                    let c = self.resolve_type(&cls, h.catch_type)?;
+                    let c = self.resolve_type(cls, h.catch_type)?;
                     if !self.is_subtype(class, c) {
                         continue;
                     }
@@ -367,7 +367,13 @@ impl Vm {
                 f.sp += 1;
                 return Ok(());
             }
-            t.frames.pop();
+            if let Some(f) = t.frames.pop()
+                && f.monitor != 0
+            {
+                // JVMS 2.11.10: a synchronized method that completes
+                // abruptly unlocks its monitor too.
+                let _ = self.monitor_exit(f.monitor);
+            }
         }
         Err(Abort::thrown(ex))
     }
