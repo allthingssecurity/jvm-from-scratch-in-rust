@@ -1,0 +1,34 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 22:57 UTC
+Benchmark 1: ../cortado/target/release/cortado -cp out/tests Hello
+  Time (mean ± σ):      59.8 ms ±   0.8 ms    [User: 43.5 ms, System: 16.1 ms]
+  Range (min … max):    58.8 ms …  61.2 ms    20 runs
+Benchmark 2: java -Xint -XX:+UseSerialGC -Xshare:off -cp out/tests Hello
+  Time (mean ± σ):      79.1 ms ±   0.9 ms    [User: 61.4 ms, System: 18.2 ms]
+  Range (min … max):    77.2 ms …  80.6 ms    20 runs
+Benchmark 3: java -Xint -XX:+UseSerialGC -cp out/tests Hello
+  Time (mean ± σ):      41.3 ms ±   0.8 ms    [User: 21.1 ms, System: 20.1 ms]
+  Range (min … max):    40.4 ms …  43.4 ms    20 runs
+Summary
+  java -Xint -XX:+UseSerialGC -cp out/tests Hello ran
+    1.45 ± 0.03 times faster than ../cortado/target/release/cortado -cp out/tests Hello
+    1.91 ± 0.04 times faster than java -Xint -XX:+UseSerialGC -Xshare:off -cp out/tests Hello
+== the java.lang phase, 5 runs each
+cortado [startuptime] Initialize java.lang classes, 0.0200776 secs
+cortado [startuptime] Initialize java.lang classes, 0.0209060 secs
+cortado [startuptime] Initialize java.lang classes, 0.0208347 secs
+cortado [startuptime] Initialize java.lang classes, 0.0208214 secs
+cortado [startuptime] Initialize java.lang classes, 0.0204300 secs
+HotSpot -Xshare:off [0.039s][info][startuptime] Initialize java.lang classes, 0.0177387 secs
+HotSpot -Xshare:off [0.065s][info][startuptime] Create VM, 0.0636300 secs
+HotSpot -Xshare:off [0.039s][info][startuptime] Initialize java.lang classes, 0.0176577 secs
+HotSpot -Xshare:off [0.065s][info][startuptime] Create VM, 0.0643349 secs
+HotSpot -Xshare:off [0.040s][info][startuptime] Initialize java.lang classes, 0.0174031 secs
+HotSpot -Xshare:off [0.066s][info][startuptime] Create VM, 0.0652942 secs
+HotSpot -Xshare:off [0.039s][info][startuptime] Initialize java.lang classes, 0.0172863 secs
+HotSpot -Xshare:off [0.065s][info][startuptime] Create VM, 0.0637737 secs
+HotSpot -Xshare:off [0.039s][info][startuptime] Initialize java.lang classes, 0.0177729 secs
+HotSpot -Xshare:off [0.065s][info][startuptime] Create VM, 0.0637931 secs
+== max RSS (KB)
+22548 ../cortado/target/release/cortado
+29936 java -Xint -XX:+UseSerialGC -Xshare:off
+36664 java -Xint -XX:+UseSerialGC

@@ -1,0 +1,3 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-11-30 23:04 UTC
+classes: 7633
+703
