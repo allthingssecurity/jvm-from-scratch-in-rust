@@ -371,7 +371,13 @@ impl Vm {
             let sig = crate::class::java_signature(class, "main", desc);
             Abort::exception("java.lang.NoSuchMethodError", format!("'{sig}'"))
         })?;
-        self.call_java(t, m, &[u64::from(array)]).map(|_| ())
+        // Chapter 13: GC points collect in main's Java code and what it
+        // calls, not before (the boot and the launcher's Rust hold
+        // references the collector cannot see) and not after.
+        self.gc.enabled = true;
+        let r = self.call_java(t, m, &[u64::from(array)]).map(|_| ());
+        self.gc.enabled = false;
+        r
     }
 }
 

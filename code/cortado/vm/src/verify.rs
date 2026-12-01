@@ -14,7 +14,8 @@
 //! ClassVerifier (verifier.cpp at jdk-21+35), so that a VerifyError says
 //! the same on both JVMs.
 use crate::abort::Abort;
-use crate::class::{Class, ClassId, Loader};
+use crate::class::{Class, ClassId, Loader, Method};
+use crate::gc::Slots;
 use crate::op;
 use crate::runtime::Vm;
 use crate::vtype::{Fail, Frame, Origin, Reason, VType, hex_dump};
@@ -22,6 +23,7 @@ use classfile::attribute::{Attribute, Code};
 use classfile::bytecode::{self, Instruction, Operand, mnemonic};
 use classfile::stackmap::{self as sm, FrameKind};
 use classfile::{ClassFile, Constant, Member, access};
+use std::collections::HashMap;
 use std::fmt::Write;
 use std::rc::Rc;
 
@@ -116,6 +118,32 @@ impl Vm {
         let r = self.verify_class(&c);
         self.verifying_hidden = None;
         r
+    }
+
+    /// Which slots of method `m`'s frames hold references, at every
+    /// instruction (gc.rs): the type checker of this chapter run over the
+    /// method, trusting it, recording its frame at each instruction.
+    /// None if the method does not type-check that way.
+    pub(crate) fn compute_ref_maps(
+        &mut self,
+        m: &Rc<Method>,
+    ) -> Option<HashMap<usize, Slots>> {
+        let c = self.classes[m.class].clone();
+        let file = c.file.as_ref()?;
+        let i = c.methods.iter().position(|x| Rc::ptr_eq(x, m))?;
+        let member = &file.methods[i];
+        let code = member.attributes.iter().find_map(|a| match a {
+            Attribute::Code(c) => Some(c),
+            _ => None,
+        })?;
+        self.verifying_hidden = c.hidden.clone().map(|n| (n, c.id));
+        self.trusting = true;
+        self.recording = Some(HashMap::new());
+        let r = self.verify_method(&c, file, member, code);
+        self.trusting = false;
+        self.verifying_hidden = None;
+        let maps = self.recording.take();
+        r.ok().and(maps)
     }
 
     /// A class the verifier needs to look at, by the name the code
@@ -277,6 +305,11 @@ impl Vm {
                     Reason::Bytecode,
                 );
                 return Err(e.into());
+            }
+            // The collector's map (gc.rs): which slots hold references
+            // when this instruction starts.
+            if let Some(rec) = &mut self.recording {
+                rec.insert(pc, slots_of(&cur));
             }
             // An instruction that stores into a local is checked against
             // its handlers before the store (JVMS: the incoming frame).
@@ -467,7 +500,9 @@ impl Vm {
         from: &VType,
         to: &VType,
     ) -> V<bool> {
-        if from == to || *to == VType::Top {
+        // For the collector's maps (gc.rs) the class is trusted: no
+        // check, so no class is loaded and nothing allocated.
+        if self.trusting || from == to || *to == VType::Top {
             return Ok(true);
         }
         match (from, to) {
@@ -698,6 +733,9 @@ impl Vm {
         desc: &str,
         method: bool,
     ) -> V<bool> {
+        if self.trusting {
+            return Ok(false);
+        }
         let id = self.load_verified(cx.class.loader, target)?;
         let owner = if method {
             self.find_method(id, name, desc)
@@ -1664,6 +1702,14 @@ impl Vm {
 }
 
 /// The target of a branch instruction.
+/// The collector's view of a frame: reference or not, slot by slot.
+fn slots_of(f: &Frame) -> Slots {
+    Slots {
+        locals: f.locals.iter().map(VType::is_reference).collect(),
+        stack: f.stack[..f.sp].iter().map(VType::is_reference).collect(),
+    }
+}
+
 fn target(ins: &Instruction) -> i64 {
     match ins.operand {
         Operand::Branch(off) => ins.pc as i64 + i64::from(off),

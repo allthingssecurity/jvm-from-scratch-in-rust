@@ -76,15 +76,24 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
             let n = std::thread::available_parallelism();
             Ok(int(n.map_or(1, |n| n.get() as i32)))
         },
-        // No collector until chapter 13: the heap is all there is, and
-        // what has been allocated stays allocated.
-        ("java/lang/Runtime", "maxMemory" | "totalMemory", "()J") => {
+        // -Xmx, the heap's capacity now, and what of it is free
+        // (chapter 13).
+        ("java/lang/Runtime", "maxMemory", "()J") => {
             |vm, _, _| Ok(vm.heap.size() as u64)
         }
-        ("java/lang/Runtime", "freeMemory", "()J") => {
-            |vm, _, _| Ok((vm.heap.size() - vm.heap.used()) as u64)
+        ("java/lang/Runtime", "totalMemory", "()J") => {
+            |vm, _, _| Ok(vm.heap.capacity() as u64)
         }
-        ("java/lang/Runtime", "gc", "()V") => nothing,
+        ("java/lang/Runtime", "freeMemory", "()J") => {
+            |vm, _, _| Ok((vm.heap.capacity() - vm.heap.used()) as u64)
+        }
+        // System.gc(): a full collection, where one may run (gc.rs).
+        ("java/lang/Runtime", "gc", "()V") => |vm, t, a| {
+            if vm.gc_allowed() {
+                vm.collect(t, a, "System.gc()");
+            }
+            Ok(0)
+        },
         ("java/lang/Shutdown", "beforeHalt", "()V") => nothing,
         ("java/lang/Shutdown", "halt0", "(I)V") => |_, _, a| {
             let _ = std::io::stdout().flush();
@@ -373,10 +382,7 @@ impl Vm {
                 self.classes[id].instance_size
             }
         };
-        let c = self
-            .heap
-            .alloc(size)
-            .ok_or_else(crate::runtime::out_of_memory)?;
+        let c = self.allocate(size)?;
         self.heap.copy(o, 0, c, 0, size);
         self.heap.put::<u32>(c, object::MARK, 0);
         Ok(c)

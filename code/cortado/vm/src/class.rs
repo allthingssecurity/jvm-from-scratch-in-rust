@@ -293,6 +293,9 @@ pub struct Method {
     /// The address of the C function a native method is bound to through
     /// JNI (chapter 12), 0 until it is bound.
     pub(crate) jni: Cell<usize>,
+    /// Which slots hold references at each pc, for the collector
+    /// (chapter 13), computed the first time a collection needs them.
+    pub(crate) ref_maps: OnceCell<crate::gc::RefMaps>,
     /// Its exception table (JVMS 4.7.3): which handler catches what.
     pub handlers: Box<[Handler]>,
     /// Its LineNumberTable (JVMS 4.7.12), for stack traces.
@@ -397,6 +400,7 @@ impl Method {
             native: None,
             native_used: Cell::new(false),
             jni: Cell::new(0),
+            ref_maps: OnceCell::new(),
             handlers: Box::default(),
             lines: Box::default(),
             locals: Box::default(),
@@ -437,6 +441,7 @@ impl Method {
             native: None,
             native_used: Cell::new(false),
             jni: Cell::new(0),
+            ref_maps: OnceCell::new(),
             handlers: Box::default(),
             lines: Box::default(),
             locals: Box::default(),
@@ -926,6 +931,7 @@ fn method(
         native,
         native_used: Cell::new(false),
         jni: Cell::new(0),
+        ref_maps: OnceCell::new(),
         handlers: code.map_or(Box::default(), |c| c.handlers.clone().into()),
         lines: lines.unwrap_or_default(),
         locals: locals.unwrap_or_default(),

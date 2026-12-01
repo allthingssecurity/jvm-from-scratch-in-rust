@@ -10,7 +10,7 @@ use crate::class::{Class, ClassId, Entry, FieldRef, Loader, Method, State};
 use crate::heap::Ref;
 use crate::object::{self, Kind};
 use crate::op;
-use crate::runtime::{Vm, out_of_memory};
+use crate::runtime::Vm;
 use classfile::Constant;
 use classfile::bytecode::mnemonic;
 use std::rc::Rc;
@@ -55,6 +55,8 @@ impl Thread {
 enum Pending {
     Init(ClassId),
     Link,
+    /// A collection, at an allocating instruction (chapter 13).
+    Gc,
 }
 
 /// The running frame's registers: the stack, the operand stack pointer
@@ -176,12 +178,24 @@ impl Vm {
         let mut pending: Option<Pending> = None;
         'frames: loop {
             if let Some(p) = pending.take() {
+                // Initializers and linking run Java code from Rust, where
+                // no GC point may collect (gc.rs): a GC point before
+                // them, if a quarter of the heap is not free.
+                if !matches!(p, Pending::Gc)
+                    && self.gc_wanted(self.heap.capacity() / 4)
+                {
+                    self.collect(t, &[], "Allocation Failure");
+                }
                 // JVMS 5.5. When it returns, the class is initialized (or
                 // being initialized by this thread) and the instruction
                 // runs again; if it fails, the instruction throws.
                 let done = match p {
                     Pending::Init(id) => self.initialize(t, id),
                     Pending::Link => self.link_here(t),
+                    Pending::Gc => {
+                        self.collect(t, &[], "Allocation Failure");
+                        Ok(())
+                    }
                 };
                 if let Err(e) = done {
                     self.throw(t, e, base)?;
@@ -282,6 +296,12 @@ impl Vm {
                         let f = t.frames.last_mut().expect("frame");
                         f.pc = pc;
                         f.sp = base;
+                        // A GC point: the arguments are copied out, so
+                        // they are roots of their own (each one that
+                        // holds an object's address).
+                        if self.gc_wanted(0) {
+                            self.collect(t, args, "Allocation Failure");
+                        }
                         match self.call_native(&callee, t, args) {
                             Ok(v) => {
                                 let f = t.frames.last_mut().expect("frame");
@@ -348,6 +368,22 @@ impl Vm {
                     pending = Some(Pending::Link);
                     continue 'frames;
                 }};
+            }
+            // A GC point (chapter 13): before an instruction allocates
+            // `bytes`, collect if the heap is nearly full. The frame is
+            // left at the instruction with its operands on the stack,
+            // where the collector's maps expect them, and the
+            // instruction runs again afterwards.
+            macro_rules! gc {
+                ($bytes:expr) => {
+                    if self.gc_wanted($bytes) {
+                        let f = t.frames.last_mut().expect("frame");
+                        f.pc = pc;
+                        f.sp = r.sp;
+                        pending = Some(Pending::Gc);
+                        continue 'frames;
+                    }
+                };
             }
             // Whether a resolved static member may be cached: only once its
             // class is initialized, so that the next use checks again until
@@ -1034,6 +1070,7 @@ impl Vm {
                             _ => check!(self.resolve_class(&cls, index)),
                         };
                         init!(id);
+                        gc!(self.classes[id].instance_size);
                         let obj = check!(self.new_object(id));
                         r.push(u64::from(obj));
                         pc += 3;
@@ -1184,6 +1221,7 @@ impl Vm {
                         let name = format!("[{}", kind.letter());
                         let class =
                             check!(self.array_class(Loader::Boot, &name));
+                        gc!(array_bytes(r.s[r.sp - 1], kind));
                         let len = r.pop_i();
                         let a = check!(self.new_array(class, len));
                         r.push(u64::from(a));
@@ -1200,6 +1238,7 @@ impl Vm {
                             format!("[L{c};")
                         };
                         let class = check!(self.array_class(cls.loader, &name));
+                        gc!(array_bytes(r.s[r.sp - 1], Kind::Ref));
                         let len = r.pop_i();
                         let a = check!(self.new_array(class, len));
                         r.push(u64::from(a));
@@ -1212,6 +1251,7 @@ impl Vm {
                             Some(Entry::Class(id)) => *id,
                             _ => check!(self.resolve_class(&cls, index)),
                         };
+                        gc!(0);
                         let mut counts = vec![0; dims];
                         for c in counts.iter_mut().rev() {
                             *c = r.pop_i();
@@ -1310,7 +1350,8 @@ impl Vm {
             let e = "java.lang.InstantiationError";
             return Err(Abort::exception(e, c.name.replace('/', ".")));
         }
-        let r = self.heap.alloc(c.instance_size).ok_or_else(out_of_memory)?;
+        let size = c.instance_size;
+        let r = self.allocate(size)?;
         self.heap.put::<u32>(r, object::CLASS, id as u32);
         Ok(r)
     }
@@ -1327,7 +1368,7 @@ impl Vm {
         }
         let elem = self.classes[class].array.expect("an array class").elem;
         let bytes = object::array_base(elem) + len as usize * elem.size();
-        let r = self.heap.alloc(bytes).ok_or_else(out_of_memory)?;
+        let r = self.allocate(bytes)?;
         self.heap.put::<u32>(r, object::CLASS, class as u32);
         self.heap.put::<i32>(r, object::LENGTH, len);
         Ok(r)
@@ -1586,6 +1627,13 @@ impl Vm {
 }
 
 const ABSTRACT_OR_INTERFACE: u16 = 0x0400 | 0x0200;
+
+/// The bytes newarray or anewarray will ask for, `len` the count on the
+/// operand stack (a negative one throws, and asks for nothing).
+fn array_bytes(len: u64, kind: Kind) -> usize {
+    let n = (len as i32).max(0) as usize;
+    object::array_base(kind) + n * kind.size()
+}
 
 /// An abort that stops cortado, with the frames it stopped in (at most
 /// 1024, HotSpot's MaxJavaStackTraceDepth).

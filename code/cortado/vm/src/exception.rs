@@ -35,6 +35,12 @@ impl Vm {
         e: Abort,
         base: usize,
     ) -> Result<(), Abort> {
+        // The VM is about to make an exception object by running its
+        // constructor, from Rust: a GC point first (gc.rs), so that a
+        // program that throws in a loop does not fill the heap.
+        if matches!(e.kind, Kind::Exception(..)) && self.gc_wanted(0) {
+            self.collect(t, &[], "Allocation Failure");
+        }
         let mut e = e;
         loop {
             let ex = match &e.kind {

@@ -9,15 +9,18 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
-use vm::{BootPath, ClassPath, DEFAULT_HEAP, Kind, Props, Trace, Verify, Vm};
+use vm::{
+    BootPath, ClassPath, DEFAULT_HEAP, DEFAULT_INITIAL, Kind, Props, Trace,
+    Verify, Vm,
+};
 
 const USAGE: &str = "usage: cortado [-cp DIR[:DIR...]] [-Dname=value] \
-                     [--patch-module java.base=DIR[:DIR...]] [-XmxSIZE] \
+                     [--patch-module java.base=DIR[:DIR...]] [-XmsSIZE] [-XmxSIZE] [-Xgc:stress] \
                      [-Xverify:none|remote|all] [-Xjni:jdk] \
                      [-Xtrace:WHAT[,WHAT...]] CLASS [ARGS...] | \
                      -Xload:FILE\n\
                      WHAT: class+load class+init call layout heap vtable \
-                     nest exceptions natives startuptime threads indy module";
+                     nest exceptions natives startuptime threads indy module gc";
 
 /// Where cortado finds the JDK, as `java` does from its own path:
 /// $JAVA_HOME, else Ubuntu's OpenJDK 21.
@@ -58,6 +61,8 @@ fn main() -> ExitCode {
     let mut verify = Verify::default();
     let mut defines = Vec::new();
     let mut jdk_libraries = false;
+    let mut initial = None;
+    let mut stress = false;
     let run = loop {
         match args.next().as_deref() {
             Some("-cp" | "-classpath") => match args.next() {
@@ -81,6 +86,12 @@ fn main() -> ExitCode {
                 Some(n) => heap = n,
                 None => return usage(),
             },
+            Some(a) if a.starts_with("-Xms") => match size(&a[4..]) {
+                Some(n) => initial = Some(n),
+                None => return usage(),
+            },
+            // Chapter 13: collect at every GC point, to test the roots.
+            Some("-Xgc:stress") => stress = true,
             Some(a) if a.starts_with("-Xtrace:") => {
                 match Trace::parse(&a["-Xtrace:".len()..]) {
                     Some(t) => trace = t,
@@ -119,6 +130,7 @@ fn main() -> ExitCode {
     let mut vm = Vm::new(boot, ClassPath::parse(&class_path), trace, heap);
     vm.verify = verify;
     vm.jdk_libraries = jdk_libraries;
+    vm.set_heap(initial.unwrap_or(DEFAULT_INITIAL.min(heap)), stress);
     let (class, args) = match run {
         Run::Main(c, a) => (c, a),
         Run::Load(file) => return load(&mut vm, &file),
@@ -155,6 +167,9 @@ fn main() -> ExitCode {
     let result = vm.run_main(&mut t, &name, &args);
     if trace.heap {
         eprintln!("{}", vm.heap_report());
+    }
+    if trace.gc {
+        eprintln!("{}", vm.gc_report());
     }
     if trace.indy {
         eprintln!("{}", vm.intrinsic_report());

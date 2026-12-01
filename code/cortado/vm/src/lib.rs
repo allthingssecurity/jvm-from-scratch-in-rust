@@ -6,7 +6,8 @@
 //! verifier, and (from chapter 10) the boot of java.base: Strings, Class
 //! objects, the natives in Rust, real exceptions, and (from chapter 11)
 //! invokedynamic and method handles, and (from chapter 12) modules,
-//! reflection and JNI. `unsafe` code lives in `heap` and `jni` only.
+//! reflection and JNI, and (from chapter 13) a garbage collector.
+//! `unsafe` code lives in `heap` and `jni` only.
 #![deny(unsafe_code)]
 
 mod abort;
@@ -15,6 +16,7 @@ mod boot;
 mod call;
 mod class;
 mod exception;
+mod gc;
 mod heap;
 mod init;
 mod interp;
@@ -38,6 +40,7 @@ mod vtype;
 
 pub use abort::{Abort, Kind};
 pub use class::{BootPath, Class, ClassId, ClassPath, Loader, Method};
+pub use gc::DEFAULT_INITIAL;
 pub use interp::Thread;
 pub use runtime::{DEFAULT_HEAP, Props, Trace, Verify, Vm};
 

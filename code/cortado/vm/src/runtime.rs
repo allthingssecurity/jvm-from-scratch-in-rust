@@ -53,6 +53,8 @@ pub struct Trace {
     /// `-Xtrace:module`: modules as initPhase2 defines them, like
     /// `-Xlog:module+load`.
     pub module: bool,
+    /// `-Xtrace:gc`: each collection, like `-Xlog:gc`.
+    pub gc: bool,
 }
 
 impl Trace {
@@ -75,6 +77,7 @@ impl Trace {
                 "threads" => t.threads = true,
                 "indy" => t.indy = true,
                 "module" => t.module = true,
+                "gc" => t.gc = true,
                 _ => return None,
             }
         }
@@ -186,6 +189,12 @@ pub struct Vm {
     pub jdk_libraries: bool,
     /// The module graph (module.rs).
     pub(crate) modules: crate::module::Modules,
+    /// The garbage collector's state (gc.rs).
+    pub(crate) gc: crate::gc::Gc,
+    /// The verifier runs for the collector (gc.rs): it trusts the class
+    /// and records which slots hold references at each instruction.
+    pub(crate) trusting: bool,
+    pub(crate) recording: Option<HashMap<usize, crate::gc::Slots>>,
 }
 
 /// The facts about this run that the JDK reads as system properties.
@@ -219,7 +228,10 @@ impl Vm {
             loading: Vec::new(),
             inits: 0,
             nesting: 0,
-            heap: Heap::new(heap_size),
+            heap: Heap::new(
+                crate::gc::DEFAULT_INITIAL.min(heap_size),
+                heap_size,
+            ),
             trace,
             verify: Verify::default(),
             offsets: RefCell::new(HashMap::new()),
@@ -242,6 +254,12 @@ impl Vm {
             resolution_errors: HashMap::new(),
             verifying_hidden: None,
             modules: Default::default(),
+            gc: crate::gc::Gc {
+                initial: crate::gc::DEFAULT_INITIAL.min(heap_size),
+                ..Default::default()
+            },
+            trusting: false,
+            recording: None,
             files: HashMap::new(),
             jni: Default::default(),
             critical: 0,
@@ -452,13 +470,22 @@ impl Vm {
         self.interpret(&mut t)
     }
 
+    /// -Xms: the heap's capacity at first, and the least it shrinks to
+    /// (chapter 13); -Xgc:stress: collect at every GC point.
+    pub fn set_heap(&mut self, initial: usize, stress: bool) {
+        let initial = initial.min(self.heap.size());
+        self.gc.initial = initial;
+        self.heap.set_capacity(initial);
+        self.gc.stress = stress;
+    }
+
     /// `-Xtrace:heap`'s line.
     pub fn heap_report(&self) -> String {
         let h = &self.heap;
         format!(
-            "[heap] {} of {} bytes used, {} objects and arrays",
+            "[heap] {} of {} bytes used, {} objects and arrays allocated",
             h.used(),
-            h.size(),
+            h.capacity(),
             h.count
         )
     }

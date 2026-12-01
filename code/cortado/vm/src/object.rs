@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn booleans_keep_one_bit_and_bytes_sign_extend() {
-        let mut h = Heap::new(64);
+        let mut h = Heap::new(64, 64);
         let r = h.alloc(16).unwrap();
         store(&mut h, r, 0, Kind::Boolean, 3);
         assert_eq!(load(&h, r, 0, Kind::Boolean), 1);

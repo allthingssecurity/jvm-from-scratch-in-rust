@@ -86,6 +86,22 @@ const GLOBAL: usize = 2;
 const WEAK: usize = 1;
 
 impl Handles {
+    /// What C holds, for the collector (chapter 13): every local and
+    /// global reference, weak ones included until chapter 14, and the
+    /// pending exception.
+    pub(crate) fn roots(&self) -> Vec<Ref> {
+        let mut v: Vec<Ref> = self.locals.clone();
+        v.extend(&self.globals);
+        if let Some(Abort {
+            kind: AbortKind::Thrown(r),
+            ..
+        }) = &self.pending
+        {
+            v.push(*r);
+        }
+        v
+    }
+
     fn local(&mut self, r: Ref) -> Jobj {
         if r == 0 {
             return std::ptr::null_mut();
