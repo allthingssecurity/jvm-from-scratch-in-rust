@@ -1,0 +1,4 @@
+# Mac: gcloud compute instances delete jvmv-c4, 2026-12-01 13:23 UTC
+Deleted [https://www.googleapis.com/compute/v1/projects/my-project/zones/us-central1-a/instances/jvmv-c4].
+$ gcloud compute instances list --filter=name=jvmv-c4
+Listed 0 items.

@@ -1,0 +1,5 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 13:20 UTC
+$ FLAGS=-Xgc:stress,verify ./difftest.sh (nohup, after longjobs.sh; started and ended:)
+Tue Dec  1 13:05:05 UTC 2026
+Tue Dec  1 13:19:36 UTC 2026
+JIT -Xjit:opt,threshold=0,sync -Xgc:stress,verify: same 95, different 0

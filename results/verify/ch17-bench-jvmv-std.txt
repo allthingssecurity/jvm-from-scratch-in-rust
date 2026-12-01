@@ -1,0 +1,63 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 13:30 UTC
+$ ./bench.sh
+=== Fib
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xjit` | 193.6 ± 1.5 | 191.7 | 195.5 | 4.08 ± 0.06 |
+| `cortado -Xjit:opt` | 161.3 ± 1.0 | 159.6 | 162.2 | 3.40 ± 0.05 |
+| `cortado -Xjit:opt,noinline` | 195.8 ± 0.9 | 194.9 | 197.1 | 4.13 ± 0.05 |
+| `java -XX:TieredStopAtLevel=1` | 47.4 ± 0.6 | 46.8 | 48.2 | 1.00 |
+| `java -XX:-TieredCompilation` | 52.9 ± 3.5 | 50.3 | 59.0 | 1.12 ± 0.08 |
+=== Loops
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xjit` | 437.9 ± 5.0 | 434.3 | 446.2 | 5.37 ± 0.09 |
+| `cortado -Xjit:opt` | 353.8 ± 1.9 | 351.6 | 355.9 | 4.34 ± 0.05 |
+| `cortado -Xjit:opt,noinline` | 354.3 ± 2.4 | 351.4 | 356.9 | 4.34 ± 0.06 |
+| `java -XX:TieredStopAtLevel=1` | 142.6 ± 1.2 | 140.7 | 144.1 | 1.75 ± 0.02 |
+| `java -XX:-TieredCompilation` | 81.6 ± 0.9 | 80.3 | 82.5 | 1.00 |
+=== Count
+| Command | Mean [s] | Min [s] | Max [s] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xjit` | 3.509 ± 0.003 | 3.506 | 3.514 | 25.76 ± 0.15 |
+| `cortado -Xjit:opt` | 0.407 ± 0.004 | 0.404 | 0.414 | 2.99 ± 0.03 |
+| `cortado -Xjit:opt,noinline` | 0.406 ± 0.002 | 0.403 | 0.408 | 2.98 ± 0.02 |
+| `java -XX:TieredStopAtLevel=1` | 0.253 ± 0.001 | 0.251 | 0.254 | 1.86 ± 0.01 |
+| `java -XX:-TieredCompilation` | 0.136 ± 0.001 | 0.136 | 0.138 | 1.00 |
+ 
+  Warning: The first benchmarking run for this command was significantly slower than the rest (3.834 s). This could be caused by (filesystem) caches that were not filled until after the first run. You are already using the '--warmup' option which helps to fill these caches before the actual benchmark. You can either try to increase the warmup count further or re-run this benchmark on a quiet system in case it was a random outlier. Alternatively, consider using the '--prepare' option to clear the caches before each timing run.
+=== Count with and without OSR
+| Command | Mean [s] | Min [s] | Max [s] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xjit:opt,noosr` | 3.570 ± 0.148 | 3.502 | 3.834 | 8.83 ± 0.37 |
+| `cortado -Xjit:opt` | 0.404 ± 0.001 | 0.403 | 0.406 | 1.00 |
+=== Rounds: /home/user/code/ch17-opt-jit/../cortado/target/release/cortado -Xjit
+round 1: fib 832040 62.7 ms, loops 1161179510000 326.0 ms
+round 2: fib 832040 64.2 ms, loops 1161179510000 254.3 ms
+round 3: fib 832040 64.9 ms, loops 1161179510000 256.7 ms
+round 4: fib 832040 64.8 ms, loops 1161179510000 254.4 ms
+round 5: fib 832040 64.0 ms, loops 1161179510000 254.7 ms
+=== Rounds: /home/user/code/ch17-opt-jit/../cortado/target/release/cortado -Xjit:opt
+round 1: fib 832040 32.7 ms, loops 1161179510000 225.3 ms
+round 2: fib 832040 33.1 ms, loops 1161179510000 209.2 ms
+round 3: fib 832040 32.6 ms, loops 1161179510000 208.5 ms
+round 4: fib 832040 32.5 ms, loops 1161179510000 208.3 ms
+round 5: fib 832040 32.3 ms, loops 1161179510000 208.7 ms
+=== Rounds: /home/user/code/ch17-opt-jit/../cortado/target/release/cortado -Xjit:opt,noinline
+round 1: fib 832040 65.7 ms, loops 1161179510000 232.8 ms
+round 2: fib 832040 66.0 ms, loops 1161179510000 208.4 ms
+round 3: fib 832040 66.1 ms, loops 1161179510000 208.8 ms
+round 4: fib 832040 66.0 ms, loops 1161179510000 208.7 ms
+round 5: fib 832040 67.0 ms, loops 1161179510000 206.8 ms
+=== Rounds: java -XX:+UseSerialGC -Xmx64m -XX:TieredStopAtLevel=1
+round 1: fib 832040 6.1 ms, loops 1161179510000 99.0 ms
+round 2: fib 832040 5.5 ms, loops 1161179510000 95.8 ms
+round 3: fib 832040 5.3 ms, loops 1161179510000 96.3 ms
+round 4: fib 832040 5.3 ms, loops 1161179510000 96.5 ms
+round 5: fib 832040 5.3 ms, loops 1161179510000 95.1 ms
+=== Rounds: java -XX:+UseSerialGC -Xmx64m -XX:-TieredCompilation
+round 1: fib 832040 7.1 ms, loops 1161179510000 36.9 ms
+round 2: fib 832040 5.2 ms, loops 1161179510000 26.0 ms
+round 3: fib 832040 5.2 ms, loops 1161179510000 25.9 ms
+round 4: fib 832040 5.2 ms, loops 1161179510000 25.9 ms
+round 5: fib 832040 5.1 ms, loops 1161179510000 25.9 ms

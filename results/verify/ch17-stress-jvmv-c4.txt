@@ -1,0 +1,6 @@
+# VM jvmv-c4, c4-standard-4, kernel 7.0.0-1018-gcp, 2026-12-01 13:14 UTC
+$ JIT=-Xjit:opt FLAGS=-Xgc:stress,verify ./difftest.sh (the ch17 snapshot, in ~/code17; started and ended:)
+Tue Dec  1 13:06:55 UTC 2026
+Tue Dec  1 13:12:48 UTC 2026
+ST17DONE
+JIT -Xjit:opt -Xgc:stress,verify: same 95, different 0

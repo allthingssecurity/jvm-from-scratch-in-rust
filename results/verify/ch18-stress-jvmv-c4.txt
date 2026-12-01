@@ -1,0 +1,8 @@
+# VM jvmv-c4, c4-standard-4, kernel 7.0.0-1018-gcp, 2026-12-01 13:23 UTC
+$ nohup ./stressjobs.sh (log out/log/stress.txt; started and ended:)
+Tue Dec  1 13:06:55 UTC 2026
+all done
+Tue Dec  1 13:23:28 UTC 2026
+STDONE
+JIT -Xjit:opt,threshold=0,sync -Xgc:stress,verify: same 97, different 0
+JIT -Xjit:opt -Xgc:stress,verify: same 97, different 0

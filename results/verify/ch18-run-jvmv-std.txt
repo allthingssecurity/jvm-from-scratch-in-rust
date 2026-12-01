@@ -1,0 +1,518 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 13:38 UTC
+$ ./run.sh (nohup, log ~/vlog/ch18-run.log)
+== the assembler against GNU as
+sqrtsd xmm1, xmm9                          f2 41 0f 51 c9
+140 cases
+== this chapter's programs on both JVMs
+same      Checks: 5 lines, exit status 0
+same      Intrinsics: 13 lines, exit status 0
+same: 2, different: 0
+== traces.sh ir
+== -Xjit:opt,nopasses
+[ir] Checks.dot([I[I)J
+  scope 0: Checks.dot([I[I)J
+  B0:
+    v0:a = param 0
+    v1:a = param 1
+    goto B1
+  B1 <- B0:
+    v2:j = const 0
+    v3:i = const 0
+    goto B2
+  B2 (loop) <- B1 B3:
+    v6:j = phi(v2, v19)
+    v7:i = phi(v3, v21)
+    nullcheck v0 [s0: @8 Checks.dot([I[I)J]
+    v9:i = arraylength v0
+    if v7 >= v9 then B4 else B3
+  B3 <- B2:
+    nullcheck v0 [s1: @16 Checks.dot([I[I)J]
+    rangecheck v0[v7] [s1: @16 Checks.dot([I[I)J]
+    v12:i = load v0[v7] Int
+    v13:j = i2l v12
+    nullcheck v1 [s2: @21 Checks.dot([I[I)J]
+    rangecheck v1[v7] [s2: @21 Checks.dot([I[I)J]
+    v16:i = load v1[v7] Int
+    v17:j = i2l v16
+    v18:j = mul v13, v17
+    v19:j = add v6, v18
+    v20:i = const 1
+    v21:i = add v7, v20
+    safepoint poll [s3: @29 Checks.dot([I[I)J]
+    goto B2
+  B4 <- B2:
+    safepoint poll [s4: @33 Checks.dot([I[I)J]
+    return v6
+  registers: v0 rsi, v1 rdi, v6 r8, v7 r9, v9 r10, v12 r10, v13 r14, v16 r10, v17 r15, v18 r10, v19 r15, v21 r10
+  stack slots: none
+  save slots: v0 0, v1 1, v6 2, v7 3, v19 4, v21 5
+[ir] Checks.sum([I)I
+  scope 0: Checks.sum([I)I
+  B0:
+    v0:a = param 0
+    goto B1
+  B1 <- B0:
+    v1:i = const 0
+    v2:i = const 0
+    goto B2
+  B2 (loop) <- B1 B3:
+    v4:i = phi(v1, v11)
+    v5:i = phi(v2, v13)
+    nullcheck v0 [s0: @6 Checks.sum([I)I]
+    v7:i = arraylength v0
+    if v5 >= v7 then B4 else B3
+  B3 <- B2:
+    nullcheck v0 [s1: @13 Checks.sum([I)I]
+    rangecheck v0[v5] [s1: @13 Checks.sum([I)I]
+    v10:i = load v0[v5] Int
+    v11:i = add v4, v10
+    v12:i = const 1
+    v13:i = add v5, v12
+    safepoint poll [s2: @19 Checks.sum([I)I]
+    goto B2
+  B4 <- B2:
+    safepoint poll [s3: @23 Checks.sum([I)I]
+    return v4
+  registers: v0 rsi, v4 rdi, v5 r8, v7 r9, v10 r9, v11 r10, v13 r9
+  stack slots: none
+  save slots: v0 0, v4 1, v5 2, v11 3, v13 4
+== -Xjit:opt
+[ir] Checks.dot([I[I)J
+  scope 0: Checks.dot([I[I)J
+  B0:
+    v0:a = param 0
+    v1:a = param 1
+    goto B1
+  B1 <- B0:
+    v2:j = const 0
+    v3:i = const 0
+    goto B2
+  B2 (loop) <- B1 B3:
+    v6:j = phi(v2, v19)
+    v7:i = phi(v3, v21)
+    nullcheck v0 [s0: @8 Checks.dot([I[I)J]
+    v9:i = arraylength v0
+    if v7 >= v9 then B4 else B3
+  B3 <- B2:
+    v12:i = load v0[v7] Int
+    v13:j = i2l v12
+    nullcheck v1 [s2: @21 Checks.dot([I[I)J]
+    rangecheck v1[v7] [s2: @21 Checks.dot([I[I)J]
+    v16:i = load v1[v7] Int
+    v17:j = i2l v16
+    v18:j = mul v13, v17
+    v19:j = add v6, v18
+    v20:i = const 1
+    v21:i = add v7, v20
+    safepoint poll [s3: @29 Checks.dot([I[I)J]
+    goto B2
+  B4 <- B2:
+    safepoint poll [s4: @33 Checks.dot([I[I)J]
+    return v6
+  registers: v0 rsi, v1 rdi, v6 r8, v7 r9, v9 r10, v12 r10, v13 r14, v16 r10, v17 r15, v18 r10, v19 r15, v21 r10
+  stack slots: none
+  save slots: v0 0, v1 1, v6 2, v7 3, v19 4, v21 5
+[ir] Checks.sum([I)I
+  scope 0: Checks.sum([I)I
+  B0:
+    v0:a = param 0
+    goto B1
+  B1 <- B0:
+    v1:i = const 0
+    v2:i = const 0
+    goto B2
+  B2 (loop) <- B1 B3:
+    v4:i = phi(v1, v11)
+    v5:i = phi(v2, v13)
+    nullcheck v0 [s0: @6 Checks.sum([I)I]
+    v7:i = arraylength v0
+    if v5 >= v7 then B4 else B3
+  B3 <- B2:
+    v10:i = load v0[v5] Int
+    v11:i = add v4, v10
+    v12:i = const 1
+    v13:i = add v5, v12
+    safepoint poll [s2: @19 Checks.sum([I)I]
+    goto B2
+  B4 <- B2:
+    safepoint poll [s3: @23 Checks.sum([I)I]
+    return v4
+  registers: v0 rsi, v4 rdi, v5 r8, v7 r9, v10 r9, v11 r10, v13 r9
+  stack slots: none
+  save slots: v0 0, v4 1, v5 2, v11 3, v13 4
+[jit]  140.607     1 opt Checks::backwards (27 bytes) after 2701 calls and 12300 back edges: 608 bytes of code in 149 us, frame 8 slots, 4 sites; checks removed: 1 null, 0 range
+[jit]  142.916     2 opt Checks::dot (34 bytes) after 3601 calls and 11400 back edges: 659 bytes of code in 169 us, frame 11 slots, 5 sites; checks removed: 1 null, 1 range
+[jit]  144.123     3 opt Checks::sum (24 bytes) after 4201 calls and 10800 back edges: 565 bytes of code in 121 us, frame 8 slots, 3 sites; checks removed: 1 null, 1 range
+[jit]  145.491     4 opt Checks::fill (19 bytes) after 5001 calls and 1820 back edges: 550 bytes of code in 93 us, frame 7 slots, 3 sites; checks removed: 1 null, 1 range
+[jit]  152.070     5 opt Checks::stride (26 bytes) after 5001 calls and 0 back edges: 595 bytes of code in 150 us, frame 8 slots, 4 sites; checks removed: 1 null, 0 range
+== traces.sh tiers
+== cortado -Xjit:opt -Xtrace:jit Loops
+[jit]  132.673     1 opt Loops::work OSR @ 5 (59 bytes) after 9 calls and 41163 back edges: 754 bytes of code in 258 us, frame 13 slots, 4 sites; checks removed: 0 null, 0 range
+[jit]  143.904    87 Loops::work (59 bytes) after 101 calls and 64768 back edges: 711 bytes of code in 69 us, 0 helper calls, 2 polls
+[jit]  202.897     2 opt Loops::work (59 bytes) after 601 calls and 65280 back edges: 714 bytes of code in 206 us, frame 13 slots, 4 sites; checks removed: 0 null, 0 range
+1161179510000
+== java -XX:+UseSerialGC -XX:-TieredCompilation -XX:+PrintCompilation Loops
+35    2 %           Loops::work @ 5 (59 bytes)
+40    3             Loops::work (59 bytes)
+1161179510000
+== the machine code
+== cortado -Xjit:opt,dump,noregs: 3-opt-Checks.sum.bin, 577 bytes
+0:	push   rbp
+1:	mov    rbp,rsp
+4:	push   rbx
+5:	push   r12
+7:	push   r13
+9:	push   r14
+b:	push   r15
+d:	sub    rsp,0x8
+11:	mov    r12,rdi
+14:	mov    rbx,rsi
+17:	mov    r13,QWORD PTR [r12]
+1b:	cmp    rsp,QWORD PTR [r12+0x8]
+20:	jb     0x21b
+26:	mov    QWORD PTR [rbx+0x18],0x0
+2d:	00 
+2e:	mov    rax,QWORD PTR [rbx]
+31:	mov    QWORD PTR [rbx+0x18],rax
+35:	mov    r11,0x0
+3c:	mov    QWORD PTR [rbx+0x20],r11
+40:	mov    r11,0x0
+47:	mov    QWORD PTR [rbx+0x28],r11
+4b:	cmp    DWORD PTR [rbx+0x18],0x0
+4f:	je     0x119
+55:	mov    eax,DWORD PTR [rbx+0x18]
+58:	mov    eax,DWORD PTR [r13+rax*1+0x8]
+5d:	mov    QWORD PTR [rbx+0x30],rax
+61:	mov    eax,DWORD PTR [rbx+0x28]
+64:	cmp    eax,DWORD PTR [rbx+0x30]
+67:	jge    0xd9
+6d:	mov    edx,DWORD PTR [rbx+0x28]
+70:	mov    eax,DWORD PTR [rbx+0x18]
+73:	lea    rax,[r13+rax*1+0x0]
+78:	mov    eax,DWORD PTR [rax+rdx*4+0xc]
+7c:	mov    QWORD PTR [rbx+0x38],rax
+80:	mov    eax,DWORD PTR [rbx+0x20]
+83:	add    eax,DWORD PTR [rbx+0x38]
+86:	mov    QWORD PTR [rbx+0x40],rax
+8a:	mov    eax,DWORD PTR [rbx+0x28]
+8d:	add    eax,0x1
+90:	mov    QWORD PTR [rbx+0x48],rax
+94:	mov    r11,QWORD PTR [r12+0x28]
+99:	cmp    BYTE PTR [r11],0x0
+9d:	je     0xc4
+a3:	movabs rsi,0x300000001
+aa:	00 00 00 
+ad:	mov    rdi,r12
+b0:	movabs rax,0x57c5a7bb9fc0
+b7:	57 00 00 
+ba:	call   rax
+bc:	test   eax,eax
+be:	jne    0x129
+c4:	mov    r11,QWORD PTR [rbx+0x40]
+c8:	mov    QWORD PTR [rbx+0x20],r11
+cc:	mov    r11,QWORD PTR [rbx+0x48]
+d0:	mov    QWORD PTR [rbx+0x28],r11
+d4:	jmp    0x4b
+d9:	mov    r11,QWORD PTR [r12+0x28]
+de:	cmp    BYTE PTR [r11],0x0
+e2:	je     0x109
+e8:	movabs rsi,0x300000002
+ef:	00 00 00 
+f2:	mov    rdi,r12
+f5:	movabs rax,0x57c5a7bb9fc0
+fc:	57 00 00 
+ff:	call   rax
+101:	test   eax,eax
+103:	jne    0x134
+109:	mov    eax,DWORD PTR [rbx+0x20]
+10c:	mov    QWORD PTR [rbx],rax
+10f:	mov    eax,0x0
+114:	jmp    0x232
+119:	mov    eax,0x1
+11e:	mov    r11d,0x0
+124:	jmp    0x13f
+129:	mov    r11d,0x1
+12f:	jmp    0x13f
+134:	mov    r11d,0x2
+13a:	jmp    0x13f
+13f:	sub    rsp,0x100
+146:	mov    QWORD PTR [rsp+0x30],rsi
+14b:	mov    QWORD PTR [rsp+0x38],rdi
+150:	mov    QWORD PTR [rsp+0x40],r8
+155:	mov    QWORD PTR [rsp+0x48],r9
+15a:	mov    QWORD PTR [rsp+0x50],r10
+15f:	mov    QWORD PTR [rsp+0x70],r14
+164:	mov    QWORD PTR [rsp+0x78],r15
+169:	movsd  QWORD PTR [rsp+0x80],xmm0
+170:	00 00 
+172:	movsd  QWORD PTR [rsp+0x88],xmm1
+179:	00 00 
+17b:	movsd  QWORD PTR [rsp+0x90],xmm2
+182:	00 00 
+184:	movsd  QWORD PTR [rsp+0x98],xmm3
+18b:	00 00 
+18d:	movsd  QWORD PTR [rsp+0xa0],xmm4
+194:	00 00 
+196:	movsd  QWORD PTR [rsp+0xa8],xmm5
+19d:	00 00 
+19f:	movsd  QWORD PTR [rsp+0xb0],xmm6
+1a6:	00 00 
+1a8:	movsd  QWORD PTR [rsp+0xb8],xmm7
+1af:	00 00 
+1b1:	movsd  QWORD PTR [rsp+0xc0],xmm8
+1b8:	00 00 00 
+1bb:	movsd  QWORD PTR [rsp+0xc8],xmm9
+1c2:	00 00 00 
+1c5:	movsd  QWORD PTR [rsp+0xd0],xmm10
+1cc:	00 00 00 
+1cf:	movsd  QWORD PTR [rsp+0xd8],xmm11
+1d6:	00 00 00 
+1d9:	movsd  QWORD PTR [rsp+0xe0],xmm12
+1e0:	00 00 00 
+1e3:	movsd  QWORD PTR [rsp+0xe8],xmm13
+1ea:	00 00 00 
+1ed:	mov    rdx,rax
+1f0:	movabs rsi,0x300000000
+1f7:	00 00 00 
+1fa:	or     rsi,r11
+1fd:	mov    rcx,rsp
+200:	mov    rdi,r12
+203:	movabs rax,0x57c5a7bb9e10
+20a:	57 00 00 
+20d:	call   rax
+20f:	add    rsp,0x100
+216:	jmp    0x232
+21b:	mov    DWORD PTR [r12+0x10],0x0
+222:	00 00 
+224:	mov    DWORD PTR [r12+0x14],0x0
+22b:	00 00 
+22d:	mov    eax,0x1
+232:	add    rsp,0x8
+236:	pop    r15
+238:	pop    r14
+23a:	pop    r13
+23c:	pop    r12
+23e:	pop    rbx
+23f:	pop    rbp
+240:	ret
+== cortado -Xjit:opt,dump: 3-opt-Checks.sum.bin, 565 bytes
+0:	push   rbp
+1:	mov    rbp,rsp
+4:	push   rbx
+5:	push   r12
+7:	push   r13
+9:	push   r14
+b:	push   r15
+d:	sub    rsp,0x8
+11:	mov    r12,rdi
+14:	mov    rbx,rsi
+17:	mov    r13,QWORD PTR [r12]
+1b:	cmp    rsp,QWORD PTR [r12+0x8]
+20:	jb     0x20f
+26:	mov    esi,DWORD PTR [rbx]
+28:	mov    rdi,0x0
+2f:	mov    r8,0x0
+36:	test   esi,esi
+38:	je     0x10d
+3e:	mov    r9d,DWORD PTR [r13+rsi*1+0x8]
+43:	cmp    r8d,r9d
+46:	jge    0xb6
+4c:	lea    rax,[r13+rsi*1+0x0]
+51:	mov    r9d,DWORD PTR [rax+r8*4+0xc]
+56:	mov    r10d,edi
+59:	add    r10d,r9d
+5c:	mov    r9d,r8d
+5f:	add    r9d,0x1
+63:	mov    r11,QWORD PTR [r12+0x28]
+68:	cmp    BYTE PTR [r11],0x0
+6c:	je     0xab
+72:	mov    QWORD PTR [rbx+0x18],rsi
+76:	mov    QWORD PTR [rbx+0x30],r10
+7a:	mov    QWORD PTR [rbx+0x38],r9
+7e:	movabs rsi,0x300000001
+85:	00 00 00 
+88:	mov    rdi,r12
+8b:	movabs rax,0x5a3fa98b0fc0
+92:	5a 00 00 
+95:	call   rax
+97:	mov    rsi,QWORD PTR [rbx+0x18]
+9b:	mov    r10,QWORD PTR [rbx+0x30]
+9f:	mov    r9,QWORD PTR [rbx+0x38]
+a3:	test   eax,eax
+a5:	jne    0x11d
+ab:	mov    rdi,r10
+ae:	mov    r8,r9
+b1:	jmp    0x36
+b6:	mov    r11,QWORD PTR [r12+0x28]
+bb:	cmp    BYTE PTR [r11],0x0
+bf:	je     0xfe
+c5:	mov    QWORD PTR [rbx+0x18],rsi
+c9:	mov    QWORD PTR [rbx+0x20],rdi
+cd:	mov    QWORD PTR [rbx+0x28],r8
+d1:	movabs rsi,0x300000002
+d8:	00 00 00 
+db:	mov    rdi,r12
+de:	movabs rax,0x5a3fa98b0fc0
+e5:	5a 00 00 
+e8:	call   rax
+ea:	mov    rsi,QWORD PTR [rbx+0x18]
+ee:	mov    rdi,QWORD PTR [rbx+0x20]
+f2:	mov    r8,QWORD PTR [rbx+0x28]
+f6:	test   eax,eax
+f8:	jne    0x128
+fe:	mov    eax,edi
+100:	mov    QWORD PTR [rbx],rax
+103:	mov    eax,0x0
+108:	jmp    0x226
+10d:	mov    eax,0x1
+112:	mov    r11d,0x0
+118:	jmp    0x133
+11d:	mov    r11d,0x1
+123:	jmp    0x133
+128:	mov    r11d,0x2
+12e:	jmp    0x133
+133:	sub    rsp,0x100
+13a:	mov    QWORD PTR [rsp+0x30],rsi
+13f:	mov    QWORD PTR [rsp+0x38],rdi
+144:	mov    QWORD PTR [rsp+0x40],r8
+149:	mov    QWORD PTR [rsp+0x48],r9
+14e:	mov    QWORD PTR [rsp+0x50],r10
+153:	mov    QWORD PTR [rsp+0x70],r14
+158:	mov    QWORD PTR [rsp+0x78],r15
+15d:	movsd  QWORD PTR [rsp+0x80],xmm0
+164:	00 00 
+166:	movsd  QWORD PTR [rsp+0x88],xmm1
+16d:	00 00 
+16f:	movsd  QWORD PTR [rsp+0x90],xmm2
+176:	00 00 
+178:	movsd  QWORD PTR [rsp+0x98],xmm3
+17f:	00 00 
+181:	movsd  QWORD PTR [rsp+0xa0],xmm4
+188:	00 00 
+18a:	movsd  QWORD PTR [rsp+0xa8],xmm5
+191:	00 00 
+193:	movsd  QWORD PTR [rsp+0xb0],xmm6
+19a:	00 00 
+19c:	movsd  QWORD PTR [rsp+0xb8],xmm7
+1a3:	00 00 
+1a5:	movsd  QWORD PTR [rsp+0xc0],xmm8
+1ac:	00 00 00 
+1af:	movsd  QWORD PTR [rsp+0xc8],xmm9
+1b6:	00 00 00 
+1b9:	movsd  QWORD PTR [rsp+0xd0],xmm10
+1c0:	00 00 00 
+1c3:	movsd  QWORD PTR [rsp+0xd8],xmm11
+1ca:	00 00 00 
+1cd:	movsd  QWORD PTR [rsp+0xe0],xmm12
+1d4:	00 00 00 
+1d7:	movsd  QWORD PTR [rsp+0xe8],xmm13
+1de:	00 00 00 
+1e1:	mov    rdx,rax
+1e4:	movabs rsi,0x300000000
+1eb:	00 00 00 
+1ee:	or     rsi,r11
+1f1:	mov    rcx,rsp
+1f4:	mov    rdi,r12
+1f7:	movabs rax,0x5a3fa98b0e10
+1fe:	5a 00 00 
+201:	call   rax
+203:	add    rsp,0x100
+20a:	jmp    0x226
+20f:	mov    DWORD PTR [r12+0x10],0x0
+216:	00 00 
+218:	mov    DWORD PTR [r12+0x14],0x0
+21f:	00 00 
+221:	mov    eax,0x1
+226:	add    rsp,0x8
+22a:	pop    r15
+22c:	pop    r14
+22e:	pop    r13
+230:	pop    r12
+232:	pop    rbx
+233:	pop    rbp
+234:	ret
+== java -XX:-TieredCompilation, C2's Checks::sum
+  0x00007cffa487d420:   callq		0x7cffb791a190      ;   {runtime_call os::breakpoint()}
+  0x00007cffa487d425:   nopw		(%rax, %rax)
+  0x00007cffa487d430:   movl		%eax, -0x14000(%rsp)
+  0x00007cffa487d437:   pushq		%rbp
+  0x00007cffa487d438:   subq		$0x30, %rsp
+  0x00007cffa487d43c:   cmpl		$1, 0x20(%r15)
+  0x00007cffa487d444:   jne		0x7cffa487d59a
+  0x00007cffa487d44a:   movq		0x10(%rsi), %r13
+  0x00007cffa487d44e:   movl		8(%rsi), %ebx
+  0x00007cffa487d451:   movl		(%rsi), %ebp
+  0x00007cffa487d453:   movq		%rsi, %rdi
+  0x00007cffa487d456:   movabsq		$0x7cffb79d23a0, %r10
+  0x00007cffa487d460:   callq		*%r10
+  0x00007cffa487d463:   nopl		(%rax, %rax)        ;   {other}
+  0x00007cffa487d46b:   movl		8(%r13), %r10d      ; implicit exception: dispatches to 0x00007cffa487d56c
+  0x00007cffa487d46f:   cmpl		$0x2708, %r10d      ;   {metadata({type array int})}
+  0x00007cffa487d476:   jne		0x7cffa487d550
+  0x00007cffa487d47c:   movl		0xc(%r13), %r10d
+  0x00007cffa487d480:   cmpl		%r10d, %ebp
+  0x00007cffa487d483:   jge		0x7cffa487d519
+  0x00007cffa487d489:   movl		%ebp, %r8d
+  0x00007cffa487d48c:   incl		%r8d
+  0x00007cffa487d48f:   movslq		%r8d, %r11
+  0x00007cffa487d492:   xorl		%r9d, %r9d
+  0x00007cffa487d495:   testl		%r8d, %r8d
+  0x00007cffa487d498:   cmovlq		%r9, %r11
+  0x00007cffa487d49c:   movl		%r11d, %r8d
+  0x00007cffa487d49f:   cmpl		%r10d, %r8d
+  0x00007cffa487d4a2:   cmovgl		%r10d, %r8d
+  0x00007cffa487d4a6:   cmpl		%r10d, %ebp
+  0x00007cffa487d4a9:   jae		0x7cffa487d52e
+  0x00007cffa487d4af:   addl		0x10(%r13, %rbp, 4), %ebx
+  0x00007cffa487d4b4:   incl		%ebp
+  0x00007cffa487d4b6:   cmpl		%r8d, %ebp
+  0x00007cffa487d4b9:   jl		0x7cffa487d4a6
+  0x00007cffa487d4bb:   leal		-7(%r10), %r8d
+  0x00007cffa487d4bf:   cmpl		%r8d, %ebp
+  0x00007cffa487d4c2:   jge		0x7cffa487d503
+  0x00007cffa487d4c4:   nopl		(%rax, %rax)
+  0x00007cffa487d4cc:   nop		
+  0x00007cffa487d4d0:   addl		0x10(%r13, %rbp, 4), %ebx
+  0x00007cffa487d4d5:   movslq		%ebp, %r11
+  0x00007cffa487d4d8:   addl		0x14(%r13, %r11, 4), %ebx
+  0x00007cffa487d4dd:   addl		0x18(%r13, %r11, 4), %ebx
+  0x00007cffa487d4e2:   addl		0x1c(%r13, %r11, 4), %ebx
+  0x00007cffa487d4e7:   addl		0x20(%r13, %r11, 4), %ebx
+  0x00007cffa487d4ec:   addl		0x24(%r13, %r11, 4), %ebx
+  0x00007cffa487d4f1:   addl		0x28(%r13, %r11, 4), %ebx
+  0x00007cffa487d4f6:   addl		0x2c(%r13, %r11, 4), %ebx
+  0x00007cffa487d4fb:   addl		$8, %ebp
+  0x00007cffa487d4fe:   cmpl		%r8d, %ebp
+  0x00007cffa487d501:   jl		0x7cffa487d4d0
+  0x00007cffa487d503:   cmpl		%r10d, %ebp
+  0x00007cffa487d506:   jge		0x7cffa487d519
+  0x00007cffa487d508:   cmpl		%r10d, %ebp
+  0x00007cffa487d50b:   jae		0x7cffa487d533
+  0x00007cffa487d50d:   addl		0x10(%r13, %rbp, 4), %ebx
+  0x00007cffa487d512:   incl		%ebp
+  0x00007cffa487d514:   cmpl		%r10d, %ebp
+  0x00007cffa487d517:   jl		0x7cffa487d508
+  0x00007cffa487d519:   movl		%ebx, %eax
+  0x00007cffa487d51b:   addq		$0x30, %rsp
+  0x00007cffa487d51f:   popq		%rbp
+  0x00007cffa487d520:   cmpq		0x450(%r15), %rsp   ;   {poll_return}
+  0x00007cffa487d527:   ja		0x7cffa487d584
+  0x00007cffa487d52d:   retq		
+  0x00007cffa487d52e:   movl		%ebx, (%rsp)
+  0x00007cffa487d531:   jmp		0x7cffa487d536
+  0x00007cffa487d533:   movl		%ebx, (%rsp)
+  0x00007cffa487d536:   movl		$0xffffffe4, %esi
+  0x00007cffa487d53b:   movq		%r13, 0x10(%rsp)
+  0x00007cffa487d540:   nop		
+  0x00007cffa487d543:   callq		0x7cffa4853300      ; ImmutableOopMap {[16]=Oop }
+                                                            ;*iaload {reexecute=0 rethrow=0 return_oop=0}
+                                                            ; - Checks::sum@13 (line 7)
+                                                            ;   {runtime_call UncommonTrapBlob}
+  0x00007cffa487d548:   nopl		0x2b8(%rax, %rax)   ;   {other}
+  0x00007cffa487d550:   movl		$0xffffff8d, %esi
+  0x00007cffa487d555:   movq		%r13, (%rsp)
+  0x00007cffa487d559:   movl		%ebx, 8(%rsp)
+== the threaded programs, once in each mode
+threads: 30 runs, 0 different
+== every earlier program, interpreted and optimized
+JIT -Xjit:opt,threshold=0,sync : same 119, different 0

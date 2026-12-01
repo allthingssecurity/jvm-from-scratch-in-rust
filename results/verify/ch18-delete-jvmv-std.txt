@@ -1,0 +1,2 @@
+# Mac: gcloud compute instances delete jvmv-std, 2026-12-01 14:49 UTC
+Deleted [https://www.googleapis.com/compute/v1/projects/my-project/zones/us-central1-a/instances/jvmv-std].

@@ -1,0 +1,45 @@
+# VM jvmv-c4, c4-standard-4, kernel 7.0.0-1018-gcp, 2026-12-01 13:06 UTC
+// What x86's minsd and maxsd return for NaN and for +0.0/-0.0:
+// minsd xmm_a, xmm_b computes a = min(a, b) as (a < b) ? a : b.
+use std::arch::asm;
+
+fn minsd(a: f64, b: f64) -> f64 {
+    let mut d = a;
+    // SAFETY: a register-only instruction, no memory access.
+    unsafe { asm!("minsd {d}, {s}", d = inout(xmm_reg) d, s = in(xmm_reg) b) };
+    d
+}
+
+fn maxsd(a: f64, b: f64) -> f64 {
+    let mut d = a;
+    // SAFETY: as above.
+    unsafe { asm!("maxsd {d}, {s}", d = inout(xmm_reg) d, s = in(xmm_reg) b) };
+    d
+}
+
+fn show(x: f64) -> String {
+    if x == 0.0 {
+        if x.is_sign_negative() { "-0.0".into() } else { "0.0".into() }
+    } else {
+        format!("{x:?}")
+    }
+}
+
+fn main() {
+    let n = f64::NAN;
+    let cases = [(n, 1.0), (1.0, n), (-0.0, 0.0), (0.0, -0.0), (1.0, 2.0)];
+    for (a, b) in cases {
+        println!(
+            "minsd({}, {}) = {}   maxsd({}, {}) = {}",
+            show(a), show(b), show(minsd(a, b)),
+            show(a), show(b), show(maxsd(a, b))
+        );
+    }
+}
+minsd(NaN, 1.0) = 1.0   maxsd(NaN, 1.0) = 1.0
+minsd(1.0, NaN) = NaN   maxsd(1.0, NaN) = NaN
+minsd(-0.0, 0.0) = 0.0   maxsd(-0.0, 0.0) = 0.0
+minsd(0.0, -0.0) = -0.0   maxsd(0.0, -0.0) = -0.0
+minsd(1.0, 2.0) = 1.0   maxsd(1.0, 2.0) = 2.0
+   156d8:	maxsd  xmm0,xmm1
+   156a2:	minsd  xmm0,xmm1

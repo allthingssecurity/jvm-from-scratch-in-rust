@@ -1,0 +1,101 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 13:30 UTC
+$ ./threads.sh 5   (three times)
+== threads.sh 5, pass 1
+Tue Dec  1 13:19:36 UTC 2026
+Counter -Xjit:opt: 5 of 5 the same
+Counter -Xjit:opt,threshold=0: 5 of 5 the same
+Counter -Xjit:opt,threshold=0,sync: 5 of 5 the same
+WaitNotify -Xjit:opt: 5 of 5 the same
+WaitNotify -Xjit:opt,threshold=0: 5 of 5 the same
+WaitNotify -Xjit:opt,threshold=0,sync: 5 of 5 the same
+InitRace -Xjit:opt: 5 of 5 the same
+InitRace -Xjit:opt,threshold=0: 5 of 5 the same
+InitRace -Xjit:opt,threshold=0,sync: 5 of 5 the same
+SleepGc -Xjit:opt: 5 of 5 the same
+SleepGc -Xjit:opt,threshold=0: 5 of 5 the same
+SleepGc -Xjit:opt,threshold=0,sync: 5 of 5 the same
+Clean -Xjit:opt: 5 of 5 the same
+Clean -Xjit:opt,threshold=0: 5 of 5 the same
+Clean -Xjit:opt,threshold=0,sync: 5 of 5 the same
+Pools -Xjit:opt: 5 of 5 the same
+Pools -Xjit:opt,threshold=0: 5 of 5 the same
+Pools -Xjit:opt,threshold=0,sync: 5 of 5 the same
+StreamIter -Xjit:opt: 5 of 5 the same
+StreamIter -Xjit:opt,threshold=0: 5 of 5 the same
+StreamIter -Xjit:opt,threshold=0,sync: 5 of 5 the same
+SystemThreads -Xjit:opt: 5 of 5 the same
+SystemThreads -Xjit:opt,threshold=0: 5 of 5 the same
+SystemThreads -Xjit:opt,threshold=0,sync: 5 of 5 the same
+Retype -Xjit:opt: 5 of 5 the same
+Retype -Xjit:opt,threshold=0: 5 of 5 the same
+Retype -Xjit:opt,threshold=0,sync: 5 of 5 the same
+Flag -Xjit:opt: 5 of 5 the same
+Flag -Xjit:opt,threshold=0: 5 of 5 the same
+Flag -Xjit:opt,threshold=0,sync: 5 of 5 the same
+threads: 150 runs, 0 different
+== threads.sh 5, pass 2
+Tue Dec  1 13:21:08 UTC 2026
+Counter -Xjit:opt: 5 of 5 the same
+Counter -Xjit:opt,threshold=0: 5 of 5 the same
+Counter -Xjit:opt,threshold=0,sync: 5 of 5 the same
+WaitNotify -Xjit:opt: 5 of 5 the same
+WaitNotify -Xjit:opt,threshold=0: 5 of 5 the same
+WaitNotify -Xjit:opt,threshold=0,sync: 5 of 5 the same
+InitRace -Xjit:opt: 5 of 5 the same
+InitRace -Xjit:opt,threshold=0: 5 of 5 the same
+InitRace -Xjit:opt,threshold=0,sync: 5 of 5 the same
+SleepGc -Xjit:opt: 5 of 5 the same
+SleepGc -Xjit:opt,threshold=0: 5 of 5 the same
+SleepGc -Xjit:opt,threshold=0,sync: 5 of 5 the same
+Clean -Xjit:opt: 5 of 5 the same
+Clean -Xjit:opt,threshold=0: 5 of 5 the same
+Clean -Xjit:opt,threshold=0,sync: 5 of 5 the same
+Pools -Xjit:opt: 5 of 5 the same
+Pools -Xjit:opt,threshold=0: 5 of 5 the same
+Pools -Xjit:opt,threshold=0,sync: 5 of 5 the same
+StreamIter -Xjit:opt: 5 of 5 the same
+StreamIter -Xjit:opt,threshold=0: 5 of 5 the same
+StreamIter -Xjit:opt,threshold=0,sync: 5 of 5 the same
+SystemThreads -Xjit:opt: 5 of 5 the same
+SystemThreads -Xjit:opt,threshold=0: 5 of 5 the same
+SystemThreads -Xjit:opt,threshold=0,sync: 5 of 5 the same
+Retype -Xjit:opt: 5 of 5 the same
+Retype -Xjit:opt,threshold=0: 5 of 5 the same
+Retype -Xjit:opt,threshold=0,sync: 5 of 5 the same
+Flag -Xjit:opt: 5 of 5 the same
+Flag -Xjit:opt,threshold=0: 5 of 5 the same
+Flag -Xjit:opt,threshold=0,sync: 5 of 5 the same
+threads: 150 runs, 0 different
+== threads.sh 5, pass 3
+Tue Dec  1 13:22:39 UTC 2026
+Counter -Xjit:opt: 5 of 5 the same
+Counter -Xjit:opt,threshold=0: 5 of 5 the same
+Counter -Xjit:opt,threshold=0,sync: 5 of 5 the same
+WaitNotify -Xjit:opt: 5 of 5 the same
+WaitNotify -Xjit:opt,threshold=0: 5 of 5 the same
+WaitNotify -Xjit:opt,threshold=0,sync: 5 of 5 the same
+InitRace -Xjit:opt: 5 of 5 the same
+InitRace -Xjit:opt,threshold=0: 5 of 5 the same
+InitRace -Xjit:opt,threshold=0,sync: 5 of 5 the same
+SleepGc -Xjit:opt: 5 of 5 the same
+SleepGc -Xjit:opt,threshold=0: 5 of 5 the same
+SleepGc -Xjit:opt,threshold=0,sync: 5 of 5 the same
+Clean -Xjit:opt: 5 of 5 the same
+Clean -Xjit:opt,threshold=0: 5 of 5 the same
+Clean -Xjit:opt,threshold=0,sync: 5 of 5 the same
+Pools -Xjit:opt: 5 of 5 the same
+Pools -Xjit:opt,threshold=0: 5 of 5 the same
+Pools -Xjit:opt,threshold=0,sync: 5 of 5 the same
+StreamIter -Xjit:opt: 5 of 5 the same
+StreamIter -Xjit:opt,threshold=0: 5 of 5 the same
+StreamIter -Xjit:opt,threshold=0,sync: 5 of 5 the same
+SystemThreads -Xjit:opt: 5 of 5 the same
+SystemThreads -Xjit:opt,threshold=0: 5 of 5 the same
+SystemThreads -Xjit:opt,threshold=0,sync: 5 of 5 the same
+Retype -Xjit:opt: 5 of 5 the same
+Retype -Xjit:opt,threshold=0: 5 of 5 the same
+Retype -Xjit:opt,threshold=0,sync: 5 of 5 the same
+Flag -Xjit:opt: 5 of 5 the same
+Flag -Xjit:opt,threshold=0: 5 of 5 the same
+Flag -Xjit:opt,threshold=0,sync: 5 of 5 the same
+threads: 150 runs, 0 different

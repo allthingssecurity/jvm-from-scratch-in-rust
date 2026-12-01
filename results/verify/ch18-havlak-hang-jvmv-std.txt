@@ -1,0 +1,55 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 14:48 UTC
+Investigating the Havlak hang of awfy.sh (ch18-awfy-jvmv-std.txt). During it, at 14:05 UTC, the stuck process (cortado -Xjit:opt -cp . Harness Havlak 15 1500, 13 iterations done) had run 13 minutes at 100% CPU on its main thread; perf record -e cpu-clock -p PID, 5 s: 45.18% vm::gc::full, 13.28% Heap::sweep, 11.21% gc::object_size, 9.91% gc::layout, 6.72% Roots::each, 6.46% Heap::mark; gdb, main thread: gc::full <- Vm::collect <- Vm::opt_new_object <- jit_rt::new_object <- compiled code (another sample: gc::full <- collect <- gc_point <- jit_slow <- jit_rt::slow <- compiled code). SIGTERM did nothing; SIGKILL ended it.
+
+== the same run with -Xtrace:gc, then on the template JIT (havlak-gc.sh)
+== cortado -Xjit:opt -Xtrace:gc Harness Havlak 15 1500 (limit 420s)
+exit status 0
+iteration 1: 5817157us, full GCs so far 1; last: [gc] GC(63) Pause Full (Allocation Failure) 61M->4M(15M) 47.717ms
+iteration 2: 5740896us, full GCs so far 3; last: [gc] GC(124) Pause Full (Allocation Failure) 6M->3M(33M) 19.797ms
+iteration 3: 5861973us, full GCs so far 5; last: [gc] GC(239) Pause Full (Allocation Failure) 61M->3M(59M) 44.400ms
+iteration 4: 5732929us, full GCs so far 6; last: [gc] GC(298) Pause Full (Allocation Failure) 61M->4M(61M) 48.945ms
+iteration 5: 5778065us, full GCs so far 8; last: [gc] GC(414) Pause Full (Allocation Failure) 61M->3M(59M) 44.947ms
+iteration 6: 5729463us, full GCs so far 10; last: [gc] GC(476) Pause Full (Allocation Failure) 7M->4M(41M) 23.022ms
+iteration 7: 6070157us, full GCs so far 12; last: [gc] GC(590) Pause Full (Allocation Failure) 61M->2M(55M) 38.949ms
+iteration 8: 5763105us, full GCs so far 14; last: [gc] GC(652) Pause Full (Allocation Failure) 6M->4M(38M) 20.952ms
+iteration 9: 5755293us, full GCs so far 18; last: [gc] GC(770) Pause Full (Allocation Failure) 7M->3M(51M) 16.268ms
+iteration 10: 5768324us, full GCs so far 20; last: [gc] GC(831) Pause Full (Allocation Failure) 7M->3M(35M) 15.570ms
+iteration 11: 5775197us, full GCs so far 23; last: [gc] GC(950) Pause Full (Allocation Failure) 61M->3M(45M) 48.115ms
+iteration 12: 5719278us, full GCs so far 24; last: [gc] GC(1009) Pause Full (Allocation Failure) 61M->3M(44M) 42.371ms
+iteration 13: 5648898us, full GCs so far 25; last: [gc] GC(1069) Pause Full (Allocation Failure) 61M->3M(29M) 47.196ms
+iteration 14: 5655498us, full GCs so far 27; last: [gc] GC(1187) Pause Full (Allocation Failure) 61M->2M(29M) 39.747ms
+iteration 15: 5658643us, full GCs so far 29; last: [gc] GC(1248) Pause Full (Allocation Failure) 5M->2M(36M) 11.353ms
+full GCs in all: 29; last: [gc] GC(1248) Pause Full (Allocation Failure) 5M->2M(36M) 11.353ms
+young GCs in all: 1271
+== cortado -Xjit -Xtrace:gc Harness Havlak 15 1500 (limit 200s)
+exit status 0
+iteration 1: 7644564us, full GCs so far 1; last: [gc] GC(63) Pause Full (Allocation Failure) 61M->4M(15M) 48.554ms
+iteration 2: 7413508us, full GCs so far 3; last: [gc] GC(124) Pause Full (Allocation Failure) 6M->3M(33M) 19.354ms
+iteration 3: 7756412us, full GCs so far 5; last: [gc] GC(239) Pause Full (Allocation Failure) 61M->3M(59M) 44.056ms
+iteration 4: 7391090us, full GCs so far 6; last: [gc] GC(298) Pause Full (Allocation Failure) 61M->4M(61M) 48.651ms
+iteration 5: 7532763us, full GCs so far 8; last: [gc] GC(414) Pause Full (Allocation Failure) 61M->3M(59M) 45.877ms
+iteration 6: 7492255us, full GCs so far 10; last: [gc] GC(476) Pause Full (Allocation Failure) 7M->4M(40M) 20.692ms
+iteration 7: 7399916us, full GCs so far 12; last: [gc] GC(590) Pause Full (Allocation Failure) 61M->2M(55M) 38.543ms
+iteration 8: 7465924us, full GCs so far 14; last: [gc] GC(652) Pause Full (Allocation Failure) 6M->4M(38M) 21.262ms
+iteration 9: 7435184us, full GCs so far 17; last: [gc] GC(768) Pause Full (Allocation Failure) 61M->4M(61M) 48.087ms
+iteration 10: 7378975us, full GCs so far 18; last: [gc] GC(826) Pause Full (Allocation Failure) 61M->2M(59M) 39.659ms
+iteration 11: 7433897us, full GCs so far 22; last: [gc] GC(946) Pause Full (Allocation Failure) 7M->4M(47M) 20.400ms
+iteration 12: 7820734us, full GCs so far 23; last: [gc] GC(1004) Pause Full (Allocation Failure) 61M->2M(46M) 40.198ms
+iteration 13: 7505041us, full GCs so far 25; last: [gc] GC(1120) Pause Full (Allocation Failure) 61M->3M(46M) 46.857ms
+iteration 14: 7460683us, full GCs so far 27; last: [gc] GC(1182) Pause Full (Allocation Failure) 7M->4M(47M) 21.183ms
+iteration 15: 7482899us, full GCs so far 30; last: [gc] GC(1298) Pause Full (Allocation Failure) 61M->3M(46M) 45.524ms
+full GCs in all: 30; last: [gc] GC(1298) Pause Full (Allocation Failure) 61M->3M(46M) 45.524ms
+young GCs in all: 1270
+HVDONE
+
+== four more runs with -Xtrace:gc, then four without (havlak-repeat.sh, 150 s limit)
+run 1: exit status 0, 15 iterations in 90s
+run 2: exit status 0, 15 iterations in 90s
+run 3: exit status 0, 15 iterations in 90s
+run 4: exit status 0, 15 iterations in 90s
+RPDONE
+run 1: exit status 0, 15 iterations in 95s
+run 2: exit status 0, 15 iterations in 90s
+run 3: exit status 0, 15 iterations in 90s
+run 4: exit status 0, 15 iterations in 90s
+RP2DONE

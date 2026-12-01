@@ -1,0 +1,7 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 13:07 UTC
+$ nohup ./longjobs.sh (log out/log/difftest.txt; started and ended:)
+Tue Dec  1 12:59:28 UTC 2026
+all done
+JIT -Xjit:opt,threshold=0,sync : same 117, different 0
+JIT -Xjit:opt,threshold=0,sync,noinline : same 117, different 0
+JIT -Xjit:opt : same 117, different 0
