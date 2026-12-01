@@ -3,7 +3,8 @@
 # it (git tag ch14, built in ~/ch14 by ./baseline.sh) and now, on
 # chapter 5's Sieve, chapter 4's Fib and chapter 13's Churn; hyperfine,
 # one warm-up run and five measured.
-# Usage (on the VM): ./speed.sh   (after ../ch10-boot/compile.sh)
+# Usage (on the VM): ./speed.sh   (after ./run.sh, which compiles the
+#   test programs of ../ch10-boot and ../ch13-gc, and ./baseline.sh)
 cd "$(dirname "$0")/../ch10-boot"
 CORTADO=../cortado/target/release/cortado
 CH14=$HOME/ch14/code/cortado/target/release/cortado
