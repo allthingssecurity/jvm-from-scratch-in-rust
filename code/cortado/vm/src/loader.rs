@@ -441,8 +441,10 @@ impl Vm {
         if c.static_size > 0 {
             // Chapter 13: a header, so that the collector's walk over the
             // heap can step over the block; the fields start after it.
+            // Chapter 14: in the old generation, which never moves, since
+            // Unsafe hands out the block's address (staticFieldBase).
             let size = c.static_size + 8;
-            let r = self.allocate(size)?;
+            let r = self.allocate_old(size)?;
             let size = size.next_multiple_of(8) as u32;
             self.heap.put::<u32>(r, object::MARK, size);
             self.heap.put::<u32>(r, object::CLASS, crate::heap::STATICS);

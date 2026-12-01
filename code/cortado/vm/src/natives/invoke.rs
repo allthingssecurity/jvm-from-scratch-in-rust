@@ -48,7 +48,7 @@ pub(super) fn lookup(class: &str, name: &str, _desc: &str) -> Option<Native> {
         (MHN, "setCallSiteTargetNormal" | "setCallSiteTargetVolatile") => {
             |vm, _, a| {
                 let at = vm.off("java/lang/invoke/CallSite", "target");
-                vm.heap.put::<u32>(r(a[0]), at, r(a[1]));
+                vm.heap.put_ref(r(a[0]), at, r(a[1]));
                 Ok(0)
             }
         }
@@ -104,7 +104,7 @@ fn define_class0(vm: &mut Vm, t: &mut Thread, a: &[u64]) -> Result<u64, Abort> {
     let m = vm.mirror(id)?;
     if data != 0 {
         let at = vm.off("java/lang/Class", "classData");
-        vm.heap.put::<u32>(m, at, data);
+        vm.heap.put_ref(m, at, data);
     }
     vm.link(id)?;
     if init {

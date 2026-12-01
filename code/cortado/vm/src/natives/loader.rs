@@ -69,11 +69,11 @@ pub(super) fn lookup(class: &str, name: &str, _desc: &str) -> Option<Native> {
             let strings = vm.new_ref_array("java/lang/String", &[])?;
             let bools = vm.array_class(Loader::Boot, "[Z")?;
             for f in ["classes", "packages"] {
-                vm.heap.put::<u32>(o, vm.off(a, f), strings);
+                vm.heap.put_ref(o, vm.off(a, f), strings);
             }
             for f in ["classEnabled", "packageEnabled"] {
                 let z = vm.new_array(bools, 0)?;
-                vm.heap.put::<u32>(o, vm.off(a, f), z);
+                vm.heap.put_ref(o, vm.off(a, f), z);
             }
             Ok(reference(o))
         },

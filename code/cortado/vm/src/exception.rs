@@ -39,7 +39,7 @@ impl Vm {
         // constructor, from Rust: a GC point first (gc.rs), so that a
         // program that throws in a loop does not fill the heap.
         if matches!(e.kind, Kind::Exception(..)) && self.gc_wanted(0) {
-            self.collect(t, &[], "Allocation Failure");
+            self.collect(t, &mut [], &[], crate::gc::ALLOCATION, 0);
         }
         let mut e = e;
         loop {
@@ -118,7 +118,7 @@ impl Vm {
         if !msg.is_empty() {
             let s = self.new_string(msg)?;
             let at = self.off(THROWABLE, "detailMessage");
-            self.heap.put::<u32>(r, at, s);
+            self.heap.put_ref(r, at, s);
         }
         self.fill_in_stack_trace(&t.frames, r);
         Ok(r)
@@ -160,8 +160,7 @@ impl Vm {
         for (i, v) in picked.iter().flatten().enumerate() {
             self.heap.put::<u32>(a, base + 4 * i, *v);
         }
-        self.heap
-            .put::<u32>(ex, self.off(THROWABLE, "backtrace"), a);
+        self.heap.put_ref(ex, self.off(THROWABLE, "backtrace"), a);
         let depth = picked.len() as i32;
         self.heap
             .put::<i32>(ex, self.off(THROWABLE, "depth"), depth);
@@ -214,7 +213,7 @@ impl Vm {
             };
             let put = |vm: &mut Vm, f: &'static str, v: Ref| {
                 let at = vm.off(STE, f);
-                vm.heap.put::<u32>(e, at, v);
+                vm.heap.put_ref(e, at, v);
             };
             put(self, "declaringClassObject", mirror);
             put(self, "declaringClass", declaring);
@@ -396,7 +395,7 @@ impl Vm {
         if self.classes[id].method("<init>", desc).is_none() {
             // The unit tests' stand-in has no such constructor.
             let r = self.preinitialized(t, id, "")?;
-            self.heap.put::<u32>(r, self.off(THROWABLE, "cause"), ex);
+            self.heap.put_ref(r, self.off(THROWABLE, "cause"), ex);
             return Ok(r);
         }
         self.construct(t, id, desc, &[u64::from(ex)])
@@ -428,19 +427,18 @@ impl Vm {
         let desc = "()[Ljava/lang/StackTraceElement;";
         match self.call_virtual(t, ex, "getStackTrace", desc, &[]) {
             Ok(st) => {
-                self.heap.put::<u32>(
+                self.heap.put_ref(
                     r,
                     self.off(THROWABLE, "stackTrace"),
                     st as Ref,
                 );
-                self.heap.put::<u32>(r, self.off(THROWABLE, "backtrace"), 0);
+                self.heap.put_ref(r, self.off(THROWABLE, "backtrace"), 0);
             }
             // No getStackTrace (the unit tests' Throwable): the frames.
             Err(_) => {
                 let bt =
                     self.heap.get::<u32>(ex, self.off(THROWABLE, "backtrace"));
-                self.heap
-                    .put::<u32>(r, self.off(THROWABLE, "backtrace"), bt);
+                self.heap.put_ref(r, self.off(THROWABLE, "backtrace"), bt);
             }
         }
         Some(r)
@@ -449,8 +447,7 @@ impl Vm {
     /// Sets an exception's cause, as Throwable.initCause would on a new
     /// one.
     pub(crate) fn set_cause(&mut self, ex: Ref, cause: Ref) {
-        self.heap
-            .put::<u32>(ex, self.off(THROWABLE, "cause"), cause);
+        self.heap.put_ref(ex, self.off(THROWABLE, "cause"), cause);
     }
 
     /// `-Xtrace:exceptions`, in the words of HotSpot's -Xlog:exceptions.

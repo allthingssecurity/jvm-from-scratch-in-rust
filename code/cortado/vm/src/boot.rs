@@ -204,13 +204,19 @@ impl Vm {
         self.set_static(uc, "DATA_CACHE_LINE_FLUSH_SIZE", 0);
         self.init(t, "java/lang/reflect/Method")?;
         self.init(t, "java/lang/ref/Finalizer")?;
+        // SoftReference's clock starts now, so that a soft reference made
+        // during the boot has a timestamp to compare (chapter 14;
+        // HotSpot's ReferenceProcessor::init_statics).
+        self.init(t, "java/lang/ref/SoftReference")?;
+        let now = crate::gc::now_ms() as u64;
+        self.set_static("java/lang/ref/SoftReference", "clock", now);
         // The OutOfMemoryError to throw when there is no heap left to
         // make one in (Universe::create_preallocated_out_of_memory_errors).
         let oom = self.known("java/lang/OutOfMemoryError");
         let r = self.new_object(oom)?;
         let msg = self.new_string("Java heap space")?;
         let at = self.off("java/lang/Throwable", "detailMessage");
-        self.heap.put::<u32>(r, at, msg);
+        self.heap.put_ref(r, at, msg);
         self.out_of_memory = r;
         self.call_static(t, "java/lang/System", "initPhase1", "()V", &[])?;
         for e in EXCEPTIONS {

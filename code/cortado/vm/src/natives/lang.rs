@@ -77,9 +77,10 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
             Ok(int(n.map_or(1, |n| n.get() as i32)))
         },
         // -Xmx, the heap's capacity now, and what of it is free
-        // (chapter 13).
+        // (chapter 13). The most it can hold leaves out one survivor
+        // space, which is always empty, as in HotSpot (chapter 14).
         ("java/lang/Runtime", "maxMemory", "()J") => {
-            |vm, _, _| Ok(vm.heap.size() as u64)
+            |vm, _, _| Ok((vm.heap.size() - vm.heap.to.capacity()) as u64)
         }
         ("java/lang/Runtime", "totalMemory", "()J") => {
             |vm, _, _| Ok(vm.heap.capacity() as u64)
@@ -88,9 +89,9 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
             |vm, _, _| Ok((vm.heap.capacity() - vm.heap.used()) as u64)
         }
         // System.gc(): a full collection, where one may run (gc.rs).
-        ("java/lang/Runtime", "gc", "()V") => |vm, t, a| {
+        ("java/lang/Runtime", "gc", "()V") => |vm, t, _| {
             if vm.gc_allowed() {
-                vm.collect(t, a, "System.gc()");
+                vm.collect(t, &mut [], &[], crate::gc::SYSTEM_GC, 0);
             }
             Ok(0)
         },
@@ -132,7 +133,7 @@ fn class_natives(class: &str, name: &str, desc: &str) -> Option<Native> {
             let n = vm.mirror_name(r(a[0]));
             let s = vm.intern(&n)?;
             let at = vm.off(CLASS, "name");
-            vm.heap.put::<u32>(r(a[0]), at, s);
+            vm.heap.put_ref(r(a[0]), at, s);
             Ok(reference(s))
         },
         ("isArray", _) => |vm, _, a| {
@@ -307,7 +308,7 @@ fn class_natives(class: &str, name: &str, desc: &str) -> Option<Native> {
             vm.link(id)?;
             let o = vm.new_object(id)?;
             let at = vm.off(CONSTANT_POOL, "constantPoolOop");
-            vm.heap.put::<u32>(o, at, r(a[0]));
+            vm.heap.put_ref(o, at, r(a[0]));
             Ok(reference(o))
         },
         ("setSigners", _) => nothing,
@@ -336,18 +337,21 @@ fn set_std(vm: &mut Vm, field: &str, value: u64) -> Result<u64, Abort> {
     let system = vm.known("java/lang/System");
     let (block, off, _) =
         vm.static_field(system, field).expect("System.in/out/err");
-    vm.heap.put::<u32>(block, off, r(value));
+    vm.heap.put_ref(block, off, r(value));
     Ok(0)
 }
 
 impl Vm {
     /// Object.hashCode for an object that does not override it: a
     /// number made the first time it is asked for and kept in the
-    /// object's mark word, so it never changes. The generator is
-    /// HotSpot's default (hashCode=5: Marsaglia's xor-shift, kept per
-    /// thread), and like HotSpot cortado keeps 31 bits.
+    /// object's mark word, so it never changes, even when the collector
+    /// moves the object. The generator is HotSpot's default (hashCode=5:
+    /// Marsaglia's xor-shift, kept per thread). Since chapter 14 the
+    /// mark word also holds the object's age, and the hash keeps 25
+    /// bits, as in HotSpot's 32-bit mark word.
     pub(crate) fn identity_hash(&mut self, o: Ref) -> i32 {
-        let h = self.heap.get::<u32>(o, object::MARK);
+        let mark = self.heap.get::<u32>(o, object::MARK);
+        let h = mark >> crate::heap::HASH_SHIFT;
         if h != 0 {
             return h as i32;
         }
@@ -355,11 +359,12 @@ impl Vm {
         let t = x ^ (x << 11);
         let v = (w ^ (w >> 19)) ^ (t ^ (t >> 8));
         self.hash_state = [y, z, w, v];
-        let mut v = v & 0x7fff_ffff;
+        let mut v = v & 0x01ff_ffff;
         if v == 0 {
             v = 0xbad;
         }
-        self.heap.put::<u32>(o, object::MARK, v);
+        let m = mark | (v << crate::heap::HASH_SHIFT);
+        self.heap.put::<u32>(o, object::MARK, m);
         v as i32
     }
 
@@ -398,7 +403,7 @@ impl Vm {
         let a = self.new_array(class, refs.len() as i32)?;
         let base = object::array_base(Kind::Ref);
         for (i, &x) in refs.iter().enumerate() {
-            self.heap.put::<u32>(a, base + 4 * i, x);
+            self.heap.put_ref(a, base + 4 * i, x);
         }
         Ok(a)
     }
@@ -613,7 +618,7 @@ impl Vm {
                     name(self, to)
                 )));
             }
-            self.heap.put::<u32>(dst, do_ + 4 * i, v);
+            self.heap.put_ref(dst, do_ + 4 * i, v);
         }
         Ok(())
     }

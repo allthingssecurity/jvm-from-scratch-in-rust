@@ -752,7 +752,8 @@ fn an_identity_hash_is_kept_in_the_mark_word() {
     assert!(h > 0); // 31 bits, never 0
     assert_eq!(vm.identity_hash(a), h);
     assert_ne!(vm.identity_hash(b), h);
-    assert_eq!(vm.heap.get::<u32>(a, crate::object::MARK), h as u32);
+    let mark = vm.heap.get::<u32>(a, crate::object::MARK);
+    assert_eq!(mark >> crate::heap::HASH_SHIFT, h as u32);
 }
 
 #[test]

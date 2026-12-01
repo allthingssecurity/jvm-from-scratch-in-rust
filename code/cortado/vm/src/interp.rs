@@ -7,6 +7,7 @@
 use crate::abort::Abort;
 use crate::arith;
 use crate::class::{Class, ClassId, Entry, FieldRef, Loader, Method, State};
+use crate::gc;
 use crate::heap::Ref;
 use crate::object::{self, Kind};
 use crate::op;
@@ -55,8 +56,9 @@ impl Thread {
 enum Pending {
     Init(ClassId),
     Link,
-    /// A collection, at an allocating instruction (chapter 13).
-    Gc,
+    /// A collection, at an allocating instruction that wants this many
+    /// bytes (chapters 13 and 14).
+    Gc(usize),
 }
 
 /// The running frame's registers: the stack, the operand stack pointer
@@ -181,10 +183,10 @@ impl Vm {
                 // Initializers and linking run Java code from Rust, where
                 // no GC point may collect (gc.rs): a GC point before
                 // them, if a quarter of the heap is not free.
-                if !matches!(p, Pending::Gc)
-                    && self.gc_wanted(self.heap.capacity() / 4)
+                if !matches!(p, Pending::Gc(_))
+                    && self.gc_wanted(self.heap.eden.capacity() / 4)
                 {
-                    self.collect(t, &[], "Allocation Failure");
+                    self.collect(t, &mut [], &[], gc::ALLOCATION, 0);
                 }
                 // JVMS 5.5. When it returns, the class is initialized (or
                 // being initialized by this thread) and the instruction
@@ -192,8 +194,8 @@ impl Vm {
                 let done = match p {
                     Pending::Init(id) => self.initialize(t, id),
                     Pending::Link => self.link_here(t),
-                    Pending::Gc => {
-                        self.collect(t, &[], "Allocation Failure");
+                    Pending::Gc(bytes) => {
+                        self.collect(t, &mut [], &[], gc::ALLOCATION, bytes);
                         Ok(())
                     }
                 };
@@ -285,23 +287,25 @@ impl Vm {
                         // run Java code above this frame (call.rs).
                         let mut buf = [0u64; 8];
                         let n = callee.arg_slots;
-                        let heap_args;
-                        let args: &[u64] = if n <= buf.len() {
+                        let mut heap_args;
+                        let args: &mut [u64] = if n <= buf.len() {
                             buf[..n].copy_from_slice(&r.s[base..r.sp]);
-                            &buf[..n]
+                            &mut buf[..n]
                         } else {
                             heap_args = r.s[base..r.sp].to_vec();
-                            &heap_args
+                            &mut heap_args
                         };
                         let f = t.frames.last_mut().expect("frame");
                         f.pc = pc;
                         f.sp = base;
                         // A GC point: the arguments are copied out, so
-                        // they are roots of their own (each one that
-                        // holds an object's address).
+                        // they are roots of their own, which a moving
+                        // collector rewrites (the descriptor says which
+                        // hold references).
                         if self.gc_wanted(0) {
-                            self.collect(t, args, "Allocation Failure");
+                            self.native_gc_point(t, &callee, args);
                         }
+                        let args: &[u64] = args;
                         match self.call_native(&callee, t, args) {
                             Ok(v) => {
                                 let f = t.frames.last_mut().expect("frame");
@@ -376,11 +380,12 @@ impl Vm {
             // instruction runs again afterwards.
             macro_rules! gc {
                 ($bytes:expr) => {
-                    if self.gc_wanted($bytes) {
+                    let bytes = $bytes;
+                    if self.gc_wanted(bytes) {
                         let f = t.frames.last_mut().expect("frame");
                         f.pc = pc;
                         f.sp = r.sp;
-                        pending = Some(Pending::Gc);
+                        pending = Some(Pending::Gc(bytes));
                         continue 'frames;
                     }
                 };
@@ -442,13 +447,13 @@ impl Vm {
                                 let v = match cls.cache[usize::from(index)]
                                     .get()
                                 {
-                                    Some(Entry::Ref(v)) => *v,
+                                    Some(Entry::Ref(v)) => v.get(),
                                     _ => {
                                         let u = cls.pool().utf8_entry(*utf8);
                                         let u = u.map_or(&[][..], |u| &u.units);
                                         let v = check!(self.intern_units(u));
                                         let _ = cls.cache[usize::from(index)]
-                                            .set(Entry::Ref(v));
+                                            .set(Entry::Ref(v.into()));
                                         v
                                     }
                                 };
@@ -460,7 +465,7 @@ impl Vm {
                             Some(Constant::Class { .. }) => {
                                 let v =
                                     match cls.cache[usize::from(index)].get() {
-                                        Some(Entry::Ref(v)) => *v,
+                                        Some(Entry::Ref(v)) => v.get(),
                                         Some(Entry::Class(id)) => {
                                             check!(self.mirror(*id))
                                         }
@@ -480,7 +485,7 @@ impl Vm {
                             | Some(Constant::MethodHandle { .. }) => {
                                 match cls.cache[usize::from(index)].get() {
                                     Some(Entry::Ref(v)) => {
-                                        r.push(u64::from(*v))
+                                        r.push(u64::from(v.get()))
                                     }
                                     _ => link!(),
                                 }
@@ -497,7 +502,7 @@ impl Vm {
                                     .pool()
                                     .name_and_type(*name_and_type)
                                     .map_or("", |(_, d)| d);
-                                match self.constant_value(desc, *v) {
+                                match self.constant_value(desc, v.get()) {
                                     (x, 2) => r.push2(x),
                                     (x, _) => r.push(x),
                                 }
@@ -980,7 +985,7 @@ impl Vm {
                             // The invoker takes the call's arguments and
                             // then the appendix (a MethodType here).
                             let l = l.clone();
-                            r.push(u64::from(l.appendix));
+                            r.push(u64::from(l.appendix.get()));
                             invoke!(l.invoker, 3)
                         }
                         let (Entry::Method(mr)
@@ -1058,7 +1063,7 @@ impl Vm {
                             link!()
                         };
                         let l = l.clone();
-                        r.push(u64::from(l.appendix));
+                        r.push(u64::from(l.appendix.get()));
                         invoke!(l.invoker, 5)
                     }
 
@@ -1392,7 +1397,7 @@ impl Vm {
             let base = object::array_base(Kind::Ref);
             for i in 0..counts[0] as usize {
                 let sub = self.multi_array(inner, &counts[1..])?;
-                self.heap.put::<u32>(a, base + 4 * i, sub);
+                self.heap.put_ref(a, base + 4 * i, sub);
             }
         }
         Ok(a)

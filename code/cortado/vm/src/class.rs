@@ -252,8 +252,9 @@ pub(crate) enum Entry {
     Field(FieldRef),
     /// What `ldc` pushes for a String or Class constant: the interned
     /// String, the Class object; for a MethodType, MethodHandle or
-    /// dynamic constant, the object the JDK made (invoke.rs).
-    Ref(Ref),
+    /// dynamic constant, the object the JDK made (invoke.rs). A Cell,
+    /// because a moving collector rewrites it (chapter 14).
+    Ref(Cell<Ref>),
     /// invokevirtual of MethodHandle.invokeExact and its kind: the
     /// invoker the JDK linked the call to, and its appendix.
     Linked(crate::invoke::Linked),

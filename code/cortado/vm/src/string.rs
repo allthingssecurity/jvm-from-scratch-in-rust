@@ -39,7 +39,7 @@ impl Vm {
         };
         let value = self.new_bytes(&bytes)?;
         let s = self.new_object(string)?;
-        self.heap.put::<u32>(s, self.off(STRING, "value"), value);
+        self.heap.put_ref(s, self.off(STRING, "value"), value);
         let coder = if latin1 { LATIN1 } else { UTF16 };
         self.heap.put::<u8>(s, self.off(STRING, "coder"), coder);
         Ok(s)

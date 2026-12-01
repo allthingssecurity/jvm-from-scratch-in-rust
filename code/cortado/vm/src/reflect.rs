@@ -206,15 +206,15 @@ impl Vm {
             ("parameterAnnotations", self.byte_array_of(&params_ann)?),
         ];
         for (f, v) in refs {
-            self.heap.put::<u32>(o, self.off(class, f), v);
+            self.heap.put_ref(o, self.off(class, f), v);
         }
         if !ctor {
             let name = self.intern(&m.name)?;
             let d = self.byte_array_of(&default)?;
-            self.heap.put::<u32>(o, self.off(METHOD, "name"), name);
-            self.heap.put::<u32>(o, self.off(METHOD, "returnType"), ret);
+            self.heap.put_ref(o, self.off(METHOD, "name"), name);
+            self.heap.put_ref(o, self.off(METHOD, "returnType"), ret);
             self.heap
-                .put::<u32>(o, self.off(METHOD, "annotationDefault"), d);
+                .put_ref(o, self.off(METHOD, "annotationDefault"), d);
         }
         let mods = i32::from(m.access & METHOD_MODIFIERS);
         self.heap.put::<i32>(o, self.off(class, "modifiers"), mods);
@@ -256,7 +256,7 @@ impl Vm {
             ("annotations", annotations),
         ];
         for (k, v) in refs {
-            self.heap.put::<u32>(o, self.off(FIELD, k), v);
+            self.heap.put_ref(o, self.off(FIELD, k), v);
         }
         let mods = i32::from(f.access & FIELD_MODIFIERS);
         self.heap.put::<i32>(o, self.off(FIELD, "modifiers"), mods);

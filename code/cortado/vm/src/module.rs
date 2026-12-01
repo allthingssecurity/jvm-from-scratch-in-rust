@@ -54,6 +54,33 @@ pub(crate) struct Modules {
 }
 
 impl Modules {
+    /// Calls `f` with every reference the module graph keeps, which it
+    /// may rewrite (a moving collector, chapter 14). The tables keyed by
+    /// an object are made again with the new keys.
+    pub fn each_ref(&mut self, f: &mut dyn FnMut(&mut Ref)) {
+        for m in &mut self.entries {
+            f(&mut m.object);
+            m.reads.iter_mut().for_each(&mut *f);
+            for x in m.exports.values_mut() {
+                x.to.iter_mut().for_each(&mut *f);
+            }
+        }
+        f(&mut self.boot_unnamed);
+        f(&mut self.java_base);
+        let by_object = std::mem::take(&mut self.by_object);
+        for (mut k, v) in by_object {
+            f(&mut k);
+            self.by_object.insert(k, v);
+        }
+        let packages = std::mem::take(&mut self.packages);
+        for ((mut k, p), v) in packages {
+            if k != 0 {
+                f(&mut k);
+            }
+            self.packages.insert((k, p), v);
+        }
+    }
+
     /// The module of the boot loader's package `pkg`: java.base until
     /// the module graph exists (HotSpot looks only there too), then
     /// whichever boot module has it; None if none has.
@@ -148,10 +175,9 @@ impl Vm {
     pub(crate) fn set_mirror_module(&mut self, mirror: Ref, id: ClassId) {
         let module = self.module_object(id);
         let loader = self.loader_object(self.classes[id].loader);
+        self.heap.put_ref(mirror, self.off(CLASS, "module"), module);
         self.heap
-            .put::<u32>(mirror, self.off(CLASS, "module"), module);
-        self.heap
-            .put::<u32>(mirror, self.off(CLASS, "classLoader"), loader);
+            .put_ref(mirror, self.off(CLASS, "classLoader"), loader);
     }
 
     /// Module.defineModule0(Module, boolean isOpen, String version,
@@ -236,7 +262,7 @@ impl Vm {
             .filter(|&m| m != 0)
             .collect();
         for m in mirrors {
-            self.heap.put::<u32>(m, at, module);
+            self.heap.put_ref(m, at, module);
         }
     }
 

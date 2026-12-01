@@ -74,7 +74,8 @@ pub(crate) struct LinkError {
 #[derive(Clone)]
 pub(crate) struct Linked {
     pub invoker: Rc<Method>,
-    pub appendix: Ref,
+    /// A Cell, because a moving collector rewrites it (chapter 14).
+    pub appendix: std::cell::Cell<Ref>,
 }
 
 impl Vm {
@@ -240,7 +241,7 @@ impl Vm {
         let r = self.new_object(id)?;
         self.heap.put::<i64>(r, self.off(RMN, "vmtarget"), v);
         let holder = self.mirror(m.class)?;
-        self.heap.put::<u32>(r, self.off(RMN, "vmholder"), holder);
+        self.heap.put_ref(r, self.off(RMN, "vmholder"), holder);
         self.resolved_names.insert(v, r);
         Ok(r)
     }
@@ -515,16 +516,15 @@ impl Vm {
         }
         let owner_mirror = self.mirror(owner)?;
         self.heap.put::<i32>(mn, self.off(MN, "flags"), flags);
-        self.heap.put::<u32>(mn, self.off(MN, "method"), 0);
+        self.heap.put_ref(mn, self.off(MN, "method"), 0);
         self.heap
             .put::<i64>(mn, self.off(MN, "vmindex"), offset as i64);
-        self.heap
-            .put::<u32>(mn, self.off(MN, "clazz"), owner_mirror);
+        self.heap.put_ref(mn, self.off(MN, "clazz"), owner_mirror);
         let desc = f.descriptor.clone();
         if desc.len() == 1 {
             let c = desc.chars().next().unwrap_or('V');
             let t = self.primitive_mirror(c)?;
-            self.heap.put::<u32>(mn, self.off(MN, "type"), t);
+            self.heap.put_ref(mn, self.off(MN, "type"), t);
         }
         Ok(())
     }
@@ -717,9 +717,9 @@ impl Vm {
         let rmn = self.resolved_method_name(m)?;
         let holder = self.mirror(holder)?;
         self.heap.put::<i32>(mn, self.off(MN, "flags"), flags);
-        self.heap.put::<u32>(mn, self.off(MN, "method"), rmn);
+        self.heap.put_ref(mn, self.off(MN, "method"), rmn);
         self.heap.put::<i64>(mn, self.off(MN, "vmindex"), vmindex);
-        self.heap.put::<u32>(mn, self.off(MN, "clazz"), holder);
+        self.heap.put_ref(mn, self.off(MN, "clazz"), holder);
         Ok(())
     }
 
@@ -749,7 +749,7 @@ impl Vm {
             let Some((name, desc)) = f else { return Ok(()) };
             if at(self, "name") == 0 {
                 let s = self.intern(&name)?;
-                self.heap.put::<u32>(mn, self.off(MN, "name"), s);
+                self.heap.put_ref(mn, self.off(MN, "name"), s);
             }
             if at(self, "type") == 0 {
                 let t = if desc.len() == 1 {
@@ -757,7 +757,7 @@ impl Vm {
                 } else {
                     self.new_string(&desc)?
                 };
-                self.heap.put::<u32>(mn, self.off(MN, "type"), t);
+                self.heap.put_ref(mn, self.off(MN, "type"), t);
             }
             return Ok(());
         }
@@ -770,15 +770,15 @@ impl Vm {
         };
         if at(self, "clazz") == 0 {
             let c = self.mirror(m.class)?;
-            self.heap.put::<u32>(mn, self.off(MN, "clazz"), c);
+            self.heap.put_ref(mn, self.off(MN, "clazz"), c);
         }
         if at(self, "name") == 0 {
             let s = self.intern(&m.name)?;
-            self.heap.put::<u32>(mn, self.off(MN, "name"), s);
+            self.heap.put_ref(mn, self.off(MN, "name"), s);
         }
         if at(self, "type") == 0 {
             let s = self.new_string(&m.descriptor)?;
-            self.heap.put::<u32>(mn, self.off(MN, "type"), s);
+            self.heap.put_ref(mn, self.off(MN, "type"), s);
         }
         Ok(())
     }
@@ -933,7 +933,7 @@ impl Vm {
         index: u16,
     ) -> Result<Ref, Abort> {
         if let Some(Entry::Ref(r)) = cls.cache[usize::from(index)].get() {
-            return Ok(*r);
+            return Ok(r.get());
         }
         let pool = cls.pool();
         let c = pool.get(index).cloned();
@@ -977,7 +977,7 @@ impl Vm {
                 return Err(Abort::exception("java.lang.VerifyError", e));
             }
         };
-        let _ = cls.cache[usize::from(index)].set(Entry::Ref(r));
+        let _ = cls.cache[usize::from(index)].set(Entry::Ref(r.into()));
         Ok(r)
     }
 
@@ -1144,7 +1144,10 @@ impl Vm {
         })?;
         let base = object::array_base(Kind::Ref);
         let appendix = self.heap.get::<u32>(appendix, base);
-        Ok(Linked { invoker, appendix })
+        Ok(Linked {
+            invoker,
+            appendix: appendix.into(),
+        })
     }
 
     /// JVMS 5.4.3.6, a dynamically-computed constant (condy): the JDK runs

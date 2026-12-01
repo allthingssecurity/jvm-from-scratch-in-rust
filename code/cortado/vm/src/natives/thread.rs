@@ -5,7 +5,8 @@
 //! java.lang.Thread the boot makes (boot.rs). Thread.start0 records that
 //! a thread was started and does not run it. The two threads the boot
 //! starts, the Reference Handler and the Finalizer, wait for work that
-//! only a garbage collector makes, and there is none before chapter 13.
+//! only a garbage collector makes; since chapter 14 the collector does
+//! the Reference Handler's work itself (gc.rs).
 use super::{Native, boolean, nothing, r, reference};
 use crate::abort::Abort;
 use crate::runtime::Vm;
@@ -71,13 +72,23 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
             vm.heap.put::<u32>(r(a[0]), at, 0);
             Ok(0)
         },
-        // Only a collector puts references on the pending list.
-        ("java/lang/ref/Reference", "hasReferencePendingList", _)
-        | ("java/lang/ref/Reference", "getAndClearReferencePendingList", _) => {
-            |_, _, _| Ok(0)
+        // The collector puts the references it cleared on the pending
+        // list (chapter 14), and the Reference Handler's code takes them
+        // (JVM_HasReferencePendingList and its neighbours, jvm.cpp).
+        ("java/lang/ref/Reference", "hasReferencePendingList", _) => {
+            |vm, _, _| Ok(boolean(vm.gc.pending != 0))
         }
+        ("java/lang/ref/Reference", "getAndClearReferencePendingList", _) => {
+            |vm, _, _| Ok(reference(std::mem::take(&mut vm.gc.pending)))
+        }
+        // cortado calls processPendingReferences only when the list is
+        // not empty (gc.rs); with one thread, waiting for an empty one
+        // would be waiting forever.
         ("java/lang/ref/Reference", "waitForReferencePendingList", _) => {
-            |_, _, _| {
+            |vm, _, _| {
+                if vm.gc.pending != 0 {
+                    return Ok(0);
+                }
                 let e = "waiting for the collector's references";
                 Err(Abort::unsupported(e, 15))
             }

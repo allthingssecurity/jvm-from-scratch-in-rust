@@ -46,7 +46,7 @@ impl Vm {
                 None => self.primitive_mirror(a.elem.letter())?,
             };
             let at = self.off(CLASS, "componentType");
-            self.heap.put::<u32>(r, at, component);
+            self.heap.put_ref(r, at, component);
         }
         Ok(r)
     }
@@ -68,7 +68,7 @@ impl Vm {
         }
         let r = self.new_mirror()?;
         let at = self.off(CLASS, "module");
-        self.heap.put::<u32>(r, at, self.modules.java_base);
+        self.heap.put_ref(r, at, self.modules.java_base);
         self.primitives.push((letter, r));
         Ok(r)
     }

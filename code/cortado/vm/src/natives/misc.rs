@@ -84,7 +84,7 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
             let a = vm.new_array(class, all.len() as i32)?;
             let base = crate::object::array_base(crate::object::Kind::Ref);
             for (i, &b) in all.iter().enumerate() {
-                vm.heap.put::<u32>(a, base + 4 * i, b);
+                vm.heap.put_ref(a, base + 4 * i, b);
             }
             Ok(u64::from(a))
         },
@@ -153,7 +153,7 @@ impl Vm {
         let id = self.load_with(crate::class::Loader::Boot, ACC)?;
         self.initialize(t, id)?;
         let r = self.new_object(id)?;
-        self.heap.put::<u32>(
+        self.heap.put_ref(
             r,
             self.off(ACC, "privilegedContext"),
             context.unwrap_or(0),

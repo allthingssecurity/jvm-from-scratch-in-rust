@@ -67,6 +67,9 @@ unsafe impl Sync for Table {}
 pub(crate) struct Handles {
     pub locals: Vec<Ref>,
     pub globals: Vec<Ref>,
+    /// Which globals are weak (chapter 14: they do not keep their
+    /// object alive).
+    weak: Vec<bool>,
     free_globals: Vec<usize>,
     /// PushLocalFrame's marks.
     frames: Vec<usize>,
@@ -86,20 +89,35 @@ const GLOBAL: usize = 2;
 const WEAK: usize = 1;
 
 impl Handles {
-    /// What C holds, for the collector (chapter 13): every local and
-    /// global reference, weak ones included until chapter 14, and the
-    /// pending exception.
-    pub(crate) fn roots(&self) -> Vec<Ref> {
-        let mut v: Vec<Ref> = self.locals.clone();
-        v.extend(&self.globals);
+    /// What C holds, for the collector: every local and strong global
+    /// reference and the pending exception, which `f` may rewrite (a
+    /// moving collector, chapter 14).
+    pub(crate) fn each_root(&mut self, f: &mut dyn FnMut(&mut Ref)) {
+        self.locals.iter_mut().for_each(&mut *f);
+        for (g, &weak) in self.globals.iter_mut().zip(&self.weak) {
+            if !weak && *g != 0 {
+                f(g);
+            }
+        }
         if let Some(Abort {
             kind: AbortKind::Thrown(r),
             ..
-        }) = &self.pending
+        }) = &mut self.pending
         {
-            v.push(*r);
+            f(r);
         }
-        v
+    }
+
+    /// The weak global references after a collection: `alive` gives an
+    /// object's new address, or 0 if it died, and the reference is
+    /// cleared (HotSpot's WeakProcessor does the same for its weak
+    /// handles).
+    pub(crate) fn update_weak(&mut self, alive: impl Fn(Ref) -> Ref) {
+        for (g, &weak) in self.globals.iter_mut().zip(&self.weak) {
+            if weak && *g != 0 {
+                *g = alive(*g);
+            }
+        }
     }
 
     fn local(&mut self, r: Ref) -> Jobj {
@@ -117,10 +135,12 @@ impl Handles {
         let i = match self.free_globals.pop() {
             Some(i) => {
                 self.globals[i] = r;
+                self.weak[i] = tag == WEAK;
                 i
             }
             None => {
                 self.globals.push(r);
+                self.weak.push(tag == WEAK);
                 self.globals.len() - 1
             }
         };
@@ -143,6 +163,9 @@ impl Handles {
         };
         match r {
             Some(&r) if r != 0 => r,
+            // A weak global whose object the collector freed is null
+            // (JNI's NewWeakGlobalRef).
+            Some(_) if v & 3 == WEAK && self.weak.get(i) == Some(&true) => 0,
             _ => fatal(&format!("bad JNI reference {v:#x}")),
         }
     }
@@ -153,6 +176,7 @@ impl Handles {
             let i = (v >> 3) - 1;
             if let Some(g) = self.globals.get_mut(i) {
                 *g = 0;
+                self.weak[i] = false;
                 self.free_globals.push(i);
             }
         }
@@ -815,8 +839,8 @@ pub(crate) extern "C" fn new_global_ref(env: Env, o: Jobj) -> Jobj {
     vm.jni.global(r, GLOBAL)
 }
 
-/// A weak global reference: until chapter 14 adds weak references to
-/// the collector, it keeps its object alive like a global one.
+/// A weak global reference: it does not keep its object alive, and
+/// reads as null once the collector has freed the object (chapter 14).
 pub(crate) extern "C" fn new_weak_global_ref(env: Env, o: Jobj) -> Jobj {
     // SAFETY: as in find_class.
     let (vm, _, _) = unsafe { ctx(env) };
@@ -1751,7 +1775,7 @@ pub(crate) extern "C" fn new_object_array(
     let v = vm.jni.get(init);
     let base = object::array_base(Kind::Ref);
     for i in 0..len.max(0) as usize {
-        vm.heap.put::<u32>(a, base + 4 * i, v);
+        vm.heap.put_ref(a, base + 4 * i, v);
     }
     vm.jni.local(a)
 }
@@ -1779,7 +1803,7 @@ pub(crate) extern "C" fn set_object_array_element(
     let (vm, t, _) = unsafe { ctx(env) };
     let (a, v) = (vm.jni.get(a), vm.jni.get(v));
     match vm.jni_element(a, i, Kind::Ref) {
-        Ok(off) => vm.heap.put::<u32>(a, off, v),
+        Ok(off) => vm.heap.put_ref(a, off, v),
         Err(e) => raise(vm, t, e),
     }
 }
@@ -1994,9 +2018,10 @@ arrays!(
 );
 
 /// GetPrimitiveArrayCritical: a pointer to the elements in the heap
-/// itself, no copy. Safe while nothing moves the array: cortado's heap
-/// never moves an object until chapter 14's copying collector, which
-/// will have to respect these regions, as HotSpot's GCLocker does.
+/// itself, no copy. Safe while nothing moves the array: until the
+/// region is released, `critical` keeps the collector, which moves
+/// young objects since chapter 14, from running at all, as HotSpot's
+/// GCLocker does (gc.rs, gc_allowed).
 pub(crate) extern "C" fn get_primitive_array_critical(
     env: Env,
     a: Jobj,

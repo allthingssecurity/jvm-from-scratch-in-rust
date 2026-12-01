@@ -153,7 +153,9 @@ pub fn store(h: &mut Heap, r: Ref, off: usize, kind: Kind, v: u64) {
         Kind::Boolean => h.put::<u8>(r, off, v as u8 & 1),
         Kind::Byte => h.put::<u8>(r, off, v as u8),
         Kind::Char | Kind::Short => h.put::<u16>(r, off, v as u16),
-        Kind::Int | Kind::Float | Kind::Ref => h.put::<u32>(r, off, v as u32),
+        Kind::Int | Kind::Float => h.put::<u32>(r, off, v as u32),
+        // The write barrier (chapter 14): the object's card is dirty.
+        Kind::Ref => h.put_ref(r, off, v as u32),
         Kind::Long | Kind::Double => h.put::<i64>(r, off, v as i64),
     }
 }

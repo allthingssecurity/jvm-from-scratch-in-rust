@@ -15,7 +15,7 @@ use vm::{
 };
 
 const USAGE: &str = "usage: cortado [-cp DIR[:DIR...]] [-Dname=value] \
-                     [--patch-module java.base=DIR[:DIR...]] [-XmsSIZE] [-XmxSIZE] [-Xgc:stress] \
+                     [--patch-module java.base=DIR[:DIR...]] [-XmsSIZE] [-XmxSIZE] [-Xgc:stress|verify|stress,verify] \
                      [-Xverify:none|remote|all] [-Xjni:jdk] \
                      [-Xtrace:WHAT[,WHAT...]] CLASS [ARGS...] | \
                      -Xload:FILE\n\
@@ -63,6 +63,7 @@ fn main() -> ExitCode {
     let mut jdk_libraries = false;
     let mut initial = None;
     let mut stress = false;
+    let mut verify_heap = false;
     let run = loop {
         match args.next().as_deref() {
             Some("-cp" | "-classpath") => match args.next() {
@@ -90,8 +91,18 @@ fn main() -> ExitCode {
                 Some(n) => initial = Some(n),
                 None => return usage(),
             },
-            // Chapter 13: collect at every GC point, to test the roots.
-            Some("-Xgc:stress") => stress = true,
+            // Chapter 13: collect at every GC point, to test the roots;
+            // chapter 14: check the heap and the cards around each
+            // collection.
+            Some(a) if a.starts_with("-Xgc:") => {
+                for what in a["-Xgc:".len()..].split(',') {
+                    match what {
+                        "stress" => stress = true,
+                        "verify" => verify_heap = true,
+                        _ => return usage(),
+                    }
+                }
+            }
             Some(a) if a.starts_with("-Xtrace:") => {
                 match Trace::parse(&a["-Xtrace:".len()..]) {
                     Some(t) => trace = t,
@@ -130,7 +141,8 @@ fn main() -> ExitCode {
     let mut vm = Vm::new(boot, ClassPath::parse(&class_path), trace, heap);
     vm.verify = verify;
     vm.jdk_libraries = jdk_libraries;
-    vm.set_heap(initial.unwrap_or(DEFAULT_INITIAL.min(heap)), stress);
+    let initial = initial.unwrap_or(DEFAULT_INITIAL.min(heap));
+    vm.set_heap(initial, stress, verify_heap);
     let (class, args) = match run {
         Run::Main(c, a) => (c, a),
         Run::Load(file) => return load(&mut vm, &file),

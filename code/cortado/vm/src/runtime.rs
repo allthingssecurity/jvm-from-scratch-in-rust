@@ -471,12 +471,26 @@ impl Vm {
     }
 
     /// -Xms: the heap's capacity at first, and the least it shrinks to
-    /// (chapter 13); -Xgc:stress: collect at every GC point.
-    pub fn set_heap(&mut self, initial: usize, stress: bool) {
+    /// (chapter 13), and the size of the young generation, a third of it
+    /// (chapter 14); -Xgc:stress: collect at every GC point; -Xgc:verify:
+    /// check the heap around every collection. Before anything is
+    /// allocated.
+    pub fn set_heap(&mut self, initial: usize, stress: bool, verify: bool) {
         let initial = initial.min(self.heap.size());
         self.gc.initial = initial;
-        self.heap.set_capacity(initial);
+        self.heap = Heap::new(initial, self.heap.size());
         self.gc.stress = stress;
+        self.gc.verify = verify;
+        if self.trace.gc {
+            let h = &self.heap;
+            eprintln!(
+                "[gc] heap: eden {}K, survivors 2 x {}K, old {}K of {}K",
+                h.eden.capacity().div_ceil(1024),
+                h.from.capacity() >> 10,
+                h.old_capacity() >> 10,
+                (h.size() - h.old_start()) >> 10
+            );
+        }
     }
 
     /// `-Xtrace:heap`'s line.
