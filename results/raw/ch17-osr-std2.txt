@@ -1,0 +1,8 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 11:26 UTC
+== cortado -Xjit:opt -Xtrace:jit Count
+[jit]  138.831     1 opt Count::main OSR @ 22 (60 bytes) after 0 calls and 43064 back edges: 840 bytes of code in 214 us, frame 21 slots, 6 sites
+178571489285713
+== java -XX:+UseSerialGC -XX:-TieredCompilation -XX:+PrintCompilation Count
+44    2 %           Count::main @ 22 (60 bytes)
+135    2 %           Count::main @ 22 (60 bytes)   made not entrant
+178571489285713

@@ -1,0 +1,39 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 11:28 UTC
+=== osrentry: OSR code for a loop no path reaches
+== /home/user/code/ch17-opt-jit/../cortado/target/release/cortado -Xjit:opt,threshold=0,sync -Xtrace:jit Fib
+832040
+exit status 0
+== /home/user/variants/osrentry/target/release/cortado -Xjit:opt,threshold=0,sync -Xtrace:jit Fib
+     40 [jit] deopt java/lang/Integer$IntegerCache.<clinit>()V at pc 0 (not compiled: the interpreter runs it): 1 interpreter frame
+      4 [jit] made not entrant: java/lang/Integer$IntegerCache.<clinit>()V (too many traps)
+      1 [jit]   91.631   328 opt java.lang.Integer$IntegerCache::<clinit> OSR @ 168 (229 bytes) after 0 calls and 7936 back edges: 317 bytes of code in 44 us, frame 12 slots, 1 sites
+      1 [jit]   90.917   327 opt java.lang.Integer$IntegerCache::<clinit> OSR @ 168 (229 bytes) after 0 calls and 5376 back edges: 317 bytes of code in 47 us, frame 12 slots, 1 sites
+      1 [jit]   90.206   326 opt java.lang.Integer$IntegerCache::<clinit> OSR @ 168 (229 bytes) after 0 calls and 2816 back edges: 317 bytes of code in 50 us, frame 12 slots, 1 sites
+      1 [jit]   89.446   325 opt java.lang.Integer$IntegerCache::<clinit> OSR @ 168 (229 bytes) after 0 calls and 256 back edges: 317 bytes of code in 68 us, frame 12 slots, 1 sites
+832040
+exit status 0
+=== nohandshake: no safepoint after code is invalidated
+== /home/user/code/ch17-opt-jit/../cortado/target/release/cortado -Xjit:opt Retype, run 1
+worker: circles true, squares 100000, wrong 0
+main: done
+exit status 0
+== /home/user/code/ch17-opt-jit/../cortado/target/release/cortado -Xjit:opt Retype, run 2
+worker: circles true, squares 100000, wrong 0
+main: done
+exit status 0
+== /home/user/code/ch17-opt-jit/../cortado/target/release/cortado -Xjit:opt Retype, run 3
+worker: circles true, squares 100000, wrong 0
+main: done
+exit status 0
+== /home/user/variants/nohandshake/target/release/cortado -Xjit:opt Retype, run 1
+worker: circles true, squares 0, wrong 1000
+main: done
+exit status 0
+== /home/user/variants/nohandshake/target/release/cortado -Xjit:opt Retype, run 2
+worker: circles true, squares 0, wrong 1000
+main: done
+exit status 0
+== /home/user/variants/nohandshake/target/release/cortado -Xjit:opt Retype, run 3
+worker: circles true, squares 0, wrong 1000
+main: done
+exit status 0

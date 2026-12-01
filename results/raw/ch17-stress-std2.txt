@@ -1,0 +1,2 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 12:28 UTC
+JIT -Xjit:opt,threshold=0,sync -Xgc:stress,verify: same 95, different 0

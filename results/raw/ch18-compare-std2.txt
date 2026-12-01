@@ -1,0 +1,4 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 12:02 UTC
+same      Checks: 5 lines, exit status 0
+same      Intrinsics: 13 lines, exit status 0
+same: 2, different: 0

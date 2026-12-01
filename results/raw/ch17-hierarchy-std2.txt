@@ -1,0 +1,11 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 11:26 UTC
+squares: 0
+[jit]  216.405   141 Hierarchy::step (41 bytes) after 105 calls and 5238 back edges: 626 bytes of code in 36 us, 2 helper calls, 2 polls
+[jit]  229.179     4 opt Hierarchy::step (41 bytes) after 5001 calls and 7150 back edges: 953 bytes of code in 427 us, frame 20 slots, 9 sites
+[jit]   Hierarchy.step([LShape;I)D @ 28: inlined Circle.area()D (14 bytes), by class hierarchy
+[jit] made not entrant: Hierarchy.step([LShape;I)D (Square overrides Circle.area()D)
+squares: 25
+[jit] deopt Hierarchy.step([LShape;I)D at pc 8 (invalidated during a call): 1 interpreter frame
+[jit]  246.027     6 opt Hierarchy::step (41 bytes) after 5001 calls and 7200 back edges: 881 bytes of code in 386 us, frame 17 slots, 7 sites
+1.21275E9
+8.2075E8

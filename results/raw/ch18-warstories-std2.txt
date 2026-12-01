@@ -1,0 +1,62 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 12:06 UTC
+=== nonnull: a check that proves itself redundant
+== /home/user/code/ch18-codegen/../cortado/target/release/cortado -Xjit:opt,threshold=0,sync Npe
+same as -Xint
+== /home/user/variants/nonnull/target/release/cortado -Xjit:opt,threshold=0,sync Npe
+31,33d30
+< java.lang.NullPointerException: Cannot invoke "Npe.viaThis()" because "<local0>" is null
+< 	at Npe.call(Npe.java:60)
+< 	at Npe.main(Npe.java:86)
+=== intervals: oop maps from the intervals
+warning: method `iter` is never used
+  --> jit/src/lsra.rs:88:8
+   |
+77 | impl Bits {
+   | --------- method in this implementation
+...
+88 |     fn iter(&self) -> impl Iterator<Item = V> + '_ {
+   |        ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+== /home/user/code/ch18-codegen/../cortado/target/release/cortado -Xjit:opt,threshold=0,sync -Xgc:stress,verify Intrinsics
+619171196235247440
+0.0 -> 0.0 0.0
+-0.0 -> 0.0 -0.0
+2.25 -> 3.75 1.5
+-2.25 -> 3.75 NaN
+NaN -> NaN NaN
+exit status 0
+== /home/user/variants/intervals/target/release/cortado -Xjit:opt,threshold=0,sync -Xgc:stress,verify Intrinsics
+619171196235247440
+
+thread 'main' (323747) panicked at vm/src/gc.rs:1155:9:
+young collection: 256 has class word 0xffffffff, not an object
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+exit status 134
+=== stride: a counter that steps over Integer.MAX_VALUE
+== /home/user/code/ch18-codegen/../cortado/target/release/cortado -Xjit:opt,threshold=0,sync Checks
+9914850680000 fffffff
+Index 10 out of bounds for length 10
+Index 100 out of bounds for length 100
+Index -2147483645 out of bounds for length 100
+Cannot read the array length because "<parameter1>" is null
+exit status 0
+== /home/user/variants/stride/target/release/cortado -Xjit:opt,threshold=0,sync Checks
+9914850680000 fffffff
+Index 10 out of bounds for length 10
+Index 100 out of bounds for length 100
+Segmentation fault (core dumped)
+exit status 139
+=== frame: a helper's record that does not cover the frame
+== /home/user/code/ch18-codegen/../cortado/target/release/cortado -Xjit:opt,threshold=0,sync -Xmx16m -Xtrace:gc Roots
+statics 14850, local 24, stacked 1500015
+interned true, lambda 45, hash kept true, class Roots
+[gc] 108 collections (108 young, 0 full), 110.150ms in all, longest 3.993ms; heap 1356K of 7935K used, -Xmx 16384K; 385K promoted; 700 dirty cards scanned; references cleared: 0 soft, 8 weak, 0 phantom
+exit status 0
+== /home/user/variants/frame/target/release/cortado -Xjit:opt,threshold=0,sync -Xmx16m -Xtrace:gc Roots
+statics 14850, local 24, stacked 1500015
+interned true, lambda 45, hash kept true, class Roots
+[gc] 108 collections (108 young, 0 full), 119.616ms in all, longest 3.982ms; heap 1356K of 7935K used, -Xmx 16384K; 385K promoted; 702 dirty cards scanned; references cleared: 0 soft, 8 weak, 0 phantom
+exit status 0

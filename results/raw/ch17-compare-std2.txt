@@ -1,0 +1,8 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 11:25 UTC
+same      Sum: 1 lines, exit status 0
+same      Hierarchy: 4 lines, exit status 0
+same      Deopt: 16 lines, exit status 1
+same      Retype: 2 lines, exit status 0
+same      Flag: 2 lines, exit status 0
+same      Count: 1 lines, exit status 0
+same: 6, different: 0

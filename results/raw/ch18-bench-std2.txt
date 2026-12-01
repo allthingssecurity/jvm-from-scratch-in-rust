@@ -1,0 +1,84 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 12:11 UTC
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+=== Empty
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xint` | 141.4 ± 0.6 | 140.8 | 142.3 | 3.45 ± 0.06 |
+| `cortado -Xjit` | 127.9 ± 2.2 | 125.7 | 130.7 | 3.12 ± 0.07 |
+| `cortado -Xjit:opt` | 128.1 ± 1.2 | 126.8 | 130.0 | 3.12 ± 0.06 |
+| `java -Xint` | 41.0 ± 0.6 | 40.6 | 42.1 | 1.00 |
+| `java -XX:TieredStopAtLevel=1` | 44.4 ± 0.3 | 44.2 | 44.8 | 1.08 ± 0.02 |
+| `java -XX:-TieredCompilation` | 47.3 ± 1.1 | 45.7 | 48.5 | 1.15 ± 0.03 |
+=== Fib
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xint` | 359.0 ± 2.8 | 355.9 | 362.4 | 6.99 ± 0.20 |
+| `cortado -Xjit` | 202.0 ± 2.9 | 198.2 | 205.4 | 3.93 ± 0.12 |
+| `cortado -Xjit:opt` | 166.7 ± 1.8 | 164.2 | 168.7 | 3.24 ± 0.10 |
+| `java -Xint` | 115.7 ± 0.8 | 114.8 | 116.7 | 2.25 ± 0.06 |
+| `java -XX:TieredStopAtLevel=1` | 51.4 ± 1.4 | 49.5 | 52.7 | 1.00 |
+| `java -XX:-TieredCompilation` | 53.2 ± 0.9 | 52.2 | 54.6 | 1.04 ± 0.03 |
+=== Loops
+| Command | Mean [s] | Min [s] | Max [s] | Relative |
+|:---|---:|---:|---:|---:|
+| `cortado -Xint` | 1.990 ± 0.028 | 1.958 | 2.035 | 22.54 ± 1.59 |
+| `cortado -Xjit` | 0.455 ± 0.004 | 0.450 | 0.460 | 5.15 ± 0.36 |
+| `cortado -Xjit:opt` | 0.321 ± 0.006 | 0.313 | 0.329 | 3.64 ± 0.26 |
+| `java -Xint` | 0.518 ± 0.016 | 0.508 | 0.546 | 5.86 ± 0.44 |
+| `java -XX:TieredStopAtLevel=1` | 0.145 ± 0.002 | 0.144 | 0.149 | 1.65 ± 0.12 |
+| `java -XX:-TieredCompilation` | 0.088 ± 0.006 | 0.084 | 0.099 | 1.00 |
+=== Rounds: /home/user/code/ch18-codegen/../cortado/target/release/cortado -Xint
+round 1: fib 832040 225.0 ms, loops 1161179510000 1866.1 ms
+round 2: fib 832040 229.4 ms, loops 1161179510000 1853.7 ms
+round 3: fib 832040 231.3 ms, loops 1161179510000 1841.7 ms
+round 4: fib 832040 231.2 ms, loops 1161179510000 1872.8 ms
+round 5: fib 832040 225.7 ms, loops 1161179510000 1874.0 ms
+=== Rounds: /home/user/code/ch18-codegen/../cortado/target/release/cortado -Xjit
+round 1: fib 832040 68.7 ms, loops 1161179510000 367.9 ms
+round 2: fib 832040 73.2 ms, loops 1161179510000 266.2 ms
+round 3: fib 832040 67.8 ms, loops 1161179510000 264.3 ms
+round 4: fib 832040 69.5 ms, loops 1161179510000 271.2 ms
+round 5: fib 832040 71.1 ms, loops 1161179510000 267.1 ms
+=== Rounds: /home/user/code/ch18-codegen/../cortado/target/release/cortado -Xjit:opt
+round 1: fib 832040 32.8 ms, loops 1161179510000 195.5 ms
+round 2: fib 832040 32.6 ms, loops 1161179510000 165.8 ms
+round 3: fib 832040 34.0 ms, loops 1161179510000 166.4 ms
+round 4: fib 832040 33.4 ms, loops 1161179510000 160.6 ms
+round 5: fib 832040 33.4 ms, loops 1161179510000 161.8 ms
+=== Rounds: /home/user/code/ch18-codegen/../cortado/target/release/cortado -Xjit:opt,noregs
+round 1: fib 832040 34.6 ms, loops 1161179510000 245.1 ms
+round 2: fib 832040 37.1 ms, loops 1161179510000 225.0 ms
+round 3: fib 832040 35.6 ms, loops 1161179510000 232.0 ms
+round 4: fib 832040 35.1 ms, loops 1161179510000 215.5 ms
+round 5: fib 832040 32.7 ms, loops 1161179510000 212.4 ms
+=== Rounds: /home/user/code/ch18-codegen/../cortado/target/release/cortado -Xjit:opt,nopasses
+round 1: fib 832040 33.4 ms, loops 1161179510000 191.0 ms
+round 2: fib 832040 35.4 ms, loops 1161179510000 150.6 ms
+round 3: fib 832040 32.9 ms, loops 1161179510000 156.7 ms
+round 4: fib 832040 33.7 ms, loops 1161179510000 158.0 ms
+round 5: fib 832040 33.6 ms, loops 1161179510000 158.6 ms
+=== Rounds: /home/user/code/ch18-codegen/../cortado/target/release/cortado -Xjit:opt,noinline
+round 1: fib 832040 71.6 ms, loops 1161179510000 188.1 ms
+round 2: fib 832040 73.6 ms, loops 1161179510000 154.4 ms
+round 3: fib 832040 74.5 ms, loops 1161179510000 158.9 ms
+round 4: fib 832040 71.5 ms, loops 1161179510000 151.9 ms
+round 5: fib 832040 68.3 ms, loops 1161179510000 153.3 ms
+=== Rounds: java -XX:+UseSerialGC -Xmx64m -Xint
+round 1: fib 832040 75.6 ms, loops 1161179510000 478.1 ms
+round 2: fib 832040 72.8 ms, loops 1161179510000 478.0 ms
+round 3: fib 832040 74.2 ms, loops 1161179510000 482.1 ms
+round 4: fib 832040 81.4 ms, loops 1161179510000 477.9 ms
+round 5: fib 832040 74.5 ms, loops 1161179510000 613.8 ms
+=== Rounds: java -XX:+UseSerialGC -Xmx64m -XX:TieredStopAtLevel=1
+round 1: fib 832040 11.7 ms, loops 1161179510000 147.6 ms
+round 2: fib 832040 9.3 ms, loops 1161179510000 128.2 ms
+round 3: fib 832040 5.4 ms, loops 1161179510000 101.2 ms
+round 4: fib 832040 5.5 ms, loops 1161179510000 101.6 ms
+round 5: fib 832040 5.4 ms, loops 1161179510000 98.2 ms
+=== Rounds: java -XX:+UseSerialGC -Xmx64m -XX:-TieredCompilation
+round 1: fib 832040 7.5 ms, loops 1161179510000 39.4 ms
+round 2: fib 832040 5.4 ms, loops 1161179510000 29.8 ms
+round 3: fib 832040 5.5 ms, loops 1161179510000 26.3 ms
+round 4: fib 832040 5.4 ms, loops 1161179510000 27.6 ms
+round 5: fib 832040 5.2 ms, loops 1161179510000 26.9 ms

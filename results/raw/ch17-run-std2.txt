@@ -1,0 +1,130 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 11:41 UTC
+== this chapter's programs on both JVMs
+same      Sum: 1 lines, exit status 0
+same      Hierarchy: 4 lines, exit status 0
+same      Deopt: 16 lines, exit status 1
+same      Retype: 2 lines, exit status 0
+same      Flag: 2 lines, exit status 0
+same      Count: 1 lines, exit status 0
+same: 6, different: 0
+== what Flag printed on cortado
+reader: data 42, spun yes
+main: done
+== traces.sh ir
+[ir] Sum.total([I)I
+  scope 0: Sum.total([I)I
+  scope 1:   Sum.at([II)I
+  B0:
+    v0:a = param 0
+    goto B1
+  B1 <- B0:
+    v1:i = const 0
+    v2:i = const 0
+    goto B2
+  B2 (loop) <- B1 B6:
+    v4:i = phi(v1, v11)
+    v5:i = phi(v2, v13)
+    nullcheck v0 [s0: @6 Sum.total([I)I]
+    v7:i = arraylength v0
+    if v5 >= v7 then B4 else B3
+  B3 <- B2:
+    goto B5
+  B5 <- B3:
+    nullcheck v0 [s3: @2 Sum.at([II)I]
+    rangecheck v0[v5] [s3: @2 Sum.at([II)I]
+    v10:i = load v0[v5] Int
+    goto B6
+  B6 <- B5:
+    v11:i = add v4, v10
+    v12:i = const 1
+    v13:i = add v5, v12
+    safepoint poll [s4: @21 Sum.total([I)I]
+    goto B2
+  B4 <- B2:
+    safepoint poll [s5: @25 Sum.total([I)I]
+    return v4
+99000000
+[jit]  142.818     2 opt Sum::total (26 bytes) after 4501 calls and 10500 back edges: 636 bytes of code in 113 us, frame 10 slots, 5 sites
+[jit]   Sum.total([I)I @ 13: inlined Sum.at([II)I (4 bytes)
+99000000
+== traces.sh hierarchy
+squares: 0
+[jit]  289.834   141 Hierarchy::step (41 bytes) after 101 calls and 5000 back edges: 626 bytes of code in 41 us, 2 helper calls, 2 polls
+[jit]  312.829     4 opt Hierarchy::step (41 bytes) after 5001 calls and 5050 back edges: 953 bytes of code in 379 us, frame 20 slots, 9 sites
+[jit]   Hierarchy.step([LShape;I)D @ 28: inlined Circle.area()D (14 bytes), by class hierarchy
+[jit] made not entrant: Hierarchy.step([LShape;I)D (Square overrides Circle.area()D)
+squares: 25
+[jit] deopt Hierarchy.step([LShape;I)D at pc 8 (invalidated during a call): 1 interpreter frame
+[jit]  329.380     6 opt Hierarchy::step (41 bytes) after 5001 calls and 5100 back edges: 881 bytes of code in 284 us, frame 17 slots, 7 sites
+1.21275E9
+8.2075E8
+== traces.sh retype
+[jit]  183.037     2 opt Retype::measure (5 bytes) after 5001 calls and 0 back edges: 516 bytes of code in 211 us, frame 6 slots, 4 sites
+[jit]   Retype.measure(LRetype$Shape;)I @ 1: inlined Retype$Circle.area()I (12 bytes), by class hierarchy
+[jit]  183.310     3 opt Retype$Circle::area (12 bytes) after 5001 calls and 0 back edges: 438 bytes of code in 28 us, frame 6 slots, 1 sites
+[jit]  190.044     4 opt Retype::lambda$main$0 OSR @ 8 (107 bytes) after 1 calls and 41838 back edges: 1126 bytes of code in 457 us, frame 32 slots, 5 sites
+[jit]   Retype.lambda$main$0(J)V @ 29: inlined Retype.measure(LRetype$Shape;)I (5 bytes)
+[jit]     Retype.measure(LRetype$Shape;)I @ 1: inlined Retype$Circle.area()I (12 bytes), by class hierarchy
+[jit] made not entrant: Retype.measure(LRetype$Shape;)I (Retype$Square overrides Retype$Circle.area()I)
+[jit] made not entrant: Retype.lambda$main$0(J)V (Retype$Square overrides Retype$Circle.area()I)
+[safepoint] Safepoint "Deoptimize", Reaching safepoint: 18322 ns, At safepoint: 343 ns, Total: 18665 ns; 5 other thread(s) stopped
+[jit] deopt Retype.lambda$main$0(J)V at pc 77 (invalidated at a safepoint): 1 interpreter frame
+[jit]  195.696     5 opt Retype::lambda$main$0 OSR @ 8 (107 bytes) after 1 calls and 43366 back edges: 1069 bytes of code in 380 us, frame 32 slots, 3 sites
+[jit]   Retype.lambda$main$0(J)V @ 29: inlined Retype.measure(LRetype$Shape;)I (5 bytes)
+[jit]  196.386     6 opt Retype$Square::area (10 bytes) after 5001 calls and 0 back edges: 423 bytes of code in 37 us, frame 5 slots, 1 sites
+[jit] deopt Retype.lambda$main$0(J)V at pc 80 (not compiled: the interpreter runs it): 1 interpreter frame
+worker: circles true, squares 100000, wrong 0
+main: done
+== traces.sh deopt
+[jit]  139.648     3 opt Deopt::length (5 bytes) after 5001 calls and 0 back edges: 631 bytes of code in 117 us, frame 8 slots, 6 sites
+[jit]  140.182     4 opt Deopt::get (4 bytes) after 5001 calls and 0 back edges: 472 bytes of code in 35 us, frame 5 slots, 3 sites
+[jit]  140.262     5 opt Deopt::div (4 bytes) after 5001 calls and 0 back edges: 443 bytes of code in 22 us, frame 5 slots, 2 sites
+[jit]  140.338     6 opt Deopt::cast (5 bytes) after 5001 calls and 0 back edges: 465 bytes of code in 25 us, frame 2 slots, 2 sites
+[jit]  140.406     7 opt Deopt::make (4 bytes) after 5001 calls and 0 back edges: 451 bytes of code in 23 us, frame 3 slots, 2 sites
+[jit]  140.474     8 opt Deopt::store (5 bytes) after 5001 calls and 0 back edges: 550 bytes of code in 29 us, frame 5 slots, 4 sites
+[jit]  140.547     9 opt Deopt::twice (10 bytes) after 5001 calls and 0 back edges: 426 bytes of code in 47 us, frame 7 slots, 2 sites
+[jit]  140.728    10 opt Deopt::checked (16 bytes) after 5001 calls and 0 back edges: 411 bytes of code in 81 us, frame 3 slots, 2 sites
+[jit]  140.856    11 opt Deopt::callsCheck (9 bytes) after 5001 calls and 0 back edges: 426 bytes of code in 55 us, frame 7 slots, 2 sites
+[jit]  140.981    12 opt Deopt::check (22 bytes) after 5001 calls and 0 back edges: 426 bytes of code in 34 us, frame 4 slots, 2 sites
+28971428
+[jit] deopt Deopt.length(Ljava/lang/String;)I at pc 1 (a check failed): 1 interpreter frame
+Cannot invoke "String.length()" because "<parameter1>" is null
+[jit] deopt Deopt.get([II)I at pc 2 (a check failed): 1 interpreter frame
+Index 3 out of bounds for length 3
+[jit] deopt Deopt.get([II)I at pc 2 (a check failed): 1 interpreter frame
+Cannot load from int array because "<parameter1>" is null
+[jit] deopt Deopt.div(II)I at pc 2 (a check failed): 1 interpreter frame
+/ by zero
+[jit] deopt Deopt.cast(Ljava/lang/Object;)Ljava/lang/String; at pc 1 (a check failed): 1 interpreter frame
+class java.lang.Integer cannot be cast to class java.lang.String (java.lang.Integer and java.lang.String are in module java.base of loader 'bootstrap')
+[jit] deopt Deopt.store([Ljava/lang/Object;Ljava/lang/Object;)V at pc 3 (a check failed): 1 interpreter frame
+java.lang.Integer
+[jit] deopt Deopt.make(I)[I at pc 1 (the VM left it to the interpreter): 1 interpreter frame
+-1
+[jit] deopt Deopt.checked(I)I at pc 6 (not compiled: the interpreter runs it): 2 interpreter frames
+[jit] deopt Deopt.check(I)I at pc 4 (not compiled: the interpreter runs it): 2 interpreter frames
+ bytes) after 202 calls and 0 back edges: 283 bytes of code in 14 us, 1 helper calls, 1 polls
+[jit]  286.823    30 opt Deopt::outer (4 bytes) after 5001 calls and 0 back edges: 972 bytes of code in 280 us, frame 9 slots, 6 sites
+[jit]  287.438    31 opt Deopt::inner (4 bytes) after 5001 calls and 0 back edges: 972 bytes of code in 159 us, frame 9 slots, 6 sites
+[jit]  287.666    32 opt Deopt::where (11 bytes) after 5001 calls and 0 back edges: 972 bytes of code in 163 us, frame 9 slots, 6 sites
+Deopt.where(Deopt.java:64)
+Deopt.inner(Deopt.java:68)
+::append (8 bytes) after 204 calls and 0 back edges: 242 bytes of code in 36 us, 1 helper calls, 1 polls
+6 helper calls, 1 polls
+[jit] deopt Deopt.check(I)I at pc 4 (not compiled: the interpreter runs it): 1 interpreter frame
+Exception in thread "main" java.lang.IllegalArgumentException: negative: -7
+	at Deopt.check(Deopt.java:34)
+	at Deopt.main(Deopt.java:132)
+== traces.sh osr
+== cortado -Xjit:opt -Xtrace:jit Count
+[jit]  133.485     1 opt Count::main OSR @ 22 (60 bytes) after 0 calls and 42676 back edges: 840 bytes of code in 167 us, frame 21 slots, 6 sites
+178571489285713
+== java -XX:+UseSerialGC -XX:-TieredCompilation -XX:+PrintCompilation Count
+38    2 %           Count::main @ 22 (60 bytes)
+41    3             Count::main (60 bytes)
+131    2 %           Count::main @ 22 (60 bytes)   made not entrant
+178571489285713
+== the threaded programs, once in each mode
+threads: 30 runs, 0 different
+== every earlier program, interpreted and optimized
+JIT -Xjit:opt,threshold=0,sync : same 117, different 0

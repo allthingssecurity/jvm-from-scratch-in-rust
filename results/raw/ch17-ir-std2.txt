@@ -1,0 +1,37 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 11:26 UTC
+[ir] Sum.total([I)I
+  scope 0: Sum.total([I)I
+  scope 1:   Sum.at([II)I
+  B0:
+    v0:a = param 0
+    goto B1
+  B1 <- B0:
+    v1:i = const 0
+    v2:i = const 0
+    goto B2
+  B2 (loop) <- B1 B6:
+    v4:i = phi(v1, v11)
+    v5:i = phi(v2, v13)
+    nullcheck v0 [s0: @6 Sum.total([I)I]
+    v7:i = arraylength v0
+    if v5 >= v7 then B4 else B3
+  B3 <- B2:
+    goto B5
+  B5 <- B3:
+    nullcheck v0 [s3: @2 Sum.at([II)I]
+    rangecheck v0[v5] [s3: @2 Sum.at([II)I]
+    v10:i = load v0[v5] Int
+    goto B6
+  B6 <- B5:
+    v11:i = add v4, v10
+    v12:i = const 1
+    v13:i = add v5, v12
+    safepoint poll [s4: @21 Sum.total([I)I]
+    goto B2
+  B4 <- B2:
+    safepoint poll [s5: @25 Sum.total([I)I]
+    return v4
+99000000
+[jit]  139.548     2 opt Sum::total (26 bytes) after 3201 calls and 11800 back edges: 636 bytes of code in 132 us, frame 10 slots, 5 sites
+[jit]   Sum.total([I)I @ 13: inlined Sum.at([II)I (4 bytes)
+99000000

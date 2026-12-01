@@ -1,0 +1,138 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 12:02 UTC
+== -Xjit:opt,nopasses
+[ir] Checks.dot([I[I)J
+  scope 0: Checks.dot([I[I)J
+  B0:
+    v0:a = param 0
+    v1:a = param 1
+    goto B1
+  B1 <- B0:
+    v2:j = const 0
+    v3:i = const 0
+    goto B2
+  B2 (loop) <- B1 B3:
+    v6:j = phi(v2, v19)
+    v7:i = phi(v3, v21)
+    nullcheck v0 [s0: @8 Checks.dot([I[I)J]
+    v9:i = arraylength v0
+    if v7 >= v9 then B4 else B3
+  B3 <- B2:
+    nullcheck v0 [s1: @16 Checks.dot([I[I)J]
+    rangecheck v0[v7] [s1: @16 Checks.dot([I[I)J]
+    v12:i = load v0[v7] Int
+    v13:j = i2l v12
+    nullcheck v1 [s2: @21 Checks.dot([I[I)J]
+    rangecheck v1[v7] [s2: @21 Checks.dot([I[I)J]
+    v16:i = load v1[v7] Int
+    v17:j = i2l v16
+    v18:j = mul v13, v17
+    v19:j = add v6, v18
+    v20:i = const 1
+    v21:i = add v7, v20
+    safepoint poll [s3: @29 Checks.dot([I[I)J]
+    goto B2
+  B4 <- B2:
+    safepoint poll [s4: @33 Checks.dot([I[I)J]
+    return v6
+  registers: v0 rsi, v1 rdi, v6 r8, v7 r9, v9 r10, v12 r10, v13 r14, v16 r10, v17 r15, v18 r10, v19 r15, v21 r10
+  stack slots: none
+  save slots: v0 0, v1 1, v6 2, v7 3, v19 4, v21 5
+[ir] Checks.sum([I)I
+  scope 0: Checks.sum([I)I
+  B0:
+    v0:a = param 0
+    goto B1
+  B1 <- B0:
+    v1:i = const 0
+    v2:i = const 0
+    goto B2
+  B2 (loop) <- B1 B3:
+    v4:i = phi(v1, v11)
+    v5:i = phi(v2, v13)
+    nullcheck v0 [s0: @6 Checks.sum([I)I]
+    v7:i = arraylength v0
+    if v5 >= v7 then B4 else B3
+  B3 <- B2:
+    nullcheck v0 [s1: @13 Checks.sum([I)I]
+    rangecheck v0[v5] [s1: @13 Checks.sum([I)I]
+    v10:i = load v0[v5] Int
+    v11:i = add v4, v10
+    v12:i = const 1
+    v13:i = add v5, v12
+    safepoint poll [s2: @19 Checks.sum([I)I]
+    goto B2
+  B4 <- B2:
+    safepoint poll [s3: @23 Checks.sum([I)I]
+    return v4
+  registers: v0 rsi, v4 rdi, v5 r8, v7 r9, v10 r9, v11 r10, v13 r9
+  stack slots: none
+  save slots: v0 0, v4 1, v5 2, v11 3, v13 4
+== -Xjit:opt
+[ir] Checks.dot([I[I)J
+  scope 0: Checks.dot([I[I)J
+  B0:
+    v0:a = param 0
+    v1:a = param 1
+    goto B1
+  B1 <- B0:
+    v2:j = const 0
+    v3:i = const 0
+    goto B2
+  B2 (loop) <- B1 B3:
+    v6:j = phi(v2, v19)
+    v7:i = phi(v3, v21)
+    nullcheck v0 [s0: @8 Checks.dot([I[I)J]
+    v9:i = arraylength v0
+    if v7 >= v9 then B4 else B3
+  B3 <- B2:
+    v12:i = load v0[v7] Int
+    v13:j = i2l v12
+    nullcheck v1 [s2: @21 Checks.dot([I[I)J]
+    rangecheck v1[v7] [s2: @21 Checks.dot([I[I)J]
+    v16:i = load v1[v7] Int
+    v17:j = i2l v16
+    v18:j = mul v13, v17
+    v19:j = add v6, v18
+    v20:i = const 1
+    v21:i = add v7, v20
+    safepoint poll [s3: @29 Checks.dot([I[I)J]
+    goto B2
+  B4 <- B2:
+    safepoint poll [s4: @33 Checks.dot([I[I)J]
+    return v6
+  registers: v0 rsi, v1 rdi, v6 r8, v7 r9, v9 r10, v12 r10, v13 r14, v16 r10, v17 r15, v18 r10, v19 r15, v21 r10
+  stack slots: none
+  save slots: v0 0, v1 1, v6 2, v7 3, v19 4, v21 5
+[ir] Checks.sum([I)I
+  scope 0: Checks.sum([I)I
+  B0:
+    v0:a = param 0
+    goto B1
+  B1 <- B0:
+    v1:i = const 0
+    v2:i = const 0
+    goto B2
+  B2 (loop) <- B1 B3:
+    v4:i = phi(v1, v11)
+    v5:i = phi(v2, v13)
+    nullcheck v0 [s0: @6 Checks.sum([I)I]
+    v7:i = arraylength v0
+    if v5 >= v7 then B4 else B3
+  B3 <- B2:
+    v10:i = load v0[v5] Int
+    v11:i = add v4, v10
+    v12:i = const 1
+    v13:i = add v5, v12
+    safepoint poll [s2: @19 Checks.sum([I)I]
+    goto B2
+  B4 <- B2:
+    safepoint poll [s3: @23 Checks.sum([I)I]
+    return v4
+  registers: v0 rsi, v4 rdi, v5 r8, v7 r9, v10 r9, v11 r10, v13 r9
+  stack slots: none
+  save slots: v0 0, v4 1, v5 2, v11 3, v13 4
+[jit]  223.990     1 opt Checks::sum (24 bytes) after 3001 calls and 12000 back edges: 565 bytes of code in 157 us, frame 8 slots, 3 sites; checks removed: 1 null, 1 range
+[jit]  224.599     2 opt Checks::dot (34 bytes) after 3001 calls and 12000 back edges: 659 bytes of code in 136 us, frame 11 slots, 5 sites; checks removed: 1 null, 1 range
+[jit]  226.368     3 opt Checks::backwards (27 bytes) after 3001 calls and 12000 back edges: 608 bytes of code in 109 us, frame 8 slots, 4 sites; checks removed: 1 null, 0 range
+[jit]  230.101     4 opt Checks::fill (19 bytes) after 5001 calls and 2779 back edges: 550 bytes of code in 106 us, frame 7 slots, 3 sites; checks removed: 1 null, 1 range
+[jit]  242.428     5 opt Checks::stride (26 bytes) after 5001 calls and 0 back edges: 595 bytes of code in 121 us, frame 8 slots, 4 sites; checks removed: 1 null, 0 range

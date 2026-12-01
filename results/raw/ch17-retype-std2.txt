@@ -1,0 +1,17 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 11:26 UTC
+[jit]  198.363     2 opt Retype::measure (5 bytes) after 5001 calls and 0 back edges: 516 bytes of code in 267 us, frame 6 slots, 4 sites
+[jit]   Retype.measure(LRetype$Shape;)I @ 1: inlined Retype$Circle.area()I (12 bytes), by class hierarchy
+[jit]  198.692     3 opt Retype$Circle::area (12 bytes) after 5001 calls and 0 back edges: 438 bytes of code in 28 us, frame 6 slots, 1 sites
+[jit]  205.293     4 opt Retype::lambda$main$0 OSR @ 8 (107 bytes) after 1 calls and 41863 back edges: 1126 bytes of code in 458 us, frame 32 slots, 5 sites
+[jit]   Retype.lambda$main$0(J)V @ 29: inlined Retype.measure(LRetype$Shape;)I (5 bytes)
+[jit]     Retype.measure(LRetype$Shape;)I @ 1: inlined Retype$Circle.area()I (12 bytes), by class hierarchy
+[jit] made not entrant: Retype.measure(LRetype$Shape;)I (Retype$Square overrides Retype$Circle.area()I)
+[jit] made not entrant: Retype.lambda$main$0(J)V (Retype$Square overrides Retype$Circle.area()I)
+[safepoint] Safepoint "Deoptimize", Reaching safepoint: 10592 ns, At safepoint: 462 ns, Total: 11054 ns; 5 other thread(s) stopped
+[jit] deopt Retype.lambda$main$0(J)V at pc 77 (invalidated at a safepoint): 1 interpreter frame
+[jit]  210.850     5 opt Retype::lambda$main$0 OSR @ 8 (107 bytes) after 1 calls and 43362 back edges: 1069 bytes of code in 376 us, frame 32 slots, 3 sites
+[jit]   Retype.lambda$main$0(J)V @ 29: inlined Retype.measure(LRetype$Shape;)I (5 bytes)
+[jit]  211.547     6 opt Retype$Square::area (10 bytes) after 5001 calls and 0 back edges: 423 bytes of code in 34 us, frame 5 slots, 1 sites
+[jit] deopt Retype.lambda$main$0(J)V at pc 80 (not compiled: the interpreter runs it): 1 interpreter frame
+worker: circles true, squares 100000, wrong 0
+main: done

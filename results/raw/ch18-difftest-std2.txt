@@ -1,0 +1,5 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 12:11 UTC
+JIT -Xjit:opt,threshold=0,sync : same 119, different 0
+JIT -Xjit:opt,threshold=0,sync,nopasses : same 119, different 0
+JIT -Xjit:opt,threshold=0,sync,noregs : same 119, different 0
+JIT -Xjit:opt : same 119, different 0
