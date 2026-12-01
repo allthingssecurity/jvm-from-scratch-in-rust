@@ -1,0 +1,189 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 03:43 UTC
+== Hello on cortado: -Xtrace:startuptime
+[startuptime] Load the well-known classes, 0.0260164 secs
+[startuptime] Initialize java.lang classes, 0.0220714 secs
+[startuptime] Initialize java.lang.invoke classes, 0.0017186 secs
+[startuptime] Initialize module system, 0.0393775 secs
+[startuptime] Initialize the system class loader, 0.0007391 secs
+Hello
+== the modules of the boot layer
+modules defined: HotSpot 62, cortado 62
+the same modules and locations
+the second module HotSpot defines, in two runs:
+[module,load] jdk.zipfs location: jrt:/jdk.zipfs
+[module,load] jdk.internal.jvmstat location: jrt:/jdk.internal.jvmstat
+[module,load] java.base location: jrt:/java.base
+[module,load] jdk.naming.rmi location: jrt:/jdk.naming.rmi
+[module,load] java.naming location: jrt:/java.naming
+...
+[module,load] jdk.localedata location: jrt:/jdk.localedata
+[module,load] java.sql location: jrt:/java.sql
+== the classes of Hello
+classes loaded: HotSpot 479, cortado 473, both 473
+== HotSpot only, by package
+      3 java.util.concurrent.locks
+      2 java.util.concurrent
+      1 jdk.internal.ref
+== cortado only
+== where Hello came from
+[class,load] Hello source: file:/home/user/code/ch12-jni/out/tests/
+[class,load] Hello source: file:/home/user/code/ch12-jni/out/tests/
+== this chapter's programs on both
+same      Hello: 1 lines, exit status 0
+same      Streams: 3 lines, exit status 0
+same      Records: 6 lines, exit status 0
+same      Formatted: 1 lines, exit status 0
+same      Reflect: 16 lines, exit status 0
+same      Modules: 9 lines, exit status 0
+same      Access: 1 lines, exit status 0
+same      Bridge: 14 lines, exit status 0
+same: 8, different: 0
+== Reflect on cortado
+method public double Reflect$Point.dist(Reflect$Point)
+method public void Reflect$Point.fail()
+method private java.lang.String Reflect$Point.secret()
+method public static int Reflect$Point.twice(int)
+field static java.lang.String Reflect$Point.name
+field private int Reflect$Point.x
+field public final int Reflect$Point.y
+constructor Reflect$Point(int,int)
+dist = 5.0
+@Note(distance, 1)
+twice = 42
+x = 30, y = 4
+name = point
+secret() = x is 30
+cause: java.lang.IllegalStateException: from a reflected call
+java.lang.reflect.InaccessibleObjectException
+== Modules and Access on cortado
+module java.base
+module java.sql
+false
+platform
+app
+62 modules in the boot layer
+true false
+121 packages exported by java.base
+true
+class Access (in unnamed module @0x...) cannot access class jdk.internal.misc.VM (in module java.base) because module java.base does not export jdk.internal.misc to unnamed module @0x...
+== Bridge on cortado
+JNI_OnLoad: GetVersion says 0x150000
+add: 42
+mix: 17137.875
+hello, Java (4 chars, 4 bytes)
+hello, café π (6 chars, 8 bytes)
+one|two|three
+callback: twice 42.50, mixed 3.75
+counter: 55
+C caught: from Java, through C
+caught: java.lang.IllegalStateException: thrown in C
+kept: held by a global reference
+GetIntArrayElements: isCopy 1
+GetPrimitiveArrayCritical: isCopy 0
+sum: 3000 3000
+== JNI
+== Bridge's natives, bound on first call: HotSpot, then cortado
+[Dynamic-linking native method Bridge.add ... JNI]
+[Dynamic-linking native method Bridge.mix ... JNI]
+[Dynamic-linking native method Bridge.greet ... JNI]
+[Dynamic-linking native method Bridge.split ... JNI]
+[Dynamic-linking native method Bridge.callback ... JNI]
+[Dynamic-linking native method Bridge.callThrows ... JNI]
+[Dynamic-linking native method Bridge.fail ... JNI]
+[Dynamic-linking native method Bridge.keep ... JNI]
+[Dynamic-linking native method Bridge.kept ... JNI]
+[Dynamic-linking native method Bridge.fill ... JNI]
+[Dynamic-linking native method Bridge.sum ... JNI]
+[Dynamic-linking native method Bridge.sumCritical ... JNI]
+[Dynamic-linking native method Bridge.add ... JNI]
+[Dynamic-linking native method Bridge.mix ... JNI]
+[Dynamic-linking native method Bridge.greet ... JNI]
+[Dynamic-linking native method Bridge.split ... JNI]
+[Dynamic-linking native method Bridge.callback ... JNI]
+[Dynamic-linking native method Bridge.callThrows ... JNI]
+[Dynamic-linking native method Bridge.fail ... JNI]
+[Dynamic-linking native method Bridge.keep ... JNI]
+[Dynamic-linking native method Bridge.kept ... JNI]
+[Dynamic-linking native method Bridge.fill ... JNI]
+[Dynamic-linking native method Bridge.sum ... JNI]
+[Dynamic-linking native method Bridge.sumCritical ... JNI]
+== JniCost on cortado (3 runs)
+a static Java method                      206 ns per call (200000)
+a native method that returns              358 ns per call (200000)
+GetIntArrayElements, 4 MB           1,881,188 ns per call (2673868800)
+GetIntArrayRegion, 4 MB             1,274,395 ns per call (2673868800)
+GetPrimitiveArrayCritical, 4 MB       651,441 ns per call (2673868800)
+a static Java method                      211 ns per call (200000)
+a native method that returns              348 ns per call (200000)
+GetIntArrayElements, 4 MB           1,718,061 ns per call (2673868800)
+GetIntArrayRegion, 4 MB             1,178,295 ns per call (2673868800)
+GetPrimitiveArrayCritical, 4 MB       619,596 ns per call (2673868800)
+a static Java method                      206 ns per call (200000)
+a native method that returns              362 ns per call (200000)
+GetIntArrayElements, 4 MB           1,846,374 ns per call (2673868800)
+GetIntArrayRegion, 4 MB             1,203,553 ns per call (2673868800)
+GetPrimitiveArrayCritical, 4 MB       611,833 ns per call (2673868800)
+== JniCost on java -Xint -XX:+UseSerialGC (3 runs)
+a static Java method                       78 ns per call (200000)
+a native method that returns               87 ns per call (200000)
+GetIntArrayElements, 4 MB           1,493,694 ns per call (2673868800)
+GetIntArrayRegion, 4 MB             1,125,292 ns per call (2673868800)
+GetPrimitiveArrayCritical, 4 MB       621,445 ns per call (2673868800)
+a static Java method                       74 ns per call (200000)
+a native method that returns               85 ns per call (200000)
+GetIntArrayElements, 4 MB           1,462,848 ns per call (2673868800)
+GetIntArrayRegion, 4 MB             1,133,966 ns per call (2673868800)
+GetPrimitiveArrayCritical, 4 MB       649,043 ns per call (2673868800)
+a static Java method                       74 ns per call (200000)
+a native method that returns               81 ns per call (200000)
+GetIntArrayElements, 4 MB           1,530,884 ns per call (2673868800)
+GetIntArrayRegion, 4 MB             1,174,015 ns per call (2673868800)
+GetPrimitiveArrayCritical, 4 MB       641,416 ns per call (2673868800)
+== the JDK's own libzip.so
+== what libzip.so needs
+	libjvm.so => not found
+	libjava.so => /usr/lib/jvm/java-21-openjdk-amd64/lib/libjava.so (0x00007f46817ec000)
+	libz.so.1 => /lib/x86_64-linux-gnu/libz.so.1 (0x00007f46817d0000)
+	libjvm.so => not found
+== cortado, java.base's natives in Rust only
+cortado: the native method int java.util.zip.CRC32.updateBytes0(int, byte[], int, int) is not implemented
+	at java.util.zip.CRC32.updateBytes(pc 10)
+== cortado -Xjni:jdk -Xtrace:natives
+[library] opened /usr/lib/jvm/java-21-openjdk-amd64/lib/server/libjvm.so (for the JDK's libraries)
+[library] opened /usr/lib/jvm/java-21-openjdk-amd64/lib/libzip.so
+[Dynamic-linking native method java.util.zip.CRC32.updateBytes0 ... JNI]
+crc32 c5b37b7b
+476 us per MB
+== 3 runs each: cortado -Xjni:jdk; java -Xint; java -Xint without
+== HotSpot's CRC32 intrinsic (-XX:-UseCRC32Intrinsics)
+450 us per MB
+73 us per MB
+415 us per MB
+459 us per MB
+74 us per MB
+401 us per MB
+447 us per MB
+82 us per MB
+398 us per MB
+== chapter 11's programs, still the same
+same      Concat: 1 lines, exit status 0
+same      Concats: 4 lines, exit status 0
+same      Lambda: 1 lines, exit status 0
+same      Lambdas: 13 lines, exit status 0
+same      Streams: 3 lines, exit status 0
+same      Handles: 11 lines, exit status 0
+same      Records: 6 lines, exit status 0
+same      Traces: 7 lines, exit status 1
+same      Formatted: 1 lines, exit status 0
+same      Condy: 9 lines, exit status 0
+same      CondyFails: 5 lines, exit status 0
+same: 11, different: 0
+== chapter 10's programs, still the same
+same      Hello: 1 lines, exit status 0
+same      Strings: 12 lines, exit status 0
+same      Classes: 18 lines, exit status 0
+same      Throwing: 20 lines, exit status 1
+same      Echo: 1 lines, exit status 0
+same      Props: 14 lines, exit status 0
+same      WordCount: 6 lines, exit status 0
+same: 7, different: 0

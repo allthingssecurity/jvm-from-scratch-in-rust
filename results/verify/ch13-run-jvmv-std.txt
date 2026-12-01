@@ -1,0 +1,133 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 04:45 UTC
+== Churn, chapter 5's program: 10 million objects, -Xtrace:gc
+0
+[gc] GC(0) Pause Full (Allocation Failure) 7M->0M(8M) 10.147ms
+[gc] GC(1) Pause Full (Allocation Failure) 7M->0M(8M) 9.478ms
+1000000
+[gc] 20 collections, 192.010ms in all, longest 10.641ms; heap 826K of 8192K used, -Xmx 65536K; 0 frames without a map
+== the same with HotSpot's -Xlog:gc, Serial, -Xint, 16 MB
+[0.004s][info][gc] Using Serial
+[0.055s][info][gc] GC(0) Pause Young (Allocation Failure) 5M->1M(15M) 1.329ms
+[0.073s][info][gc] GC(1) Pause Young (Allocation Failure) 5M->1M(15M) 0.612ms
+[0.886s][info][gc] GC(52) Pause Young (Allocation Failure) 5M->1M(15M) 0.105ms
+== and cortado with 16 MB
+[gc] GC(0) Pause Full (Allocation Failure) 15M->0M(16M) 18.351ms
+[gc] GC(1) Pause Full (Allocation Failure) 15M->0M(16M) 18.035ms
+[gc] 10 collections, 181.613ms in all, longest 21.355ms; heap 334K of 16384K used, -Xmx 16384K; 0 frames without a map
+== this chapter's programs on both, 16 MB heaps
+same      Hello: 1 lines, exit status 0
+same      Churn: 11 lines, exit status 0
+same      Trees: 2 lines, exit status 0
+same      Roots: 2 lines, exit status 0
+DIFFERENT Weak: exit status 0 (HotSpot) and 0 (cortado)
+1c1
+< weak referent after System.gc(): cleared
+---
+> weak referent after System.gc(): still there
+DIFFERENT Full: exit status 0 (HotSpot) and 0 (cortado)
+1c1
+< java.lang.OutOfMemoryError: Java heap space after 1836 arrays of 8 KB
+---
+> java.lang.OutOfMemoryError: Java heap space after 1989 arrays of 8 KB
+same: 4, different: 2
+== Trees: what a collection costs, -Xtrace:gc
+[gc] GC(0) Pause Full (Allocation Failure) 15M->3M(16M) 21.248ms
+[gc] GC(1) Pause Full (Allocation Failure) 15M->3M(16M) 20.752ms
+[gc] GC(2) Pause Full (Allocation Failure) 15M->3M(16M) 20.524ms
+[gc] 3 collections, 62.524ms in all, longest 21.248ms; heap 3819K of 16384K used, -Xmx 16384K; 0 frames without a map
+== the heap grows: Full, -Xms8m -Xmx64m
+[gc] GC(0) Pause Full (Allocation Failure) 7M->7M(13M) 2.147ms
+[gc] GC(1) Pause Full (Allocation Failure) 12M->12M(21M) 1.958ms
+[gc] GC(2) Pause Full (Allocation Failure) 21M->21M(35M) 2.523ms
+[gc] GC(3) Pause Full (Allocation Failure) 35M->35M(59M) 3.623ms
+[gc] GC(4) Pause Full (Allocation Failure) 58M->58M(64M) 6.084ms
+[gc] GC(5) Pause Full (Allocation Failure) 63M->63M(64M) 8.425ms
+[gc] GC(6) Pause Full (Allocation Failure) 63M->63M(64M) 8.155ms
+[gc] GC(7) Pause Full (Allocation Failure) 63M->63M(64M) 4.566ms
+[gc] GC(8) Pause Full (Allocation Failure) 63M->63M(64M) 5.053ms
+[gc] GC(9) Pause Full (Allocation Failure) 63M->63M(64M) 4.615ms
+[gc] GC(10) Pause Full (Allocation Failure) 63M->63M(64M) 3.978ms
+[gc] GC(11) Pause Full (Allocation Failure) 63M->63M(64M) 3.636ms
+[gc] GC(12) Pause Full (Allocation Failure) 63M->63M(64M) 3.357ms
+[gc] GC(13) Pause Full (Allocation Failure) 63M->63M(64M) 3.403ms
+[gc] GC(14) Pause Full (Allocation Failure) 63M->0M(8M) 3.529ms
+java.lang.OutOfMemoryError: Java heap space after 8117 arrays of 8 KB
+[gc] 15 collections, 65.053ms in all, longest 8.425ms; heap 653K of 8192K used, -Xmx 65536K; 0 frames without a map
+java.lang.OutOfMemoryError: Java heap space after 7758 arrays of 8 KB
+[gc] Using Serial
+[gc] GC(0) Pause Young (Allocation Failure) 3M->3M(7M) 2.647ms
+[gc] GC(1) Pause Young (Allocation Failure) 5M->5M(7M) 2.694ms
+[gc] GC(2) Pause Young (Allocation Failure) 7M->7M(9M) 2.431ms
+[gc] GC(3) Pause Full (Allocation Failure) 7M->7M(17M) 3.135ms
+[gc] GC(4) Pause Young (Allocation Failure) 11M->11M(17M) 5.910ms
+[gc] GC(5) Pause Young (Allocation Failure) 16M->16M(21M) 6.609ms
+[gc] GC(6) Pause Full (Allocation Failure) 16M->16M(38M) 3.861ms
+[gc] GC(7) Pause Young (Allocation Failure) 26M->26M(38M) 12.262ms
+[gc] GC(8) Pause Young (Allocation Failure) 37M->37M(48M) 15.090ms
+[gc] GC(9) Pause Full (Allocation Failure) 37M->37M(61M) 5.558ms
+[gc] GC(10) Pause Young (Allocation Failure) 53M->53M(61M) 0.036ms
+[gc] GC(11) Pause Full (Allocation Failure) 53M->53M(61M) 19.832ms
+[gc] GC(12) Pause Full (Allocation Failure) 61M->61M(61M) 7.599ms
+[gc] GC(13) Pause Full (Allocation Failure) 61M->61M(61M) 5.384ms
+[gc] GC(14) Pause Full (Allocation Failure) 61M->61M(61M) 9.323ms
+[gc] GC(15) Pause Full (Allocation Failure) 61M->1M(61M) 4.587ms
+== collections and pauses, 16 MB
+program JVM      collections and pauses; elapsed
+Churn  HotSpot    53 GCs,     13.7 ms in all, longest   1.15 ms; 0.95 s
+Churn  cortado    10 GCs,    182.8 ms in all, longest  20.21 ms; 3.51 s
+Churn  HotSpot    53 GCs,     12.8 ms in all, longest   1.06 ms; 0.89 s
+Churn  cortado    10 GCs,    176.3 ms in all, longest  19.40 ms; 3.47 s
+Churn  HotSpot    53 GCs,     11.4 ms in all, longest   0.74 ms; 0.86 s
+Churn  cortado    10 GCs,    176.5 ms in all, longest  20.00 ms; 3.46 s
+Trees  HotSpot     9 GCs,     11.5 ms in all, longest   8.59 ms; 0.30 s
+Trees  cortado     3 GCs,     65.6 ms in all, longest  23.45 ms; 1.01 s
+Trees  HotSpot     9 GCs,     11.7 ms in all, longest   8.78 ms; 0.31 s
+Trees  cortado     3 GCs,     65.4 ms in all, longest  22.49 ms; 1.01 s
+Trees  HotSpot     9 GCs,     11.5 ms in all, longest   8.64 ms; 0.31 s
+Trees  cortado     3 GCs,     62.9 ms in all, longest  21.54 ms; 1.01 s
+Roots  HotSpot    53 GCs,     13.2 ms in all, longest   0.92 ms; 0.31 s
+Roots  cortado    15 GCs,    136.5 ms in all, longest   9.57 ms; 1.33 s
+Roots  HotSpot    53 GCs,     12.6 ms in all, longest   0.81 ms; 0.32 s
+Roots  cortado    15 GCs,    132.5 ms in all, longest   9.56 ms; 1.31 s
+Roots  HotSpot    53 GCs,     12.4 ms in all, longest   0.88 ms; 0.31 s
+Roots  cortado    15 GCs,    141.3 ms in all, longest   9.53 ms; 1.33 s
+== collections and pauses, 64 MB
+program JVM      collections and pauses; elapsed
+Churn  HotSpot    13 GCs,      5.7 ms in all, longest   0.66 ms; 0.86 s
+Churn  cortado     2 GCs,    141.8 ms in all, longest  70.97 ms; 3.46 s
+Churn  HotSpot    13 GCs,      5.7 ms in all, longest   0.75 ms; 0.85 s
+Churn  cortado     2 GCs,    138.9 ms in all, longest  70.41 ms; 3.51 s
+Churn  HotSpot    13 GCs,      5.5 ms in all, longest   0.67 ms; 0.85 s
+Churn  cortado     2 GCs,    134.6 ms in all, longest  67.42 ms; 3.38 s
+Trees  HotSpot     2 GCs,     13.8 ms in all, longest   8.15 ms; 0.31 s
+Trees  cortado     0 GCs,      0.0 ms in all, longest   0.00 ms; 0.95 s
+Trees  HotSpot     2 GCs,     13.1 ms in all, longest   8.05 ms; 0.30 s
+Trees  cortado     0 GCs,      0.0 ms in all, longest   0.00 ms; 0.97 s
+Trees  HotSpot     2 GCs,     12.7 ms in all, longest   7.83 ms; 0.33 s
+Trees  cortado     0 GCs,      0.0 ms in all, longest   0.00 ms; 0.95 s
+Roots  HotSpot    13 GCs,      7.2 ms in all, longest   0.94 ms; 0.33 s
+Roots  cortado     3 GCs,     96.0 ms in all, longest  32.34 ms; 1.37 s
+Roots  HotSpot    13 GCs,      7.2 ms in all, longest   1.10 ms; 0.31 s
+Roots  cortado     3 GCs,     92.2 ms in all, longest  31.96 ms; 1.32 s
+Roots  HotSpot    13 GCs,      6.9 ms in all, longest   0.89 ms; 0.30 s
+Roots  cortado     3 GCs,     98.8 ms in all, longest  33.48 ms; 1.29 s
+== earlier chapters' programs, compared
+same: 7, different: 0
+same: 51, different: 0
+same: 11, different: 0
+same: 8, different: 0
+== and again under -Xgc:stress
+under -Xgc:stress, the same as HotSpot: 73, different: 0
+== where Churn's time goes (perf)
+    78.07%  [.] <vm::runtime::Vm>::run
+     8.89%  [.] <vm::heap::Heap>::alloc
+     2.32%  [.] vm::gc::object_size
+     2.09%  [.] <vm::runtime::Vm>::new_object
+     1.60%  [.] <vm::heap::Heap>::sweep
+     1.22%  [.] <vm::runtime::Vm>::not_callable
+     1.21%  [.] <vm::heap::Heap>::walk::<<vm::runtime::Vm>::object_starts::{closure#1}>
+     0.70%  [.] __memset_avx2_unaligned_erms_rtm
+     0.46%  [.] <vm::runtime::Vm>::object_starts::{closure#0}
+     0.31%  [.] <vm::runtime::Vm>::collect
+     0.29%  [k] kernel_init_pages
+     0.23%  [.] _int_malloc

@@ -1,0 +1,19 @@
+# VM jvmv-micro, e2-micro, kernel 7.0.0-1018-gcp, 2026-12-01 03:29 UTC
+    Finished `release` profile [optimized] target(s) in 2m 22s
+    Finished `release` profile [optimized] target(s) in 5m 22s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test bytecode::tests::bad_code_is_an_error ... ok
+test tests::bytes_after_the_end_are_an_error ... ok
+test tests::deep_nesting_is_an_error_not_a_stack_overflow ... ok
+test tests::every_truncation_is_an_error ... ok
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test tests::a_bad_header_is_an_error ... ok
+test tests::every_truncation_is_an_error ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 47 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.48s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+build.sh: 474.573186779 s wall

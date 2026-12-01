@@ -1,0 +1,22 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 03:44 UTC
+Benchmark 1: ../cortado/target/release/cortado -cp out/tests Hello
+  Time (mean ± σ):     120.2 ms ±   3.4 ms    [User: 95.1 ms, System: 24.9 ms]
+Benchmark 2: java -Xint -XX:+UseSerialGC -Xshare:off -cp out/tests Hello
+  Time (mean ± σ):      84.7 ms ±   2.4 ms    [User: 65.4 ms, System: 20.2 ms]
+Benchmark 3: java -Xint -XX:+UseSerialGC -cp out/tests Hello
+  Time (mean ± σ):      45.0 ms ±   1.8 ms    [User: 23.3 ms, System: 22.0 ms]
+[startuptime] Initialize module system, 0.0396005 secs
+[startuptime] Initialize the system class loader, 0.0006968 secs
+[startuptime] Initialize module system, 0.0225724 secs
+[startuptime] Initialize module system, 0.0416747 secs
+[startuptime] Initialize the system class loader, 0.0007474 secs
+[startuptime] Initialize module system, 0.0235063 secs
+[startuptime] Initialize module system, 0.0437832 secs
+[startuptime] Initialize the system class loader, 0.0007859 secs
+[startuptime] Initialize module system, 0.0228211 secs
+[startuptime] Initialize module system, 0.0386277 secs
+[startuptime] Initialize the system class loader, 0.0006500 secs
+[startuptime] Initialize module system, 0.0230150 secs
+[startuptime] Initialize module system, 0.0401305 secs
+[startuptime] Initialize the system class loader, 0.0007514 secs
+[startuptime] Initialize module system, 0.0235968 secs

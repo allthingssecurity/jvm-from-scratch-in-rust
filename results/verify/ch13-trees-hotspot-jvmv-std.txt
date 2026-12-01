@@ -1,0 +1,11 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 04:46 UTC
+[0.004s][info][gc] Using Serial
+[0.066s][info][gc] GC(0) Pause Young (Allocation Failure) 5M->4M(15M) 10.766ms
+[0.091s][info][gc] GC(1) Pause Young (Allocation Failure) 8M->4M(15M) 1.456ms
+[0.114s][info][gc] GC(2) Pause Young (Allocation Failure) 8M->4M(15M) 0.160ms
+[0.138s][info][gc] GC(3) Pause Young (Allocation Failure) 8M->4M(15M) 0.160ms
+[0.160s][info][gc] GC(4) Pause Young (Allocation Failure) 8M->4M(15M) 0.169ms
+[0.183s][info][gc] GC(5) Pause Young (Allocation Failure) 8M->4M(15M) 0.157ms
+[0.206s][info][gc] GC(6) Pause Young (Allocation Failure) 8M->4M(15M) 0.162ms
+[0.230s][info][gc] GC(7) Pause Young (Allocation Failure) 8M->4M(15M) 0.153ms
+[0.253s][info][gc] GC(8) Pause Young (Allocation Failure) 8M->4M(15M) 0.157ms

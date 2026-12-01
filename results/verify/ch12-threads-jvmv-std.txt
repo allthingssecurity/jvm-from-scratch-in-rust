@@ -1,0 +1,40 @@
+# VM jvmv-std, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 03:47 UTC
+Hello
+== the HotSpot-only classes, with the tid of the thread that loaded them
+[7145] java.util.concurrent.ForkJoinPool$ManagedBlocker source: jrt:/java.base
+[7145] java.util.concurrent.TimeUnit source: jrt:/java.base
+[7145] java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode source: jrt:/java.base
+[7145] java.util.concurrent.locks.AbstractQueuedSynchronizer$ExclusiveNode source: jrt:/java.base
+[7145] java.util.concurrent.locks.AbstractQueuedSynchronizer$Node source: jrt:/java.base
+[7139] jdk.internal.ref.Cleaner source: jrt:/java.base
+== thread starts (os+thread)
+[7136] Thread "VM Periodic Task Thread" started (pthread id: 133772873217728, attributes: stacksize: 1024k, guardsize: 4k, detached). 
+[7137] Thread is alive (tid: 7137, pthread id: 133772873217728).
+[7136] Thread "VM Thread" started (pthread id: 133772872165056, attributes: stacksize: 1024k, guardsize: 4k, detached). 
+[7138] Thread is alive (tid: 7138, pthread id: 133772872165056).
+[7136] Thread "Unknown thread" started (pthread id: 133772867532480, attributes: stacksize: 1024k, guardsize: 0k, detached). 
+[7139] Thread is alive (tid: 7139, pthread id: 133772867532480).
+[7136] Thread "Unknown thread" started (pthread id: 133772866483904, attributes: stacksize: 1024k, guardsize: 0k, detached). 
+[7140] Thread is alive (tid: 7140, pthread id: 133772866483904).
+[7136] Thread "Unknown thread" started (pthread id: 133772865435328, attributes: stacksize: 1024k, guardsize: 0k, detached). 
+[7141] Thread is alive (tid: 7141, pthread id: 133772865435328).
+[7136] Thread "Unknown thread" started (pthread id: 133772864386752, attributes: stacksize: 1024k, guardsize: 0k, detached). 
+[7142] Thread is alive (tid: 7142, pthread id: 133772864386752).
+[7136] Thread "Unknown thread" started (pthread id: 133772796229312, attributes: stacksize: 1024k, guardsize: 0k, detached). 
+[7143] Thread is alive (tid: 7143, pthread id: 133772796229312).
+[7136] Thread "Unknown thread" started (pthread id: 133772603291328, attributes: stacksize: 1024k, guardsize: 0k, detached). 
+[7144] Thread is alive (tid: 7144, pthread id: 133772603291328).
+[7136] Thread "Unknown thread" started (pthread id: 133772602242752, attributes: stacksize: 1024k, guardsize: 0k, detached). 
+[7145] Thread is alive (tid: 7145, pthread id: 133772602242752).
+== jstack of the same JVM, for names and tids
+"main" #1 [7176] nid=7176
+"Reference Handler" #4 [7179] nid=7179
+"Finalizer" #5 [7180] nid=7180
+"Signal Dispatcher" #6 [7181] nid=7181
+"Service Thread" #7 [7182] nid=7182
+"Monitor Deflation Thread" #8 [7183] nid=7183
+"Notification Thread" #9 [7184] nid=7184
+"Common-Cleaner" #10 [7185] nid=7185
+"Attach Listener" #11 [7210] nid=7210
+"VM Thread" os_prio=0 cpu=0.65ms elapsed=2.30s tid=0x000079132809b8b0 nid=7178 runnable  
+"VM Periodic Task Thread" os_prio=0 cpu=3.35ms elapsed=2.32s tid=0x000079132803e330 nid=7177 waiting on condition  
