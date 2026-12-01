@@ -18,6 +18,7 @@ def part(name, start):
     print(f"{start:5}  {pos - start:5}  {name}")
 
 
+print("offset   size  part")
 s = pos; u(4); part("magic", s)
 s = pos; u(2); u(2); part("minor_version, major_version", s)
 s = pos; count = u(2); part(f"constant_pool_count = {count}", s)
