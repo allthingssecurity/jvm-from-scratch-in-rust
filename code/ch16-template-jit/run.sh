@@ -1,8 +1,8 @@
 #!/bin/sh
 # Chapter 16: a template JIT for cortado. Everything the chapter shows
-# but the long runs (bench.sh, the difftest in four modes:
-# longjobs.sh, the C4's counters.sh, warstories.sh). Run it on an
-# e2-standard-2.
+# but the long runs (bench.sh, the difftest in three modes:
+# longjobs.sh, and under stress: stressjobs.sh, the C4's counters.sh,
+# warstories.sh). Run it on an e2-standard-2.
 # Usage (on the VM): ./run.sh   (after ./build.sh)
 cd "$(dirname "$0")"
 echo "== the assembler against GNU as"
