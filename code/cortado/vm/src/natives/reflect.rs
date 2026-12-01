@@ -19,7 +19,9 @@ pub(super) fn lookup(class: &str, name: &str, desc: &str) -> Option<Native> {
             "getCallerClass",
             "()Ljava/lang/Class;",
         ) => |vm, t, _| {
-            let caller = t.frames.iter().rev().skip(1).find(|f| {
+            // Chapter 17: as Java sees the frames, inlined methods too.
+            let frames = vm.expand(&t.frames);
+            let caller = frames.iter().rev().skip(1).find(|f| {
                 let c = &*f.method.class_name;
                 !(c == "java/lang/reflect/Method" && f.method.name == "invoke")
                     && !c.starts_with("jdk/internal/reflect/")

@@ -131,6 +131,15 @@ impl Vm {
     /// constructors of the exception's own class and its superclasses,
     /// so a trace starts where the exception was made.
     pub(crate) fn fill_in_stack_trace(&mut self, frames: &[Frame], ex: Ref) {
+        // Chapter 17: an optimized frame stands for the methods inlined
+        // into it, each with its own pc (HotSpot's vframes).
+        let expanded;
+        let frames = if Vm::has_opt_frames(frames) {
+            expanded = self.expand(frames);
+            &expanded[..]
+        } else {
+            frames
+        };
         let class = self.class_id_of(ex);
         let own = |fr: &&Frame| self.is_subtype(class, fr.method.class);
         let picked: Vec<[u32; 3]> = frames

@@ -17,17 +17,32 @@
 //! This crate knows nothing of the VM's types: the VM answers questions
 //! about the constant pool through `Env` and gives the addresses of its
 //! helpers, which compiled code calls with a `Ctx`.
+//!
+//! Chapter 17 adds the optimizing JIT beside it: an SSA graph built from
+//! bytecode with small methods inlined (`ir`, `build`, `passes`), a
+//! place for every value (`alloc`) and a code generator (`emit`) that
+//! also describes, for every place the code may stop, the interpreter
+//! frames to rebuild and the references the collector must update.
+//! `opt` holds the pipeline and its interface to the VM.
 #![deny(unsafe_code)]
 
+pub mod alloc;
 pub mod asm;
+pub mod build;
 pub mod cache;
 pub mod compile;
+pub mod emit;
 pub mod flow;
+pub mod ir;
 mod op;
+pub mod opt;
+pub mod passes;
 pub mod rt;
 
 #[cfg(test)]
 mod asm_tests;
+#[cfg(test)]
+mod opt_tests;
 #[cfg(test)]
 mod tests;
 
@@ -70,6 +85,10 @@ pub const BAIL: u64 = 1;
 /// A callee threw: the VM holds the exception, and the method stopped at
 /// the call at `Ctx::pc`.
 pub const THROW: u64 = 2;
+/// Optimized code left (chapter 17): the VM has rebuilt the interpreter
+/// frames it stood for, and the interpreter goes on from the top one
+/// (throwing the pending exception, if the VM holds one).
+pub const DEOPT: u64 = 3;
 
 /// A helper compiled code calls: `f(ctx, arg)`, returning a status.
 #[derive(Clone, Copy, Debug)]

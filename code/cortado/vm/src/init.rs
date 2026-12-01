@@ -23,6 +23,9 @@ impl Vm {
     ) -> Result<(), Abort> {
         // "Prior to initialization, a class or interface must be linked."
         self.link(id)?;
+        // Chapter 17: if linking threw optimized code away, every thread
+        // leaves it before an object of a new class can exist (opt.rs).
+        self.opt_handshake(t);
         let c = self.classes[id];
         let me = self.index + 1;
         let shared = self.shared.clone();

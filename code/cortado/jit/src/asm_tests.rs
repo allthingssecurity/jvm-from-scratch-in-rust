@@ -380,6 +380,14 @@ const CASES: &[Case] = cases! {
         [0x66, 0x48, 0x0f, 0x7e, 0xc9];
     "movq r8, xmm12" => |a| a.mov_rx(Q, R8, X12),
         [0x66, 0x4d, 0x0f, 0x7e, 0xe0];
+    "movaps xmm1, xmm2" => |a| a.movaps(X1, X2),
+        [0x0f, 0x28, 0xca];
+    "movaps xmm8, xmm15" => |a| a.movaps(X8, X15),
+        [0x45, 0x0f, 0x28, 0xc7];
+    "xorps xmm0, xmm0" => |a| a.xorps(X0, X0),
+        [0x0f, 0x57, 0xc0];
+    "xorps xmm15, xmm15" => |a| a.xorps(X15, X15),
+        [0x45, 0x0f, 0x57, 0xff];
 };
 
 #[test]

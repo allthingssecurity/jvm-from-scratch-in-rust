@@ -239,10 +239,16 @@ impl Vm {
 
     /// The collection is over: every stopped thread may go on.
     pub(crate) fn resume_the_world(&mut self, w: World) {
+        self.resume_the_world_after(w, "Collect");
+    }
+
+    /// The same after the operation `what` (chapter 17: "Deoptimize",
+    /// a safepoint with nothing to do but be reached).
+    pub(crate) fn resume_the_world_after(&mut self, w: World, what: &str) {
         if self.trace.safepoint {
             let total = w.start.elapsed();
             eprintln!(
-                "[safepoint] Safepoint \"Collect\", Reaching safepoint: {} \
+                "[safepoint] Safepoint \"{what}\", Reaching safepoint: {} \
                  ns, At safepoint: {} ns, Total: {} ns; {} other thread(s) \
                  stopped",
                 w.reached.as_nanos(),

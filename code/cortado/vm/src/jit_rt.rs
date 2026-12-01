@@ -1,8 +1,9 @@
 //! Calls into compiled code, and the functions compiled code calls back
-//! (chapter 16). Like heap.rs, jni.rs, safepoint.rs and signals.rs, a
-//! module of the vm crate allowed `unsafe` code: a call into machine
-//! code, and turning the pointers a `Ctx` carries back into the VM and
-//! the thread.
+//! (chapter 16; chapter 17 adds the optimizing JIT's: deopt, the
+//! allocations, the type checks, the locks, the safepoint). Like heap.rs,
+//! jni.rs, safepoint.rs and signals.rs, a module of the vm crate allowed
+//! `unsafe` code: a call into machine code, and turning the pointers a
+//! `Ctx` carries back into the VM and the thread.
 //!
 //! The protocol: a Rust function holding `&mut Vm` and `&mut Thread`
 //! (`enter_compiled`) turns them into raw pointers, puts them in a fresh
@@ -20,7 +21,13 @@
 
 use crate::interp::Thread;
 use crate::runtime::Vm;
+use jit::opt::Helpers;
 use jit::{CodeCache, Ctx};
+
+/// What polls read under `-Xgc:stress` (chapter 17): always set, so that
+/// every poll calls its helper, and the optimized code's oop maps at
+/// polls are tested by the collections the helper starts.
+static ALWAYS: u8 = 1;
 
 /// Native stack kept for Rust below the lowest compiled frame: the
 /// helpers, the interpreter they call (a frame of `Vm::run` is several
@@ -55,7 +62,11 @@ impl Vm {
             depth: 0,
             vm: 0,
             thread: 0,
-            poll: self.safepoint.requested.as_ptr() as u64,
+            poll: if self.gc_config.stress {
+                &raw const ALWAYS as u64
+            } else {
+                self.safepoint.requested.as_ptr() as u64
+            },
             cards: self.heap.cards_addr() as u64,
         };
         let vm: *mut Vm = self;
@@ -70,8 +81,8 @@ impl Vm {
         // frame fits the slot array; ctx holds the heap's base and the
         // card table's, which do not move (heap.rs allocates both once),
         // the safepoint flag in the shared state, which outlives every
-        // thread, and the VM and thread pointers, which nothing else uses
-        // until this returns.
+        // thread (or a static), and the VM and thread pointers, which
+        // nothing else uses until this returns.
         let status = unsafe { CodeCache::enter(entry, &mut ctx, lp) };
         (status, ctx.pc, ctx.depth)
     }
@@ -164,4 +175,77 @@ pub(crate) fn stack_limit() -> u64 {
         return u64::MAX;
     }
     addr as u64 + RESERVE.min(size as u64 / 2)
+}
+
+/// Chapter 17: optimized code left at a site (`code << 32 | site`);
+/// `saved` is where its exit stub stored the registers, 32 words.
+extern "sysv64" fn deopt(
+    ctx: *mut Ctx,
+    at: u64,
+    status: u64,
+    saved: *const u64,
+) -> u64 {
+    // SAFETY: compiled code passes the Ctx enter_compiled made, and the
+    // 32 words its exit stub stored on the native stack just below its
+    // return address, which stay there, unwritten, until this returns.
+    let (vm, t, regs) = unsafe {
+        let (vm, t) = vm_and_thread(ctx);
+        (vm, t, &*saved.cast::<[u64; 32]>())
+    };
+    vm.opt_deopt(t, regs, (at >> 32) as u32, at as u32, status)
+}
+
+extern "sysv64" fn new_object(ctx: *mut Ctx, tag: u64, class: u64) -> u64 {
+    // SAFETY: compiled code passes the Ctx enter_compiled made.
+    let (vm, t) = unsafe { vm_and_thread(ctx) };
+    vm.opt_new_object(t, tag, class)
+}
+
+extern "sysv64" fn new_array(
+    ctx: *mut Ctx,
+    tag: u64,
+    class: u64,
+    len: u64,
+) -> u64 {
+    // SAFETY: compiled code passes the Ctx enter_compiled made.
+    let (vm, t) = unsafe { vm_and_thread(ctx) };
+    vm.opt_new_array(t, tag, class, len)
+}
+
+extern "sysv64" fn subtype(ctx: *mut Ctx, _: u64, r: u64, class: u64) -> u64 {
+    // SAFETY: compiled code passes the Ctx enter_compiled made.
+    let (vm, _) = unsafe { vm_and_thread(ctx) };
+    vm.opt_subtype(r, class)
+}
+
+extern "sysv64" fn may_store(ctx: *mut Ctx, _: u64, a: u64, v: u64) -> u64 {
+    // SAFETY: compiled code passes the Ctx enter_compiled made.
+    let (vm, _) = unsafe { vm_and_thread(ctx) };
+    vm.opt_may_store(a, v)
+}
+
+extern "sysv64" fn safepoint(ctx: *mut Ctx, tag: u64) -> u64 {
+    // SAFETY: compiled code passes the Ctx enter_compiled made.
+    let (vm, t) = unsafe { vm_and_thread(ctx) };
+    vm.opt_safepoint(t, tag)
+}
+
+extern "sysv64" fn monitor(ctx: *mut Ctx, _: u64, o: u64, enter: u64) -> u64 {
+    // SAFETY: compiled code passes the Ctx enter_compiled made.
+    let (vm, _) = unsafe { vm_and_thread(ctx) };
+    vm.opt_monitor(o, enter)
+}
+
+/// The addresses of the helpers optimized code calls.
+pub(crate) fn opt_helpers() -> Helpers {
+    Helpers {
+        call: call as *const () as usize,
+        deopt: deopt as *const () as usize,
+        new_object: new_object as *const () as usize,
+        new_array: new_array as *const () as usize,
+        subtype: subtype as *const () as usize,
+        may_store: may_store as *const () as usize,
+        safepoint: safepoint as *const () as usize,
+        monitor: monitor as *const () as usize,
+    }
 }

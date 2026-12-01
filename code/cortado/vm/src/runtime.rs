@@ -62,6 +62,9 @@ pub struct Trace {
     /// `-Xtrace:jit`: each method compiled, like `-XX:+PrintCompilation`
     /// (chapter 16).
     pub jit: bool,
+    /// `-Xtrace:ir`: the optimizing JIT's graph of each method it
+    /// compiles (chapter 17).
+    pub ir: bool,
 }
 
 impl Trace {
@@ -87,6 +90,7 @@ impl Trace {
                 "gc" => t.gc = true,
                 "safepoint" => t.safepoint = true,
                 "jit" => t.jit = true,
+                "ir" => t.ir = true,
                 _ => return None,
             }
         }
@@ -203,6 +207,9 @@ pub struct Shared {
     /// Chapter 16: the template JIT, its code cache and its compiler
     /// thread (jit.rs).
     pub(crate) jit: crate::jit::Jit,
+    /// Chapter 17: the optimizing JIT's codes and class hierarchy
+    /// dependencies (opt.rs).
+    pub(crate) opt: crate::opt::Opt,
 }
 
 /// The method handle intrinsics made so far, one per kind and
@@ -327,6 +334,7 @@ impl Vm {
             init_lock: Default::default(),
             init_cond: Default::default(),
             jit: Default::default(),
+            opt: Default::default(),
         };
         // The main thread, index 0, runs from the start (HotSpot's
         // create_initial_thread).

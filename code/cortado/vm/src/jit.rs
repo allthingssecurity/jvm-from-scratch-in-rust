@@ -31,8 +31,14 @@
 //! `Method::jit`, `Shared::jit` and `Vm::jit_thread`, `Heap::base_addr`
 //! and `Heap::cards_addr`, and in interp.rs the call of `jit_call` in
 //! `invoke!` and the backward-branch count in `jump!`.
+//!
+//! Chapter 17 puts the optimizing tier (opt.rs) above the template code:
+//! a method keeps counting calls after its template code is installed,
+//! and goes to the compiler again when it is hot enough for C2's
+//! thresholds. Its optimized code may leave with DEOPT, after which the
+//! interpreter runs the frames deoptimization rebuilt.
 use crate::abort::Abort;
-use crate::class::{ClassRef, Entry, Loader, MethodRef};
+use crate::class::{ClassId, ClassRef, Entry, Loader, MethodRef};
 use crate::gc;
 use crate::heap::Ref;
 use crate::interp::{Frame, MAX_FRAMES, Thread};
@@ -41,9 +47,9 @@ use crate::op;
 use crate::runtime::{Shared, Vm};
 use classfile::Constant;
 use classfile::descriptor;
-use jit::{BAIL, CodeCache, DONE, Helper, THROW};
+use jit::{BAIL, CodeCache, DEOPT, DONE, Helper, THROW};
 use std::collections::VecDeque;
-use std::sync::atomic::Ordering::{Acquire, Relaxed, Release};
+use std::sync::atomic::Ordering::{AcqRel, Acquire, Relaxed, Release};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
@@ -73,15 +79,31 @@ const FAILED: u8 = 3;
 #[derive(Default)]
 pub(crate) struct MethodJit {
     /// Calls while interpreted, and backward branches taken.
-    calls: AtomicU32,
-    backedges: AtomicU32,
-    /// Its machine code, 0 if none: written once, by the thread that
-    /// compiled it, after the code is in the cache.
-    entry: AtomicUsize,
+    pub(crate) calls: AtomicU32,
+    pub(crate) backedges: AtomicU32,
+    /// Its machine code, 0 if none: written by the thread that compiled
+    /// it, after the code is in the cache. Chapter 17: the optimized code
+    /// once there is some, the template code again if that is thrown
+    /// away.
+    pub(crate) entry: AtomicUsize,
     state: AtomicU8,
     /// Times its code stopped and left the rest to the interpreter.
     bails: AtomicU32,
+    /// Chapter 17: its template code, kept when optimized code takes
+    /// `entry`; the slots its largest optimized frame needs (only grows);
+    /// its way through the optimizing tier (opt.rs NONE, QUEUED...); how
+    /// often its optimized code was thrown away; its OSR code, as (loop
+    /// header, code number), the number u32::MAX if that failed and
+    /// OSR_QUEUED while it is compiled.
+    pub(crate) template: AtomicUsize,
+    pub(crate) frame: AtomicUsize,
+    pub(crate) opt_state: AtomicU8,
+    pub(crate) recompiles: AtomicU32,
+    pub(crate) osr: Mutex<Vec<(u32, u32)>>,
 }
+
+/// An OSR request on the queue (`MethodJit::osr`).
+pub(crate) const OSR_QUEUED: u32 = u32::MAX - 1;
 
 /// HotSpot's counters are plain increments that two threads can race on
 /// and lose a count (interp_masm_x86.cpp, increment_mask_and_jump: "This
@@ -96,8 +118,14 @@ fn bump(c: &AtomicU32) -> u32 {
 impl MethodJit {
     /// A backward branch in the interpreter (interp.rs, `jump!`).
     #[inline(always)]
-    pub(crate) fn backedge(&self) {
-        bump(&self.backedges);
+    pub(crate) fn backedge(&self) -> u32 {
+        bump(&self.backedges)
+    }
+
+    /// Backward branches taken so far (chapter 17: OSR).
+    #[inline(always)]
+    pub(crate) fn backedges(&self) -> u32 {
+        self.backedges.load(Relaxed)
     }
 
     /// The machine code, 0 if none. Acquire: a thread that sees the
@@ -112,6 +140,8 @@ impl MethodJit {
 /// code passes its address to `jit_rt::call` instead of decoding the
 /// invoke again each time.
 pub(crate) struct CallSite {
+    /// The caller's pc while the call runs (chapter 17: for optimized
+    /// code, the site, tagged with opt::OPT_TAG).
     pc: usize,
     /// The first argument's slot (`this`, for an instance method),
     /// counted from the caller's local 0.
@@ -119,7 +149,10 @@ pub(crate) struct CallSite {
     target: Target,
 }
 
-enum Target {
+/// A tag byte first (repr(u8)), as before chapter 17: the common case's
+/// test stays one compare.
+#[repr(u8)]
+pub(crate) enum Target {
     /// invokestatic, or a call that selects nothing (invokespecial,
     /// invokevirtual of a private or final method): this method, and
     /// whether it has a `this`.
@@ -127,6 +160,25 @@ enum Target {
     /// invokevirtual: the method at this index in the vtable of the class
     /// of `this` (JVMS 5.4.6).
     Virtual(usize),
+    /// invokeinterface (chapter 17's optimized code): the resolved
+    /// method, the interface the instruction names, its itable index.
+    Interface(MethodRef, ClassId, Option<usize>),
+}
+
+impl CallSite {
+    pub(crate) fn new(pc: usize, args: usize, target: Target) -> CallSite {
+        CallSite { pc, args, target }
+    }
+}
+
+/// What the compiler thread is asked to do with a method.
+#[derive(Clone, Copy)]
+enum Tier {
+    Template,
+    /// Chapter 17: the optimizing JIT, for the method's entry or for
+    /// on-stack replacement at a loop header.
+    Opt,
+    Osr(u32),
 }
 
 /// The JIT's state that every thread shares (`Shared::jit`).
@@ -147,7 +199,7 @@ pub(crate) struct Jit {
     cache: Mutex<Option<CodeCache>>,
     /// Methods waiting for the compiler thread (HotSpot's CompileQueue),
     /// and whether that thread has started.
-    queue: Mutex<(VecDeque<MethodRef>, bool)>,
+    queue: Mutex<(VecDeque<(MethodRef, Tier)>, bool)>,
     wake: Condvar,
     /// The cache filled up: no more compiling.
     full: AtomicBool,
@@ -173,7 +225,7 @@ pub(crate) struct JitThread {
 }
 
 /// The length of the invoke instruction `opcode`.
-fn invoke_len(opcode: u8) -> usize {
+pub(crate) fn invoke_len(opcode: u8) -> usize {
     match opcode {
         op::INVOKEINTERFACE | op::INVOKEDYNAMIC => 5,
         _ => 3,
@@ -184,7 +236,7 @@ fn u2(code: &[u8], at: usize) -> u16 {
     u16::from_be_bytes([code[at], code[at + 1]])
 }
 
-fn kind_of(k: Kind) -> jit::Kind {
+pub(crate) fn kind_of(k: Kind) -> jit::Kind {
     match k {
         Kind::Boolean => jit::Kind::Boolean,
         Kind::Byte => jit::Kind::Byte,
@@ -374,6 +426,14 @@ pub struct JitOptions {
     /// Write each method's machine code to jit-dump/N-Class.method.bin,
     /// for `objdump -b binary -m i386:x86-64 -D`.
     pub dump: bool,
+    /// Chapter 17: `opt` compiles hot methods again with the optimizing
+    /// JIT, at 25 times the template threshold (HotSpot's tier 4 at 5000
+    /// calls against tier 3's 200), or at `opt=N` calls; `noinline` turns
+    /// its inlining off, `noosr` its on-stack replacement.
+    pub opt: bool,
+    pub opt_threshold: Option<u32>,
+    pub inline: bool,
+    pub osr: bool,
 }
 
 impl Default for JitOptions {
@@ -383,6 +443,10 @@ impl Default for JitOptions {
             sync: false,
             perf_map: false,
             dump: false,
+            opt: false,
+            opt_threshold: None,
+            inline: true,
+            osr: true,
         }
     }
 }
@@ -393,6 +457,13 @@ impl JitOptions {
         for what in s.split(',') {
             match what.split_once('=') {
                 Some(("threshold", n)) => o.threshold = n.parse().ok()?,
+                Some(("opt", n)) => {
+                    o.opt = true;
+                    o.opt_threshold = Some(n.parse().ok()?);
+                }
+                None if what == "opt" => o.opt = true,
+                None if what == "noinline" => o.inline = false,
+                None if what == "noosr" => o.osr = false,
                 None if what == "sync" => o.sync = true,
                 None if what == "perfmap" => o.perf_map = true,
                 None if what == "dump" => o.dump = true,
@@ -411,7 +482,7 @@ impl Jit {
         calls > n || (calls > n / 2 && calls.saturating_add(backedges) > 10 * n)
     }
 
-    fn ms(&self, at: Instant) -> f64 {
+    pub(crate) fn ms(&self, at: Instant) -> f64 {
         let start = *self.start.get_or_init(Instant::now);
         at.saturating_duration_since(start).as_secs_f64() * 1e3
     }
@@ -432,6 +503,12 @@ impl Vm {
             *j.perf_map.get_mut().expect("perf map") =
                 std::fs::File::create(path).ok();
         }
+        let on = j.on;
+        let p = &mut self.shared_mut().opt;
+        p.on = on && o.opt;
+        p.threshold = o.opt_threshold.unwrap_or(o.threshold.saturating_mul(25));
+        p.inline = o.inline;
+        p.osr = p.on && o.osr;
     }
 
     /// The compiled code of `m`, 0 if it has none. Counts the call, and
@@ -441,23 +518,56 @@ impl Vm {
     pub(crate) fn jit_entry(&mut self, m: MethodRef) -> usize {
         let j = &m.jit;
         let e = j.entry();
-        if e != 0 || j.state.load(Relaxed) != INTERPRETED {
+        // Chapter 17: a method with template code keeps counting until
+        // the optimizing JIT takes it.
+        let opt = self.opt.on && j.opt_state.load(Relaxed) == crate::opt::NONE;
+        if !opt && (e != 0 || j.state.load(Relaxed) != INTERPRETED) {
             return e;
         }
         let calls = bump(&j.calls);
-        if !self.jit.hot(calls, j.backedges.load(Relaxed))
+        let backedges = j.backedges.load(Relaxed);
+        if opt
+            && self.hot_opt(calls, backedges)
+            && j.opt_state
+                .compare_exchange(
+                    crate::opt::NONE,
+                    crate::opt::QUEUED,
+                    Relaxed,
+                    Relaxed,
+                )
+                .is_ok()
+        {
+            if !self.jit.sync {
+                request(&self.shared, m, Tier::Opt);
+                return e;
+            }
+            let o = crate::opt::compile_opt(&self.shared, m, None);
+            if o != 0 {
+                return o;
+            }
+        }
+        if e != 0
+            || !self.jit.hot(calls, backedges)
             || j.state
                 .compare_exchange(INTERPRETED, QUEUED, Relaxed, Relaxed)
                 .is_err()
         {
-            return 0;
+            return e;
         }
         if self.jit.sync {
             compile(&self.shared, m);
             return j.entry();
         }
-        request(&self.shared, m);
+        request(&self.shared, m, Tier::Template);
         0
+    }
+
+    /// The slots from local 0 that the code at `m`'s entry may need: its
+    /// largest optimized frame, or the interpreter's. Read after the
+    /// entry (acquire), it covers that entry's code.
+    #[inline(always)]
+    pub(crate) fn frame_slots(m: MethodRef) -> usize {
+        m.jit.frame.load(Acquire).max(m.max_locals + m.max_stack)
     }
 
     /// Chapter 16's hook in the interpreter's `invoke!`: the callee's
@@ -473,8 +583,17 @@ impl Vm {
             return Ok(());
         }
         let k = t.frames.len() - 1;
+        if t.frames[k].lp + Self::frame_slots(m) > t.stack.len() {
+            return Ok(()); // the interpreter throws StackOverflowError
+        }
         let (status, pc, depth) = self.enter_compiled(t, entry);
         match status {
+            // Chapter 17: optimized code left; the interpreter takes the
+            // frames deoptimization rebuilt, and throws if a call threw.
+            DEOPT => match self.jit_thread.pending.take() {
+                Some(e) => Err(e),
+                None => Ok(()),
+            },
             DONE => {
                 let done = t.frames.pop().expect("the callee's frame");
                 let caller = t.frames.last_mut().expect("the caller");
@@ -827,7 +946,7 @@ impl Vm {
     }
 
     /// JVMS 6.5 aastore: whether `v` fits the component type of `a`.
-    fn may_store(&self, a: Ref, v: Ref) -> bool {
+    pub(crate) fn may_store(&self, a: Ref, v: Ref) -> bool {
         if v == 0 {
             return true;
         }
@@ -847,21 +966,40 @@ impl Vm {
         s: &CallSite,
     ) -> u64 {
         let base = t.frames.last().expect("the caller").lp + s.args;
-        let callee = match s.target {
-            // The common case first, as short as it can be: a static
-            // call of a method that has code and takes no lock.
-            Target::Direct(m, false)
-                if m.jit.entry() != 0 && !m.is_synchronized() =>
-            {
-                let top = base + m.max_locals + m.max_stack;
+        // The common case first, as short as it can be: a static call of
+        // a method that has code and takes no lock (chapter 17: and is
+        // not still counting calls for the optimizing JIT, which
+        // jit_invoke does).
+        if let Target::Direct(m, false) = s.target
+            && !m.is_synchronized()
+        {
+            let e = m.jit.entry();
+            let counting = m.jit.opt_state.load(Relaxed) == crate::opt::NONE;
+            if e != 0 && !counting {
+                // Read after the entry: big enough for its frame.
+                let top = base + Self::frame_slots(m);
                 if top <= t.stack.len()
                     && t.frames.len() < MAX_FRAMES
                     && !self.trace.call
                 {
-                    return self.call_compiled(t, s.pc, base, m, 0);
+                    t.frames.last_mut().expect("the caller").pc = s.pc;
+                    return self.call_compiled(t, base, m, 0, e);
                 }
-                m
             }
+        }
+        self.jit_call_other(t, s, base)
+    }
+
+    /// Every other call through a CallSite: select the method, then
+    /// jit_invoke. Apart, so that the common path above stays short.
+    #[inline(never)]
+    fn jit_call_other(
+        &mut self,
+        t: &mut Thread,
+        s: &CallSite,
+        base: usize,
+    ) -> u64 {
+        let callee = match s.target {
             Target::Direct(m, false) => m,
             Target::Direct(m, true) => {
                 if t.stack[base] == 0 || not_callable_fast(m) {
@@ -881,8 +1019,44 @@ impl Vm {
                 }
                 m
             }
+            Target::Interface(mr, named, at) => {
+                match self.select_interface(t, base, mr, named, at) {
+                    Some(m) => m,
+                    None => return BAIL,
+                }
+            }
         };
         self.jit_invoke(t, s.pc, base, callee)
+    }
+
+    /// Chapter 17: invokeinterface from optimized code, selected as the
+    /// interpreter selects (JVMS 5.4.6); None if it would throw.
+    fn select_interface(
+        &self,
+        t: &Thread,
+        base: usize,
+        mr: MethodRef,
+        named: ClassId,
+        at: Option<usize>,
+    ) -> Option<MethodRef> {
+        let this = t.stack[base] as Ref;
+        if this == 0 {
+            return None;
+        }
+        let rc = self.heap.get::<u32>(this, object::CLASS);
+        let rc = self.classes[rc as usize];
+        let ok = named == mr.class || rc.all_interfaces.contains(&named);
+        let mut parts = rc.itable().iter();
+        let part = parts.find(|p| p.interface == mr.class);
+        let callee = match (part, at) {
+            (Some(p), Some(i)) if ok => p.methods[i],
+            (Some(_), None) if ok => mr,
+            _ => return None,
+        };
+        if self.not_callable(callee, mr, rc.id).is_some() {
+            return None;
+        }
+        Some(callee)
     }
 
     /// A call from compiled code at `pc` of the top frame: `callee`, its
@@ -912,7 +1086,9 @@ impl Vm {
         if callee.is_native() {
             return self.jit_native(t, pc, base, callee);
         }
-        let top = base + callee.max_locals + callee.max_stack;
+        // Chapter 17: the entry first, then the frame it needs.
+        let entry = self.jit_entry(callee);
+        let top = base + Self::frame_slots(callee);
         if top > t.stack.len() || t.frames.len() >= MAX_FRAMES {
             return BAIL; // the interpreter throws StackOverflowError
         }
@@ -936,11 +1112,13 @@ impl Vm {
             let indent = 2 * t.frames.len();
             eprintln!("[call] {:indent$}{}", "", callee.full_name());
         }
-        if self.jit_entry(callee) != 0 {
-            return self.call_compiled(t, pc, base, callee, monitor);
+        if entry != 0 {
+            t.frames.last_mut().expect("the caller").pc = pc;
+            return self.call_compiled(t, base, callee, monitor, entry);
         }
         self.push_frame(t, pc, base, callee, monitor);
-        self.finish_interpreted(t, base, callee)
+        let k = t.frames.len() - 1;
+        self.finish_interpreted(t, base, callee, k)
     }
 
     /// The callee's frame on top of the caller's, which waits at `pc`.
@@ -954,6 +1132,18 @@ impl Vm {
         monitor: Ref,
     ) {
         t.frames.last_mut().expect("the caller").pc = pc;
+        self.push_callee(t, base, callee, monitor);
+    }
+
+    /// The same, the caller's pc written already.
+    #[inline(always)]
+    fn push_callee(
+        &self,
+        t: &mut Thread,
+        base: usize,
+        callee: MethodRef,
+        monitor: Ref,
+    ) {
         let class = self.classes[callee.class];
         t.frames.push(Frame {
             pc: 0,
@@ -965,18 +1155,21 @@ impl Vm {
         });
     }
 
-    /// A call of a method that has code: push its frame, run the code,
-    /// pop the frame. If the code stops, the interpreter finishes it.
+    /// A call of a method that has code at `entry`, whose frame the
+    /// caller made sure fits: push its frame, run the code, pop the
+    /// frame. If the code stops, the interpreter finishes it. The caller
+    /// has written its own record's pc (chapter 17: six arguments, so
+    /// that the call above can be a jump).
     fn call_compiled(
         &mut self,
         t: &mut Thread,
-        pc: usize,
         base: usize,
         callee: MethodRef,
         monitor: Ref,
+        entry: usize,
     ) -> u64 {
-        self.push_frame(t, pc, base, callee, monitor);
-        let entry = callee.jit.entry();
+        self.push_callee(t, base, callee, monitor);
+        let k = t.frames.len() - 1;
         let (status, pc, depth) = self.enter_compiled(t, entry);
         if status == DONE {
             let done = t.frames.pop().expect("the callee's frame");
@@ -988,24 +1181,32 @@ impl Vm {
             }
             return DONE;
         }
-        self.stopped_in_call(t, base, callee, status, pc, depth)
+        self.stopped_in_call(t, base, callee, (status, pc, depth), k)
     }
 
-    /// The callee's code stopped at `pc` (BAIL), or a method it called
-    /// threw (THROW): the exception is thrown from there, and what is
-    /// left of the callee runs in the interpreter.
+    /// The callee's code (frame `k`) stopped at `pc` (BAIL), or a method
+    /// it called threw (THROW): the exception is thrown from there, and
+    /// what is left of the callee runs in the interpreter. Chapter 17:
+    /// optimized code left (DEOPT), with the frames of the methods it
+    /// inlined rebuilt above frame `k`.
     #[cold]
     fn stopped_in_call(
         &mut self,
         t: &mut Thread,
         base: usize,
         callee: MethodRef,
-        status: u64,
-        pc: u32,
-        depth: u32,
+        stop: (u64, u32, u32),
+        k: usize,
     ) -> u64 {
-        let k = t.frames.len() - 1;
-        if status == BAIL {
+        let (status, pc, depth) = stop;
+        if status == DEOPT {
+            if let Some(e) = self.jit_thread.pending.take()
+                && let Err(e) = self.throw(t, e, k)
+            {
+                self.jit_thread.pending = Some(e);
+                return THROW;
+            }
+        } else if status == BAIL {
             self.stopped(t, k, callee, pc, depth);
         } else {
             t.frames[k].pc = pc as usize;
@@ -1015,18 +1216,18 @@ impl Vm {
                 return THROW;
             }
         }
-        self.finish_interpreted(t, base, callee)
+        self.finish_interpreted(t, base, callee, k)
     }
 
-    /// Runs the top frame, the callee's, in the interpreter to its end;
-    /// its result goes where its arguments were.
+    /// Runs the callee's frame `k`, and any above it, in the interpreter
+    /// to its end; its result goes where its arguments were.
     fn finish_interpreted(
         &mut self,
         t: &mut Thread,
         base: usize,
         callee: MethodRef,
+        k: usize,
     ) -> u64 {
-        let k = t.frames.len() - 1;
         match self.run(t, k) {
             Ok(v) => {
                 if callee.ret_slots > 0 {
@@ -1116,7 +1317,7 @@ impl Vm {
                 format!("{} {n}", name.unwrap_or("?"))
             })
             .collect();
-        format!(
+        let mut r = format!(
             "[jit] {} methods compiled, {} not, {} bytes of code, {} \
              bail-outs to the interpreter{}{}",
             j.compiled.load(Relaxed),
@@ -1125,7 +1326,12 @@ impl Vm {
             j.bails.load(Relaxed),
             if at.is_empty() { "" } else { ": " },
             at.join(", ")
-        )
+        );
+        if self.opt.on {
+            r.push('\n');
+            r.push_str(&self.opt_report());
+        }
+        r
     }
 }
 
@@ -1138,10 +1344,10 @@ fn not_callable_fast(m: MethodRef) -> bool {
 /// Puts `m` on the compile queue, starting the compiler thread the first
 /// time. HotSpot has one or more such threads (CICompilerCount) and a
 /// queue per compiler; a Java thread that asks goes on interpreting.
-fn request(shared: &Arc<Shared>, m: MethodRef) {
+fn request(shared: &Arc<Shared>, m: MethodRef, tier: Tier) {
     let j = &shared.jit;
     let mut q = j.queue.lock().expect("compile queue");
-    q.0.push_back(m);
+    q.0.push_back((m, tier));
     if !q.1 {
         q.1 = true;
         let shared = shared.clone();
@@ -1172,8 +1378,29 @@ fn compiler_thread(shared: &Shared) {
                 q = j.wake.wait(q).expect("compile queue");
             }
         };
-        compile(shared, m);
+        match m {
+            (m, Tier::Template) => compile(shared, m),
+            (m, Tier::Opt) => {
+                crate::opt::compile_opt(shared, m, None);
+            }
+            (m, Tier::Osr(pc)) => {
+                crate::opt::compile_opt(shared, m, Some(pc));
+            }
+        }
     }
+}
+
+/// Chapter 17: asks the compiler thread for OSR code of `m` at the loop
+/// header `pc`, once.
+pub(crate) fn request_osr(shared: &Arc<Shared>, m: MethodRef, pc: u32) {
+    {
+        let mut osr = m.jit.osr.lock().expect("osr");
+        if osr.iter().any(|o| o.0 == pc) {
+            return;
+        }
+        osr.push((pc, OSR_QUEUED));
+    }
+    request(shared, m, Tier::Osr(pc));
 }
 
 /// Compiles `m` and installs its code; afterwards its state is COMPILED
@@ -1214,16 +1441,54 @@ fn compile(shared: &Shared, m: MethodRef) {
         }
     };
     if entry != 0 {
-        m.jit.entry.store(entry, Release);
+        // Chapter 17: optimized code, if it got there first, keeps the
+        // entry; the template code waits in `template` for the day it is
+        // thrown away.
+        m.jit.template.store(entry, Release);
+        let _ = m.jit.entry.compare_exchange(0, entry, AcqRel, Acquire);
+        if !shared.opt.on {
+            // Nothing will count its calls for the optimizing JIT.
+            m.jit.opt_state.store(crate::opt::FAILED, Relaxed);
+        }
         m.jit.state.store(COMPILED, Release);
     } else {
         m.jit.state.store(FAILED, Release);
     }
 }
 
-/// Copies the code into the cache, made on first use, and says so. A
-/// full cache stops the compiler, as HotSpot's does ("CodeCache is full.
-/// Compiler has been disabled."). Returns the entry, 0 if none.
+/// Copies code into the cache, made on first use. A full cache stops the
+/// compiler, as HotSpot's does ("CodeCache is full. Compiler has been
+/// disabled."). Both tiers install here (chapter 17).
+pub(crate) fn cache_install(shared: &Shared, code: &[u8]) -> Option<usize> {
+    let j = &shared.jit;
+    let mut cache = j.cache.lock().expect("code cache");
+    if cache.is_none() {
+        *cache = Some(CodeCache::new(CACHE_SIZE).expect("a code cache"));
+    }
+    let cache = cache.as_mut().expect("a code cache");
+    let e = cache.install(code);
+    if e.is_none() && !j.full.swap(true, Relaxed) {
+        eprintln!("cortado: the code cache is full");
+    }
+    e
+}
+
+/// A line of `-Xjit:perfmap`'s file, for perf.
+pub(crate) fn perf_map(
+    shared: &Shared,
+    entry: usize,
+    len: usize,
+    m: MethodRef,
+    tier: &str,
+) {
+    if let Some(f) = &mut *shared.jit.perf_map.lock().expect("perf map") {
+        use std::io::Write;
+        let _ = writeln!(f, "{entry:x} {len:x} {}{tier}", m.full_name());
+    }
+}
+
+/// Copies the code into the cache and says so. Returns the entry, 0 if
+/// none.
 fn install(
     shared: &Shared,
     m: MethodRef,
@@ -1231,24 +1496,11 @@ fn install(
     start: Instant,
 ) -> usize {
     let j = &shared.jit;
-    let (entry, n) = {
-        let mut cache = j.cache.lock().expect("code cache");
-        if cache.is_none() {
-            *cache = Some(CodeCache::new(CACHE_SIZE).expect("a code cache"));
-        }
-        let cache = cache.as_mut().expect("a code cache");
-        let Some(e) = cache.install(&c.code) else {
-            if !j.full.swap(true, Relaxed) {
-                eprintln!("cortado: the code cache is full");
-            }
-            return 0;
-        };
-        (e, j.compiled.fetch_add(1, Ordering::Relaxed) + 1)
+    let Some(entry) = cache_install(shared, &c.code) else {
+        return 0;
     };
-    if let Some(f) = &mut *j.perf_map.lock().expect("perf map") {
-        use std::io::Write;
-        let _ = writeln!(f, "{entry:x} {:x} {}", c.code.len(), m.full_name());
-    }
+    let n = j.compiled.fetch_add(1, Ordering::Relaxed) + 1;
+    perf_map(shared, entry, c.code.len(), m, "");
     if j.dump {
         let name = format!(
             "jit-dump/{n}-{}.{}.bin",

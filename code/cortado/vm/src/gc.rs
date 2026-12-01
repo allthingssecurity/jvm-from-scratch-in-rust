@@ -320,6 +320,12 @@ impl Vm {
             if m.code.is_empty() {
                 continue; // a native's frame, kept for a stack trace
             }
+            // Chapter 17: an optimized frame stopped at a call or a
+            // safepoint has its references where the site's oop map says.
+            if f.pc & crate::opt::OPT_TAG != 0 {
+                self.opt_ref_slots(f, &mut out, t);
+                continue;
+            }
             let end = t.frames.get(i + 1).map_or(f.sp, |n| n.lp);
             let maps = self.ref_maps(m);
             let Some(slots) = maps.as_ref().and_then(|x| x.get(&f.pc)) else {

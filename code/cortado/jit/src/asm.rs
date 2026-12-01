@@ -677,6 +677,16 @@ impl Asm {
         self.enc(&pre, false, &[0x0f, 0x5a], x.0, Rm::R(y.0));
     }
 
+    /// `movaps x, y`: a register copy, all 128 bits (chapter 17).
+    pub fn movaps(&mut self, x: Xmm, y: Xmm) {
+        self.enc(&[], false, &[0x0f, 0x28], x.0, Rm::R(y.0));
+    }
+
+    /// `xorps x, y`: x = 0 when y is x (chapter 17).
+    pub fn xorps(&mut self, x: Xmm, y: Xmm) {
+        self.enc(&[], false, &[0x0f, 0x57], x.0, Rm::R(y.0));
+    }
+
     /// `movd/movq x, r`.
     pub fn mov_xr(&mut self, w: W, x: Xmm, r: Reg) {
         self.enc(&[0x66], w == W::Q, &[0x0f, 0x6e], x.0, Rm::R(r.n()));

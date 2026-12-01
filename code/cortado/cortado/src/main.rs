@@ -5,7 +5,8 @@
 //! come from lib/modules. `-Xload:FILE` loads and links the classes named
 //! in FILE instead, and runs nothing. `-Xverify:none|remote|all` chooses
 //! whose classes are verified. `-Xjit` compiles hot methods to x86-64
-//! (chapter 16); `-Xint`, the default, only interprets.
+//! (chapter 16), and `-Xjit:opt` the hottest again with the optimizing
+//! JIT (chapter 17); `-Xint`, the default, only interprets.
 #![forbid(unsafe_code)]
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -19,12 +20,14 @@ const USAGE: &str = "usage: cortado [-cp DIR[:DIR...]] [-Dname=value] \
                      [--patch-module java.base=DIR[:DIR...]] [-XmsSIZE] \
                      [-XmxSIZE] [-Xgc:stress|verify|stress,verify] \
                      [-Xverify:none|remote|all] [-Xjni:jdk] [-Xjmm:release] \
-                     [-Xint | -Xjit[:threshold=N,sync,perfmap,dump]] \
+                     [-Xint | -Xjit[:OPTION[,OPTION...]]] \
                      [-Xtrace:WHAT[,WHAT...]] CLASS [ARGS...] | \
                      -Xload:FILE\n\
+                     OPTION: threshold=N sync perfmap dump opt opt=N \
+                     noinline noosr\n\
                      WHAT: class+load class+init call layout heap vtable \
                      nest exceptions natives startuptime threads indy \
-                     module gc safepoint jit";
+                     module gc safepoint jit ir";
 
 /// Where cortado finds the JDK, as `java` does from its own path:
 /// $JAVA_HOME, else Ubuntu's OpenJDK 21.

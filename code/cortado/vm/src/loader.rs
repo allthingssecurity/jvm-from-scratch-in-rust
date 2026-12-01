@@ -506,6 +506,9 @@ impl Vm {
         if self.trace.vtable {
             self.print_tables(id);
         }
+        // Chapter 17: a new class may break a class hierarchy assumption
+        // of optimized code (opt.rs).
+        self.opt_class_linked(id);
         Ok(())
     }
 

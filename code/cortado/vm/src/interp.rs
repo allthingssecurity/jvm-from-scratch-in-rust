@@ -466,9 +466,24 @@ impl Vm {
                     let to = $to;
                     if to < pc {
                         // Chapter 16: a loop's backward branches count
-                        // toward compiling its method.
+                        // toward compiling its method. Chapter 17: a hot
+                        // loop goes on in optimized code compiled for its
+                        // header (OSR), if there is some by now.
                         if self.jit.on {
                             m.jit.backedge();
+                            if self.osr_wanted(m) {
+                                let f = t.frames.last_mut().expect("frame");
+                                f.pc = to;
+                                f.sp = r.sp;
+                                match self.jit_osr(t, base, to) {
+                                    Ok(Some(v)) => return Ok(v),
+                                    Ok(None) => continue 'frames,
+                                    Err(e) => match self.throw(t, e, base) {
+                                        Ok(()) => continue 'frames,
+                                        Err(e) => return Err(e),
+                                    },
+                                }
+                            }
                         }
                         if self.safepoint.requested.load(Relaxed) {
                             let f = t.frames.last_mut().expect("frame");
