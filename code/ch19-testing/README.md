@@ -15,19 +15,20 @@ regression program in `java/regress/`, `Pinned.java` (the Havlak hang) among the
 In `code/lab/` of tag `ch19` on your machine; from `cd` on, on the VM:
 
 ```
-$ ./push.sh jvm2 cortado ch19-testing
+$ ./push.sh jvm2
 $ ./on.sh jvm2
 $ cd ~/code/ch19-testing && ./build.sh && ./run.sh
-$ ./fuzzall.sh 600
+$ nohup ./fuzzall.sh 600 ~/f19 > /dev/null 2>&1 &
 $ nohup ./difftest.sh 50000 500 ~/dt19 25 > ~/dt19.log 2>&1 &
 $ ./prefix.sh ~/dt19
 $ ./verifycmp.sh ~/seeds/cls 2000 ~/vc19
 $ ./havlak.sh ~/hv19 10 240 -Xjit:opt -Xtrace:gc -Xmx24m
 ```
 
-`run.sh` runs every tool at a reader's budget (about 15 minutes). `jtreg.py` needs a sparse checkout of the JDK's
+`run.sh` runs every tool at a reader's budget (about 6 minutes on an e2-standard-2). `jtreg.py` needs a sparse checkout of the JDK's
 tests at tag jdk-21+35 (see its header) and takes the mode from `CORTADO_FLAGS`. `havlak.sh` needs Are We Fast Yet
-in `~/awfy`: push `ch16-template-jit` too and run its `awfy-setup.sh` first.
+in `~/awfy`: run `../ch16-template-jit/awfy-setup.sh` first. The whole of `code/` is pushed because `seeds.sh`
+compiles programs of chapters 3 and 10 to 14 as fuzzing seeds.
 
 ## What you should see
 

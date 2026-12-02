@@ -19,7 +19,8 @@ $ ./on.sh jvm1
 $ cd ~/code/ch20-spring && ./setup.sh && ./build.sh
 $ ./build-cortado.sh && ./compile.sh && ./run.sh
 $ ./check-trace.sh -Xmx256m
-$ ./rss.sh cortado -Xmx256m && ./metadata.sh && ./trim.sh
+$ ./rss.sh cortado -Xmx256m && ./classes.sh cortado -Xmx256m
+$ ./metadata.sh && ./trim.sh
 $ ./earlier.sh
 $ OPT_FLAGS=-Xjit:opt ./measure.sh 5
 $ FAT=1 WARM=none OPT_FLAGS=-Xjit:opt ./measure.sh 3
