@@ -138,4 +138,5 @@ What happened: in the final difftest (jvm3, two programs at a time), P50150 unde
 `-Xjit:opt,threshold=0,sync -Xgc:stress` printed `b1 threw java.lang.NullPointerException` (and `b6 threw` the same)
 where HotSpot and every other mode print the helper h0's lines and `b1 threw P50150$MyEx: BB`.
 Evidence: `results/raw/ch19-difftest.txt` (prefix.sh: 105 of 140 lines, not the same), `results/raw/ch19-p50150.txt`.
-Not reproduced in the reruns recorded there; cause not found; not fixed in tag ch19.
+Reruns: 3 alone, all right; 6 two at a time, one wrong (run 2b, the same diff, 3 NullPointerExceptions). Cause
+not found; not fixed in tag ch19.

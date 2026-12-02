@@ -1,0 +1,40 @@
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 00:32 UTC
+== the difftest run (one.sh, opt0stress): diff of HotSpot -Xint's output and cortado's
+4,11c4
+< h0.1 {a=0, a,b,,c=36, a,b,,cma,b,,c-a,b,,c=1000000, x\ud83d\ude00y=-1}a1
+< h0.2 v340false
+< b1.2 -Infinity
+< b1.3 -1
+< b1.4 9223372036846387200
+< b1.5 true
+< b1.6 252645135
+< b1 threw P50150$MyEx: BB
+---
+> b1 threw java.lang.NullPointerException
+106,132c99
+== reruns alone: cortado -Xjit:opt,threshold=0,sync -Xgc:stress, limit 200 s (~/h19/rep.sh)
+run 1: exit 0 in 165 s, b1 line: b1 threw P50150$MyEx: BB
+run 2: exit 0 in 166 s, b1 line: b1 threw P50150$MyEx: BB
+run 3: exit 0 in 166 s, b1 line: b1 threw P50150$MyEx: BB
+done
+== reruns two at a time, as difftest.sh runs them, limit 300 s (~/h19/rep2.sh)
+run 1b: exit 0 in 280 s, 0 NullPointerExceptions, b1: b1 threw P50150$MyEx: BB
+run 1a: exit 0 in 282 s, 0 NullPointerExceptions, b1: b1 threw P50150$MyEx: BB
+run 2b: exit 0 in 160 s, 3 NullPointerExceptions, b1: b1 threw java.lang.NullPointerException
+run 2a: exit 0 in 230 s, 0 NullPointerExceptions, b1: b1 threw P50150$MyEx: BB
+run 3b: exit 0 in 281 s, 0 NullPointerExceptions, b1: b1 threw P50150$MyEx: BB
+run 3a: exit 0 in 281 s, 0 NullPointerExceptions, b1: b1 threw P50150$MyEx: BB
+REP2DONE
+== run 2b: diff of HotSpot -Xint's output and cortado's
+4,11c4
+< h0.1 {a=0, a,b,,c=36, a,b,,cma,b,,c-a,b,,c=1000000, x\ud83d\ude00y=-1}a1
+< h0.2 v340false
+< b1.2 -Infinity
+< b1.3 -1
+< b1.4 9223372036846387200
+< b1.5 true
+< b1.6 252645135
+< b1 threw P50150$MyEx: BB
+---
+> b1 threw java.lang.NullPointerException
+106,132c99
