@@ -1,0 +1,12 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 07:23 UTC
+== the fuzzer (verify target, 10 minutes, cortado of chapter 14)
+target Verify: 1701480 execs in 599 s, 2840 execs/s, 0 worker restarts
+corpus 40437, coverage 5004 of 44160 edges, 38350 kinds of verdict
+unique crashes: 1
+== cortado of chapter 14 on the input
+crash.bin: panic vm/src/verify.rs:96: index out of bounds: the len is 12 but the index is 12
+== the constant the input holds
+== HotSpot on the input (VerifyAll)
+crash java.lang.ClassFormatError: Method "toString" in class <Unknown> has illegal signature "(LP900020$PtX)Ljava/lang/String;"
+== cortado with the fix
+crash.bin: java.lang.ClassFormatError: at byte 144: bad descriptor "(LP900020$PtX)Ljava/lang/String;" in class file

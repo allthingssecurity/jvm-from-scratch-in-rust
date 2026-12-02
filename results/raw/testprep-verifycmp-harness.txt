@@ -1,0 +1,34 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 07:07 UTC
+== first run: HotSpot judging with a parent-first loader, mutations in several methods (cortado of chapter 14)
+class files: 2000
+  same verdict, same message                   864
+  different verdict                            801
+  same error, other message                    209
+  both accept                                   93
+  same error, same headline, other details      33
+different verdicts (cortado / HotSpot):
+  java.lang.VerifyError                    java.lang.IllegalAccessError              477
+  java.lang.VerifyError                    java.lang.IncompatibleClassChangeError    234
+  accept                                   java.lang.IllegalAccessError               53
+  accept                                   java.lang.IncompatibleClassChangeError     20
+  java.lang.VerifyError                    java.lang.ClassFormatError                 15
+  java.lang.ClassFormatError               java.lang.VerifyError                       2
+-- different verdict 00001
+   cortado: java.lang.VerifyError: Bad return type | Location: | P900033$Add.toString()Ljava/lang/String; @6: areturn | Reason: | Type 'P900033$Add' (current frame, stack[0]) is not assignable to 'java/lang/String' (from method signature)
+   HotSpot: java.lang.IncompatibleClassChangeError: class P900033$Add cannot implement sealed interface P900033$Expr
+-- different verdict 00008
+   cortado: java.lang.VerifyError: Bad instruction | Location: | P900014$Neg.hashCode()I @1: <illegal> | Reason: | Error exists in the bytecode
+   HotSpot: java.lang.IncompatibleClassChangeError: class P900014$Neg cannot implement sealed interface P900014$Expr
+-- different verdict 00012
+   cortado: java.lang.VerifyError: Operand stack overflow | Location: | P900014$Neg.<init>(LP900014$Expr;)V @5: aload_1 | Reason: | Exceeded max stack size.
+   HotSpot: java.lang.IncompatibleClassChangeError: class P900014$Neg cannot implement sealed interface P900014$Expr
+-- different verdict 00014
+   cortado: java.lang.VerifyError: Operand stack underflow | Location: | P900025$Neg.e()LP900025$Expr; @0: areturn | Reason: | Attempt to pop empty stack.
+   HotSpot: java.lang.IncompatibleClassChangeError: class P900025$Neg cannot implement sealed interface P900025$Expr
+-- different verdict 00017
+   cortado: java.lang.VerifyError: Bad type on operand stack | Location: | P900022$Both.name()Ljava/lang/String; @4: fstore_2 | Reason: | Type 'java/lang/String' (current frame, stack[0]) is not assignable to float
+   HotSpot: java.lang.IllegalAccessError: class P900022$Both cannot access its superinterface P900022$Titled (P900022$Both is in unnamed module of loader VerifyAll$One @7530d0a; P900022$Titled is in unnamed module of loader java.net.URLClassLoader @5c647e05)
+-- different verdict 00023
+   cortado: java.lang.VerifyError: Bad instruction: a8 | Location: | P900010$B.m(I)I @1: jsr | Reason: | Error exists in the bytecode
+   HotSpot: java.lang.IllegalAccessError: class P900010$B cannot access its superclass P900010$A (P900010$B is in unnamed module of loader VerifyAll$One @1b2c6ec2; P900010$A is in unnamed module of loader java.net.URLClassLoader @5c647e05)
+-- different verdict 00024

@@ -1,0 +1,7 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 08:07 UTC
+programs run: 3000 in 2183 s
+same under -Xint: 2999, different: 1
+run under -Xgc:stress: 60, same: 59, different: 1
+timeouts: 1
+P11450 int=same stress=DIFF TIMEOUT
+P12335 int=DIFF

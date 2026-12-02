@@ -1,0 +1,10 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 10:37 UTC
+    Finished `release` profile [optimized] target(s) in 18.19s
+      7 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+      1 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+      1 test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+      1 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+      1 test result: ok. 56 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+    Finished `release` profile [optimized] target(s) in 53.06s
+-rwxrwxr-x 2 user user 3393576 Dec  1 09:06 target/cov/x86_64-unknown-linux-gnu/release/cfuzz
+-rwxrwxr-x 2 user user 2401112 Dec  1 09:05 target/release/cfuzz

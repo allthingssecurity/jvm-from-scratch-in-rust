@@ -1,0 +1,6 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 10:37 UTC
+== classfile, 1800 seconds, started 09:06 UTC
+target Classfile: 8171386 execs in 1802 s, 4535 execs/s, 0 worker restarts
+corpus 9473, coverage 3188 of 44949 edges, 10 kinds of verdict
+unique crashes: 0
+crash files: 0

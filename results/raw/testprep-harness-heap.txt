@@ -1,0 +1,12 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 06:40 UTC
+== P234: HotSpot (default heap) against cortado (64 MB)
+10a11
+> b1 threw java.lang.OutOfMemoryError: Java heap space
+57c58
+< check -2916468116608890500
+---
+> check -1980886172070495448
+== HotSpot default max heap on this VM
+   size_t MaxHeapSize                              = 2080374784                                {product} {ergonomic}
+== HotSpot -Xmx64m against cortado
+identical

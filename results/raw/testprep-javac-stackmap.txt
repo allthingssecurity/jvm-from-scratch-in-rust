@@ -1,0 +1,36 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 10:38 UTC
+javac 21.0.13.1
+== HotSpot -Xint
+Error: Unable to initialize main class P12335
+Caused by: java.lang.VerifyError: Inconsistent stackmap frames at branch target 231
+Exception Details:
+  Location:
+    P12335.b5()V @231: bipush
+  Reason:
+    Type top (current frame, locals[3]) is not assignable to long (stack map, locals[3])
+  Current Frame:
+    bci: @178
+    flags: { }
+    locals: { 'P12335$Base', integer, integer }
+    stack: { integer }
+  Stackmap Frame:
+    bci: @231
+    flags: { }
+    locals: { 'P12335$Base', integer, integer, long, long_2nd }
+    stack: { }
+  Bytecode:
+== cortado verifier (cfuzz run verify)
+/tmp/jb/P12335.class: java.lang.VerifyError: Inconsistent stackmap frames at branch target 231 | Location: | P12335.b5()V @231: bipush | Reason: | Type top (current frame, locals[3]) is not assignable to long (stack map, locals[3])
+== cortado, the program
+cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+	at sun.nio.fs.UnixNativeDispatcher.<clinit>(pc 5)
+	at sun.nio.fs.UnixFileSystem.<init>(pc 79)
+== the full program from the difftest: HotSpot, cortado verify
+Error: Unable to initialize main class P12335
+Caused by: java.lang.VerifyError: Inconsistent stackmap frames at branch target 802
+Exception Details:
+  Location:
+    P12335.b5()V @802: bipush
+  Reason:
+    Type top (current frame, locals[3]) is not assignable to double (stack map, locals[3])
+/home/user/diff/cls/P12335.class: java.lang.VerifyError: Inconsistent stackmap frames at branch target 802 | Location: | P12335.b5()V @802: bipush | Reason: | Type top (current frame, locals[3]) is not assignable to double (stack map, locals[3])

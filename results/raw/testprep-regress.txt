@@ -1,0 +1,6 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 10:40 UTC
+same      RandomSeed
+regression tests: 1 the same, 0 different
+cargo fmt --check: clean
+cargo clippy --release --all-targets: 0 warnings
+7633 named, 7633 loaded, 7633 linked, 7633 classes in all

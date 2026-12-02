@@ -1,0 +1,7 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 06:27 UTC
+same      RandomSeed
+regression tests: 1 the same, 0 different
+725 4757291703427684657 0.9877373418563793 -0.9084987340332554
+42
+7
+static field: java.lang.IllegalArgumentException

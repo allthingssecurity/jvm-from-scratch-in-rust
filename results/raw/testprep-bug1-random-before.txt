@@ -1,0 +1,21 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 06:27 UTC
+programs whose cortado run stopped this way: 269 of 300
+== P24 on HotSpot, the lines around the stop
+b3.3 false
+b3 threw java.lang.ArithmeticException: integer overflow
+b4.1 x y z
+b4.2 false
+b4.4 16
+== P24 on cortado (tag ch14)
+b3.3 false
+b3 threw java.lang.ArithmeticException: integer overflow
+b4.1 x y z
+cortado: Unsafe on a java.lang.reflect.Field is not implemented yet (chapter 12)
+	at jdk.internal.misc.Unsafe.objectFieldOffset(pc 14)
+	at java.util.Random.<clinit>(pc 81)
+	at P24.b4(pc 121)
+	at P24.main(pc 100)
+exit status 1
+== the line of P24 that was running
+108:        p("h1.1", java.math.BigInteger.valueOf(((-7739069240266245476L) & ((((long) a1) + (false ? 7720989899063252761L : 4343L)) | (((long) 2.0E9) & (false ? 0L : sL))))).multiply(java.math.BigInteger.valueOf(Long.parseLong(Long.toString(Double.doubleToLongBits(StrictMath.cos(new java.util.Random(Long.MAX_VALUE).nextDouble())), 7), 7))).pow(1 + (sI & 3)).toString(7));
+110:        p("h1.3", java.math.BigInteger.valueOf(((-7739069240266245476L) & ((((long) a1) + (false ? 7720989899063252761L : 4343L)) | (((long) 2.0E9) & (false ? 0L : sL))))).gcd(java.math.BigInteger.valueOf(Long.parseLong(Long.toString(Double.doubleToLongBits(StrictMath.cos(new java.util.Random(Long.MAX_VALUE).nextDouble())), 7), 7))).add(java.math.BigInteger.TEN.shiftLeft(sI & 127)).mod(java.math.BigInteger.valueOf(1000003)).toString());

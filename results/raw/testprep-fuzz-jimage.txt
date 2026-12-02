@@ -1,0 +1,6 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 10:37 UTC
+== jimage, 1800 seconds, started 09:36 UTC
+target Jimage: 1275401 execs in 1799 s, 709 execs/s, 0 worker restarts
+corpus 217, coverage 368 of 44949 edges, 7 kinds of verdict
+unique crashes: 0
+crash files: 0

@@ -1,0 +1,4 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 08:51 UTC
+== P11450 under -Xgc:stress, given 900 s instead of 120 s: ran 260.07s, exit 0
+lines: HotSpot 3012, cortado 3012
+output identical to HotSpot -Xint

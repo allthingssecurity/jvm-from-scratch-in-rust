@@ -1,0 +1,61 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 07:06 UTC
+class files: 2000
+  same verdict, same message                  1457
+  same error, other message                    283
+  both accept                                  198
+  same error, same headline, other details      54
+  different verdict                              8
+different verdicts (cortado / HotSpot):
+  java.lang.VerifyError                    java.lang.ClassFormatError                  7
+  java.lang.ClassFormatError               java.lang.VerifyError                       1
+-- different verdict 00780
+   cortado: java.lang.VerifyError: Inconsistent stackmap frames at branch target 164 | Location: | P900031.b4()V @164: iadd | Reason: | Type 'java/lang/Integer' (current frame, locals[0]) is not assignable to uninitialized 86 (stack map, locals[0])
+   HotSpot: java.lang.ClassFormatError: StackMapTable format error: bad offset for Uninitialized in method 'void P900031.b4()'
+-- different verdict 01163
+   cortado: java.lang.VerifyError: StackMapTable error: bad offset | Location: | P900029$Shape.twice()I @31: ldc2_w | Reason: | Invalid stackmap specification.
+   HotSpot: java.lang.ClassFormatError: StackMapTable format error: bad type array size in method 'int P900029$Shape.twice()'
+-- different verdict 01426
+   cortado: java.lang.VerifyError: StackMapTable error: bad offset | Location: | P900001.b6()V @59: iconst_0 | Reason: | Invalid stackmap specification.
+   HotSpot: java.lang.ClassFormatError: StackMapTable format error: bad type array size in method 'void P900001.b6()'
+-- different verdict 01681
+   cortado: java.lang.VerifyError: StackMapTable error: bad offset | Location: | Concats.main([Ljava/lang/String;)V @88: iload | Reason: | Invalid stackmap specification.
+   HotSpot: java.lang.ClassFormatError: Invalid index 11 in LocalVariableTable in class file Concats
+-- different verdict 01767
+   cortado: java.lang.VerifyError: Bad instruction | Location: | P900022$Neg.toString()Ljava/lang/String; @1: <illegal> | Reason: | Error exists in the bytecode
+   HotSpot: java.lang.ClassFormatError: Arguments can't fit into locals in class file P900022$Neg
+-- different verdict 01828
+   cortado: java.lang.VerifyError: StackMapTable error: bad offset | Location: | P900034.b3()V @106: goto | Reason: | Invalid stackmap specification.
+   HotSpot: java.lang.ClassFormatError: Invalid index 3 in LocalVariableTable in class file P900034
+-- different verdict 01957
+   cortado: java.lang.ClassFormatError: at byte 613: bad verification type tag in class file
+   HotSpot: java.lang.VerifyError: StackMapTable error: bad offset | Location: | P900036$A.m(I)I @0: iload_1 | Reason: | Invalid stackmap specification.
+-- different verdict 01963
+   cortado: java.lang.VerifyError: StackMapTable error: bad offset | Location: | P900006.b7()V @52: ldc_w | Reason: | Invalid stackmap specification.
+   HotSpot: java.lang.ClassFormatError: Invalid index 3 in LocalVariableTable in class file P900006
+-- same error, other message 00004
+   cortado: java.lang.VerifyError: Illegal type at constant pool entry 57357 in class P900032$A | Location: | P900032$A.m(I)I @2: invokevirtual | Reason: | Constant pool index 57357 is invalid
+   HotSpot: java.lang.VerifyError: Illegal constant pool index 57357 in class P900032$A | Location: | P900032$A.m(I)I @2: invokevirtual | Reason: | Constant pool index 57357 is invalid
+-- same error, other message 00007
+   cortado: java.lang.VerifyError: Illegal type at constant pool entry 241 in class P900014$C | Location: | P900014$C.<init>(I)V @2: invokespecial | Reason: | Constant pool index 241 is invalid
+   HotSpot: java.lang.VerifyError: Illegal constant pool index 241 in class P900014$C | Location: | P900014$C.<init>(I)V @2: invokespecial | Reason: | Constant pool index 241 is invalid
+-- same error, other message 00013
+   cortado: java.lang.ClassFormatError: Arguments can't fit into locals in method 'java.lang.String P900036$Both.name()'
+   HotSpot: java.lang.ClassFormatError: Arguments can't fit into locals in class file P900036$Both
+-- same error, other message 00017
+   cortado: java.lang.VerifyError: Illegal type at constant pool entry 18695 in class P900016$Bad | Location: | P900016$Bad.<clinit>()V @1: getstatic | Reason: | Constant pool index 18695 is invalid
+   HotSpot: java.lang.VerifyError: Illegal constant pool index 18695 in class P900016$Bad | Location: | P900016$Bad.<clinit>()V @1: getstatic | Reason: | Constant pool index 18695 is invalid
+-- same error, other message 00028
+   cortado: java.lang.VerifyError: Bad instruction | Location: | P900010$B.area()I @0: <illegal> | Reason: | Error exists in the bytecode
+   HotSpot: java.lang.VerifyError: Bad instruction: eb | Location: | P900010$B.area()I @0: nofast_putfield | Reason: | Error exists in the bytecode
+-- same error, other message 00034
+   cortado: java.lang.VerifyError: Illegal type at constant pool entry 152 in class P900004$MyEx | Location: | P900004$MyEx.<init>(Ljava/lang/String;I)V @2: invokespecial | Reason: | Constant pool index 152 is invalid
+   HotSpot: java.lang.VerifyError: Illegal constant pool index 152 in class P900004$MyEx | Location: | P900004$MyEx.<init>(Ljava/lang/String;I)V @2: invokespecial | Reason: | Constant pool index 152 is invalid
+-- same error, other message 00037
+   cortado: java.lang.VerifyError: Bad instruction | Location: | Records.main([Ljava/lang/String;)V @72: <illegal> | Reason: | Error exists in the bytecode
+   HotSpot: java.lang.VerifyError: Bad instruction: d3 | Location: | Records.main([Ljava/lang/String;)V @72: fast_aputfield | Reason: | Error exists in the bytecode
+-- same error, other message 00041
+   cortado: java.lang.ClassFormatError: Arguments can't fit into locals in method 'void P900005$Init2.<init>()'
+   HotSpot: java.lang.ClassFormatError: Arguments can't fit into locals in class file P900005$Init2
+-- same error, other message 00073
+   cortado: java.lang.VerifyError: Illegal type at constant pool entry 145 in class P900010$Bad | Location: | P900010$Bad.<clinit>()V @1: getstatic | Reason: | Constant pool index 145 is invalid
+   HotSpot: java.lang.VerifyError: Illegal constant pool index 145 in class P900010$Bad | Location: | P900010$Bad.<clinit>()V @1: getstatic | Reason: | Constant pool index 145 is invalid
