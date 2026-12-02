@@ -1,4 +1,5 @@
-# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 12:19 UTC
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 17:31 UTC
+# the chapter's final runs, integ snapshot (tag ch19), run with nohup by ~/h19/small19.sh exit
 public class Exit0 { public static void main(String[] a) { System.out.println("bye"); System.exit(0); } }
 == java -Xint
 bye

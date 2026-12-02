@@ -1,12 +1,13 @@
-# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 11:59 UTC
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 17:31 UTC
+# the chapter's final runs, integ snapshot (tag ch19), run with nohup by ~/h19/small19.sh warm
 == P30000 under cortado -Xjit -Xtrace:jit: methods of the program compiled
-[jit]  827.991 b4 threw P30000$MyEx: :-2.147483648E9loa
-[jit]  828.666   644 P30000::deep (17 bytes) after 201 calls and 0 back edges
-[jit]  843.785   651 P30000::acc (13 bytes) after 201 calls and 0 back edges
-[jit]  858.854   670 P30000::rec (23 bytes) after 201 calls and 0 back edges
-[jit]  874.776   733 P30000::p (18 bytes) after 201 calls and 0 back edges
-[jit]  886.660   759 P30000::h1 (43 bytes) after 201 calls and 0 back edges
-[jit]  898.384   779 P30000::h0 (23 bytes) after 201 calls and 0 back edges
-[jit]  900.619   792 P30000::h3 (4 bytes) after 201 calls and 0 back edges
-[jit]  901.221   793 P30000::h2 (23 bytes) after 201 calls and 0 back edges
-[jit]  901.667   794 P30000::h4 (16 bytes) after 201 calls and 0 back edges
+[jit]  610.674   644 P30000::deep (17 bytes) after 201 calls and 0 back edges: 293 bytes of code in 25 us, 1 helper calls, 1 polls
+[jit]  620.450   651 P30000::acc (13 bytes) after 201 calls and 0 back edges: 282 bytes of code in 44 us, 0 helper calls, 1 polls
+[jit]  633.058   670 P30000::rec (23 bytes) after 201 calls and 0 back edges: 333 bytes of code in 19 us, 1 helper calls, 1 polls
+[jit]  640.836   733 P30000::p (18 bytes) after 201 calls and 0 back edges: 407 bytes of code in 19 us, 3 helper calls, 1 polls
+[jit]  650.257   759 P30000::h1 (43 bytes) after 201 calls and 0 back edges: 804 bytes of code in 46 us, 10 helper calls, 1 polls
+[jit]  659.484   779 P30000::h0 (23 bytes) after 201 calls and 0 back edges: 454 bytes of code in 22 us, 4 helper calls, 1 polls
+[jit]  661.123   792 P30000::h3 (4 bytes) after 201 calls and 0 back edges: 192 bytes of code in 12 us, 0 helper calls, 1 polls
+[jit]  662.072   793 P30000::h2 (23 bytes) after 201 calls and 0 back edges: 473 bytes of code in 21 us, 1 helper calls, 1 polls
+[jit]  662.318   794 P30000::h4 (16 bytes) after 201 calls and 0 back edges: 316 bytes of code in 14 us, 2 helper calls, 1 polls
+== the same under cortado -Xjit:opt: methods of the program optimized

@@ -1,4 +1,5 @@
-# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 12:00 UTC
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 16:51 UTC
+# the chapter's final runs, integ snapshot (tag ch19), run with nohup by ~/h19/p4.sh: ./verifycmp.sh ~/seeds/cls 2000 ~/vc19
 class files: 2000
   same verdict, same message                  1783
   both accept                                  198

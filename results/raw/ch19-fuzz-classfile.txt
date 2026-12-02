@@ -1,6 +1,6 @@
-# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 14:10 UTC
-== classfile, 600 seconds, started 13:28 UTC
-target Classfile: 2245498 execs in 600 s, 3742 execs/s, 0 worker restarts, 0 fresh workers for memory
-corpus 9339, coverage 3144 of 53909 edges, 10 kinds of verdict
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 16:37 UTC
+# the chapter's final runs, integ snapshot (tag ch19), run with nohup by ~/h19/p2.sh: fuzzall.sh 600 (fuzz.sh classfile 600)
+== classfile, 600 seconds, started 16:27 UTC
+target Classfile: 2180410 execs in 601 s, 3630 execs/s, 0 worker restarts, 0 fresh workers for memory
+corpus 9338, coverage 3143 of 64153 edges, 10 kinds of verdict
 unique crashes: 0
-crash files: 0

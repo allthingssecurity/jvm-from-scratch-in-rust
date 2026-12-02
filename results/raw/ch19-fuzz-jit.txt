@@ -1,6 +1,6 @@
-# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 14:10 UTC
-== jit, 600 seconds, started 13:58 UTC
-target Jit: 831635 execs in 605 s, 1375 execs/s, 0 worker restarts, 46 fresh workers for memory
-corpus 7523, coverage 6112 of 53909 edges, 4643 kinds of verdict
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 17:07 UTC
+# the chapter's final runs, integ snapshot (tag ch19), run with nohup by ~/h19/p2.sh: fuzzall.sh 600 (fuzz.sh jit 600)
+== jit, 600 seconds, started 16:57 UTC
+target Jit: 553494 execs in 607 s, 911 execs/s, 0 worker restarts, 31 fresh workers for memory
+corpus 6602, coverage 8518 of 64153 edges, 3929 kinds of verdict
 unique crashes: 0
-crash files: 0

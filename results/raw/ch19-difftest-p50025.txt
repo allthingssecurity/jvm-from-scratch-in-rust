@@ -1,3 +1,5 @@
-# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 13:19 UTC
-cortado -Xjit:threshold=0,sync -Xgc:stress, limit 900 s: 154 s, output against HotSpot -Xint: same
-cortado -Xint -Xgc:stress, limit 900 s: 182 s, output against HotSpot -Xint: same
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 16:56 UTC
+# the chapter's final runs, integ snapshot (tag ch19), run with nohup by ~/h19/p3.sh: stress900.sh, the first stress timeout given 900 s
+P50025: cortado -Xint -Xgc:stress, limit 900 s: 124 s, output against HotSpot -Xint: same
+P50025: cortado -Xjit:threshold=0,sync -Xgc:stress, limit 900 s: 95 s, output against HotSpot -Xint: same
+P50025: cortado -Xjit:opt,threshold=0,sync -Xgc:stress, limit 900 s: 73 s, output against HotSpot -Xint: same

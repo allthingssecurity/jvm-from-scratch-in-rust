@@ -1,0 +1,35 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 17:32 UTC
+# the chapter's final runs, integ snapshot (tag ch19), run with nohup by ~/h19/small19.sh pinned
+== java -Xint -XX:+UseSerialGC -Xmx64m, run 1
+arrays 51, list 60000, pin 1200000, sum 199990000
+172 ms for the process
+== cortado -Xint -Xtrace:gc, run 1
+arrays 53, list 60000, pin 1200000, sum 199990000
+[gc] 15 collections (12 young, 3 full), 39.649ms in all, longest 15.257ms; heap 4217K of 64877K used, -Xmx 65536K; 2203K promoted; 597 dirty cards scanned; references cleared: 1 soft, 0 weak, 0 phantom
+294 ms for the process
+== cortado -Xjit:opt -Xtrace:gc, run 1
+arrays 53, list 60000, pin 1200000, sum 199990000
+[gc] 15 collections (12 young, 3 full), 39.610ms in all, longest 15.805ms; heap 4217K of 64877K used, -Xmx 65536K; 2203K promoted; 597 dirty cards scanned; references cleared: 1 soft, 0 weak, 0 phantom
+293 ms for the process
+== java -Xint -XX:+UseSerialGC -Xmx64m, run 2
+arrays 51, list 60000, pin 1200000, sum 199990000
+174 ms for the process
+== cortado -Xint -Xtrace:gc, run 2
+arrays 53, list 60000, pin 1200000, sum 199990000
+[gc] 15 collections (12 young, 3 full), 41.778ms in all, longest 15.757ms; heap 4217K of 64877K used, -Xmx 65536K; 2203K promoted; 596 dirty cards scanned; references cleared: 1 soft, 0 weak, 0 phantom
+297 ms for the process
+== cortado -Xjit:opt -Xtrace:gc, run 2
+arrays 53, list 60000, pin 1200000, sum 199990000
+[gc] 15 collections (12 young, 3 full), 39.946ms in all, longest 15.762ms; heap 4217K of 64877K used, -Xmx 65536K; 2203K promoted; 597 dirty cards scanned; references cleared: 1 soft, 0 weak, 0 phantom
+291 ms for the process
+== java -Xint -XX:+UseSerialGC -Xmx64m, run 3
+arrays 51, list 60000, pin 1200000, sum 199990000
+185 ms for the process
+== cortado -Xint -Xtrace:gc, run 3
+arrays 53, list 60000, pin 1200000, sum 199990000
+[gc] 15 collections (12 young, 3 full), 39.048ms in all, longest 15.859ms; heap 4217K of 64877K used, -Xmx 65536K; 2203K promoted; 596 dirty cards scanned; references cleared: 1 soft, 0 weak, 0 phantom
+298 ms for the process
+== cortado -Xjit:opt -Xtrace:gc, run 3
+arrays 53, list 60000, pin 1200000, sum 199990000
+[gc] 15 collections (12 young, 3 full), 39.296ms in all, longest 15.823ms; heap 4217K of 64877K used, -Xmx 65536K; 2203K promoted; 596 dirty cards scanned; references cleared: 1 soft, 0 weak, 0 phantom
+287 ms for the process

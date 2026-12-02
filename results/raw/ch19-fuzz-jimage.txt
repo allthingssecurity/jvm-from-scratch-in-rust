@@ -1,6 +1,6 @@
-# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 14:10 UTC
-== jimage, 600 seconds, started 13:38 UTC
-target Jimage: 394569 execs in 599 s, 659 execs/s, 0 worker restarts, 0 fresh workers for memory
-corpus 213, coverage 367 of 53909 edges, 7 kinds of verdict
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 16:47 UTC
+# the chapter's final runs, integ snapshot (tag ch19), run with nohup by ~/h19/p2.sh: fuzzall.sh 600 (fuzz.sh jimage 600)
+== jimage, 600 seconds, started 16:37 UTC
+target Jimage: 396553 execs in 599 s, 662 execs/s, 0 worker restarts, 0 fresh workers for memory
+corpus 213, coverage 367 of 64153 edges, 7 kinds of verdict
 unique crashes: 0
-crash files: 0

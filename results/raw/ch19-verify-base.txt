@@ -1,5 +1,6 @@
-# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 14:28 UTC
-== all of java.base under cortado s verifier, after this chapter s fixes
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 17:31 UTC
+# the chapter's final runs, integ snapshot (tag ch19), run with nohup by ~/h19/small19.sh base
+== all of java.base under cortado's verifier, after this chapter's fixes
 7633 named, 7633 loaded, 7633 linked, 7633 classes in all
-load 813.6 ms, link 817.9 ms
+load 1834.9 ms, link 819.2 ms
 exit status 0

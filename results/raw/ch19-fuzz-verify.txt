@@ -1,6 +1,6 @@
-# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 14:10 UTC
-== verify, 600 seconds, started 13:48 UTC
-target Verify: 901520 execs in 604 s, 1493 execs/s, 0 worker restarts, 44 fresh workers for memory
-corpus 9426, coverage 5088 of 53909 edges, 6586 kinds of verdict
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 16:57 UTC
+# the chapter's final runs, integ snapshot (tag ch19), run with nohup by ~/h19/p2.sh: fuzzall.sh 600 (fuzz.sh verify 600)
+== verify, 600 seconds, started 16:47 UTC
+target Verify: 938985 execs in 600 s, 1565 execs/s, 0 worker restarts, 47 fresh workers for memory
+corpus 10575, coverage 5113 of 64153 edges, 7686 kinds of verdict
 unique crashes: 0
-crash files: 0

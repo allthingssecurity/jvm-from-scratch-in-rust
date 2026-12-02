@@ -1,9 +1,12 @@
-# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 13:23 UTC
-HotSpot -Xint -XX:+UseSerialGC -Xmx64m: 12485 ms
-cortado -Xint (limit 900 s): 45114 ms, stdout against HotSpot: same
-[gc] 32 collections (26 young, 6 full), 125.935ms in all, longest 7.832ms; heap 35570K of 65279K used, -Xmx 65536K; 10672K promoted; 1819 dirty cards scanned; references cleared: 34 soft, 168 weak, 0 phantom
-cortado -Xjit:threshold=0,sync (limit 900 s): 15912 ms, stdout against HotSpot: same
-[gc] 32 collections (26 young, 6 full), 122.965ms in all, longest 7.876ms; heap 35570K of 65279K used, -Xmx 65536K; 10672K promoted; 1820 dirty cards scanned; references cleared: 34 soft, 168 weak, 0 phantom
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 17:31 UTC
+# the chapter's final runs, integ snapshot (tag ch19), run with nohup by ~/h19/small19.sh p20622
+HotSpot -Xint -XX:+UseSerialGC -Xmx64m: 13912 ms
+cortado -Xint (limit 900 s): 46994 ms, stdout against HotSpot: same
+[gc] 32 collections (26 young, 6 full), 124.404ms in all, longest 8.269ms; heap 35794K of 65279K used, -Xmx 65536K; 10672K promoted; 1821 dirty cards scanned; references cleared: 34 soft, 168 weak, 0 phantom
+cortado -Xjit:threshold=0,sync (limit 900 s): 17299 ms, stdout against HotSpot: same
+[gc] 32 collections (26 young, 6 full), 119.616ms in all, longest 7.587ms; heap 35794K of 65279K used, -Xmx 65536K; 10672K promoted; 1822 dirty cards scanned; references cleared: 34 soft, 168 weak, 0 phantom
+cortado -Xjit:opt,threshold=0,sync (limit 900 s): 5310 ms, stdout against HotSpot: same
+[gc] 32 collections (26 young, 6 full), 124.006ms in all, longest 7.771ms; heap 35794K of 65279K used, -Xmx 65536K; 10672K promoted; 1794 dirty cards scanned; references cleared: 34 soft, 168 weak, 0 phantom
 == the line both print in block b7
 b7.1 caf\ue9
 b7.4 BB
