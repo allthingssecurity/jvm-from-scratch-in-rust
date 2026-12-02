@@ -1,5 +1,0 @@
-# deleting jvm4 from the Mac, 2026-12-01 14:28 UTC
-$ gcloud compute instances delete jvm4 --zone=us-central1-a --quiet
-Deleted [https://www.googleapis.com/compute/v1/projects/my-project/zones/us-central1-a/instances/jvm4].
-$ gcloud compute instances list --filter=name=jvm4
-Listed 0 items.

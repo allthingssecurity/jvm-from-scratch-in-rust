@@ -43,6 +43,8 @@ exit status 0, 308 ms for the process
 PINDONE
 
 == the same day's earlier record on jvm2: a variant that prints how many 1.2 MB arrays filled the heap (it depends on -Xmx and the JVM), chapter 19's cortado only
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 17:32 UTC
+# ~/h19/small19.sh pinned
 == java -Xint -XX:+UseSerialGC -Xmx64m, run 1
 arrays 51, list 60000, pin 1200000, sum 199990000
 172 ms for the process
