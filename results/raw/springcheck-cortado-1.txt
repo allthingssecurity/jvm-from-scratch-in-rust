@@ -1,0 +1,31 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 08:17 UTC
+command: cortado -Xmx256m -cp ... demo.HelloApp
+first answer after 14684 ms
+rss after first answer: 333392 KB
+curl 1: Hello from Spring Boot [HTTP 200] in 31 ms
+curl 2: Hello from Spring Boot [HTTP 200] in 27 ms
+curl 3: Hello from Spring Boot [HTTP 200] in 28 ms
+curl 4: Hello from Spring Boot [HTTP 200] in 24 ms
+curl 5: Hello from Spring Boot [HTTP 200] in 19 ms
+spring: Started HelloApp in 13.322 seconds (process running for 15.431)
+== wrk -t2 -c10 -d10s http://localhost:8080/hello
+Running 10s test @ http://localhost:8080/hello
+  2 threads and 10 connections
+  Thread Stats   Avg      Stdev     Max   +/- Stdev
+    Latency    27.73ms    7.71ms  82.12ms   72.41%
+    Req/Sec   180.93     16.62   222.00     70.50%
+  3619 requests in 10.04s, 484.74KB read
+Requests/sec:    360.34
+Transfer/sec:     48.26KB
+rss after wrk: 340540 KB
+curl after wrk: Hello from Spring Boot
+== SIGTERM
+exited with status 143, 131 ms after SIGTERM
+== the app's last lines
+2026-12-01T08:17:37.007Z  INFO 102650 --- [nio-8080-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-01T08:17:37.009Z  INFO 102650 --- [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-01T08:17:37.030Z  INFO 102650 --- [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 19 ms
+2026-12-01T08:17:37.352Z  INFO 102650 --- [           main] demo.HelloApp                            : Started HelloApp in 13.322 seconds (process running for 15.431)
+2026-12-01T08:17:47.530Z  INFO 102650 --- [ionShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-01T08:17:47.549Z  INFO 102650 --- [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+== stderr (last lines)

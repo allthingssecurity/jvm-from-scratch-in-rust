@@ -1,0 +1,15 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 17:02 UTC
+== sh /home/user/h20/exit.sh (under nohup, started 2026-12-01 17:02 UTC)
+public class Exit0 { public static void main(String[] a) { System.out.println("bye"); System.exit(0); } }
+== java -Xint
+bye
+exit status 0
+== cortado -Xint
+bye
+exit status 0
+== cortado -Xjit:threshold=0,sync
+bye
+exit status 0
+== cortado -Xjit:opt,threshold=0,sync
+bye
+exit status 0

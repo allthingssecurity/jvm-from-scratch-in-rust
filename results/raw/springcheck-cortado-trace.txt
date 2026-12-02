@@ -1,0 +1,29 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 08:22 UTC
+first answer after 14453 ms
+rss after first answer: 333248 KB
+spring: Started HelloApp in 13.116 seconds (process running for 15.213)
+Requests/sec:    354.49
+exited with status 143, 137 ms after SIGTERM
+== stderr lines by kind
+     50 [gc]
+     49 [safepoint]
+== safepoints not reached: 0
+== the slowest safepoints to reach (ns)
+43147073
+78885865
+157159534
+== other threads stopped, most common counts
+     19 4 other thread(s) stopped
+     14 21 other thread(s) stopped
+      5 7 other thread(s) stopped
+      5 20 other thread(s) stopped
+      4 5 other thread(s) stopped
+== gc lines (first 3, last 5)
+[gc] heap: eden 2176K, survivors 2 x 256K, old 5504K of 259456K
+[gc] GC(0) Pause Young (Allocation Failure) 4M->3M(7M) 14.422ms
+[gc] GC(1) Pause Young (Allocation Failure) 5M->3M(7M) 11.934ms
+[gc] GC(44) Pause Young (Allocation Failure) 16M->14M(18M) 9.321ms
+[gc] GC(45) Pause Young (Allocation Failure) 16M->14M(18M) 9.718ms
+[gc] GC(46) Pause Young (Allocation Failure) 16M->14M(18M) 9.362ms
+[gc] GC(47) Pause Young (Allocation Failure) 16M->14M(18M) 10.472ms
+[gc] GC(48) Pause Young (Allocation Failure) 15M->14M(18M) 10.541ms

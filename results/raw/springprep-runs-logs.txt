@@ -1,0 +1,36 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 03:28 UTC
+== fat, default, -Xshare:off, with the logs
+first answer after 7442 ms
+spring: Started HelloApp in 5.76 seconds (process running for 7.233)
+answer: Hello from Spring Boot
+rss after first request: 168128 KB
+threads (jcmd): 29
+jni lines before the first request: 313
+== fat, xint, -Xshare:off, with the logs
+first answer after 19338 ms
+spring: Started HelloApp in 16.045 seconds (process running for 18.475)
+answer: Hello from Spring Boot
+rss after first request: 133676 KB
+threads (jcmd): 27
+jni lines before the first request: 313
+== exploded, default, -Xshare:off, with the logs
+first answer after 6447 ms
+spring: Started HelloApp in 5.374 seconds (process running for 6.28)
+answer: Hello from Spring Boot
+rss after first request: 170332 KB
+threads (jcmd): 28
+jni lines before the first request: 322
+== exploded, xint, -Xshare:off, with the logs
+first answer after 8336 ms
+spring: Started HelloApp in 7.306 seconds (process running for 8.1)
+answer: Hello from Spring Boot
+rss after first request: 136624 KB
+threads (jcmd): 26
+jni lines before the first request: 322
+== exploded, -XX:-UseCRC32Intrinsics (so CRC32 shows its natives)
+first answer after 6049 ms
+spring: Started HelloApp in 5.048 seconds (process running for 5.884)
+answer: Hello from Spring Boot
+rss after first request: 165212 KB
+threads (jcmd): 28
+jni lines before the first request: 323

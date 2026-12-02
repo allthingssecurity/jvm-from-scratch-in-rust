@@ -1,0 +1,89 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 16:08 UTC
+== sh -c ./check-trace.sh -Xmx256m; ./check-trace.sh -Xjit -Xmx256m; ./check-trace.sh -Xjit:opt -Xmx256m (under nohup, started 2026-12-01 16:08 UTC)
+first answer after 15229 ms
+rss after first answer: 283276 KB
+spring: Started HelloApp in 13.857 seconds (process running for 15.985)
+Requests/sec:    343.99
+exited with status 143, 152 ms after SIGTERM
+== stderr lines by kind
+     49 [gc]
+     48 [safepoint]
+== safepoints not reached: 0
+== time to reach a safepoint (ns): count, median, slowest three
+48 safepoints, median 1384, over 10 ms: 3
+39320575
+62584091
+146193088
+== other threads stopped, most common counts
+     19 4 other thread(s) stopped
+     14 20 other thread(s) stopped
+      5 7 other thread(s) stopped
+      4 5 other thread(s) stopped
+      3 21 other thread(s) stopped
+== gc lines (first 3, last 5)
+[gc] heap: eden 2176K, survivors 2 x 256K, old 5504K of 259456K
+[gc] GC(0) Pause Young (Allocation Failure) 4M->3M(7M) 14.005ms
+[gc] GC(1) Pause Young (Allocation Failure) 5M->3M(7M) 12.718ms
+[gc] GC(43) Pause Young (Allocation Failure) 16M->13M(18M) 9.779ms
+[gc] GC(44) Pause Young (Allocation Failure) 16M->13M(18M) 9.407ms
+[gc] GC(45) Pause Young (Allocation Failure) 16M->14M(18M) 9.832ms
+[gc] GC(46) Pause Young (Allocation Failure) 16M->14M(18M) 10.144ms
+[gc] GC(47) Pause Young (Allocation Failure) 16M->14M(18M) 9.668ms
+first answer after 9246 ms
+rss after first answer: 289068 KB
+spring: Started HelloApp in 8.144 seconds (process running for 9.828)
+Requests/sec:    590.59
+exited with status 143, 123 ms after SIGTERM
+== stderr lines by kind
+     62 [gc]
+     61 [safepoint]
+== safepoints not reached: 0
+== time to reach a safepoint (ns): count, median, slowest three
+61 safepoints, median 184911, over 10 ms: 2
+9754050
+20358857
+98394634
+== other threads stopped, most common counts
+     19 4 other thread(s) stopped
+     19 21 other thread(s) stopped
+     11 20 other thread(s) stopped
+      5 5 other thread(s) stopped
+      4 7 other thread(s) stopped
+== gc lines (first 3, last 5)
+[gc] heap: eden 2176K, survivors 2 x 256K, old 5504K of 259456K
+[gc] GC(0) Pause Young (Allocation Failure) 4M->3M(7M) 13.295ms
+[gc] GC(1) Pause Young (Allocation Failure) 5M->3M(7M) 13.468ms
+[gc] GC(56) Pause Young (Allocation Failure) 16M->14M(18M) 9.610ms
+[gc] GC(57) Pause Young (Allocation Failure) 16M->14M(18M) 9.680ms
+[gc] GC(58) Pause Young (Allocation Failure) 16M->14M(18M) 9.113ms
+[gc] GC(59) Pause Young (Allocation Failure) 16M->14M(18M) 9.078ms
+[gc] GC(60) Pause Young (Allocation Failure) 16M->14M(18M) 9.786ms
+first answer after 7691 ms
+rss after first answer: 300048 KB
+spring: Started HelloApp in 6.569 seconds (process running for 8.238)
+Requests/sec:    717.65
+exited with status 143, 182 ms after SIGTERM
+== stderr lines by kind
+     69 [gc]
+     76 [safepoint]
+== safepoints not reached: 3
+== time to reach a safepoint (ns): count, median, slowest three
+73 safepoints, median 218316, over 10 ms: 3
+12391229
+12815215
+14148679
+== other threads stopped, most common counts
+     27 21 other thread(s) stopped
+     21 4 other thread(s) stopped
+     11 20 other thread(s) stopped
+      6 5 other thread(s) stopped
+      4 7 other thread(s) stopped
+== gc lines (first 3, last 5)
+[gc] heap: eden 2176K, survivors 2 x 256K, old 5504K of 259456K
+[gc] GC(0) Pause Young (Allocation Failure) 4M->3M(7M) 13.691ms
+[gc] GC(1) Pause Young (Allocation Failure) 5M->3M(7M) 13.578ms
+[gc] GC(63) Pause Young (Allocation Failure) 16M->14M(18M) 11.333ms
+[gc] GC(64) Pause Young (Allocation Failure) 16M->14M(18M) 11.372ms
+[gc] GC(65) Pause Young (Allocation Failure) 16M->14M(18M) 11.005ms
+[gc] GC(66) Pause Young (Allocation Failure) 16M->14M(18M) 11.234ms
+[gc] GC(67) Pause Young (Allocation Failure) 16M->14M(18M) 10.505ms

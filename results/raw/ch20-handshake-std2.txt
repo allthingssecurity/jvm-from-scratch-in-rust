@@ -1,0 +1,44 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 17:02 UTC
+== ./handshake.sh (under nohup, started 2026-12-01 17:02 UTC)
+== /home/user/code/ch20-spring, run 1
+first answer after 8059 ms
+rss after first answer: 299508 KB
+Requests/sec:    682.37
+== safepoints not reached: 1
+71 safepoints, median 264150, over 10 ms: 2
+Deoptimize safepoints: 5
+== /home/user/variants/nofix/code/ch20-spring, run 1
+first answer after 7814 ms
+rss after first answer: 291756 KB
+Requests/sec:    696.31
+== safepoints not reached: 0
+71 safepoints, median 215783, over 10 ms: 2
+Deoptimize safepoints: 5
+== /home/user/code/ch20-spring, run 2
+first answer after 7953 ms
+rss after first answer: 291788 KB
+Requests/sec:    683.93
+== safepoints not reached: 10
+71 safepoints, median 223729, over 10 ms: 1
+Deoptimize safepoints: 5
+== /home/user/variants/nofix/code/ch20-spring, run 2
+first answer after 7956 ms
+rss after first answer: 291564 KB
+Requests/sec:    691.91
+== safepoints not reached: 0
+71 safepoints, median 227023, over 10 ms: 5
+Deoptimize safepoints: 5
+== /home/user/code/ch20-spring, run 3
+first answer after 7862 ms
+rss after first answer: 316656 KB
+Requests/sec:    712.29
+== safepoints not reached: 8
+72 safepoints, median 209071, over 10 ms: 1
+Deoptimize safepoints: 5
+== /home/user/variants/nofix/code/ch20-spring, run 3
+first answer after 7941 ms
+rss after first answer: 292736 KB
+Requests/sec:    711.55
+== safepoints not reached: 0
+72 safepoints, median 177201, over 10 ms: 2
+Deoptimize safepoints: 5

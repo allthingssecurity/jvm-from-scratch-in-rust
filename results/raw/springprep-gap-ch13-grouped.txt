@@ -1,0 +1,139 @@
+335 natives bound by HotSpot in the logged runs, 126 missing in cortado
+
+== zip/inflate: 6 bound, 6 missing (number = order of first binding)
+  220 java/util/zip/Inflater.initIDs()V
+  221 java/util/zip/Inflater.init(Z)J
+  222 java/util/zip/Inflater.inflateBytesBytes(J[BII[BII)J
+  223 java/util/zip/Inflater.reset(J)V
+  229 java/util/zip/Inflater.end(J)V
+  334 java/util/zip/CRC32.updateBytes0(I[BII)I
+
+== NIO channels, sockets, epoll: 45 bound, 45 missing (number = order of first binding)
+  261 sun/nio/ch/IOUtil.initIDs()V
+  262 sun/nio/ch/IOUtil.iovMax()I
+  263 sun/nio/ch/IOUtil.writevMax()J
+  265 sun/nio/ch/NativeThread.init()V
+  266 sun/nio/ch/NativeThread.current0()J
+  276 sun/nio/ch/NativeThread.supportPendingSignals0()Z
+  277 sun/nio/ch/UnixDispatcher.init()V
+  286 sun/nio/ch/Net.initIDs()V
+  287 sun/nio/ch/Net.pollinValue()S
+  288 sun/nio/ch/Net.polloutValue()S
+  289 sun/nio/ch/Net.pollerrValue()S
+  290 sun/nio/ch/Net.pollhupValue()S
+  291 sun/nio/ch/Net.pollnvalValue()S
+  292 sun/nio/ch/Net.pollconnValue()S
+  293 sun/nio/ch/Net.isExclusiveBindAvailable()I
+  294 sun/nio/ch/Net.isIPv6Available0()Z
+  295 sun/nio/ch/Net.isReusePortAvailable0()Z
+  296 sun/nio/ch/Net.shouldShutdownWriteBeforeClose0()Z
+  297 sun/nio/ch/Net.socket0(ZZZZ)I
+  298 sun/nio/ch/IOUtil.setfdVal(Ljava/io/FileDescriptor;I)V
+  299 sun/nio/ch/IOUtil.fdVal(Ljava/io/FileDescriptor;)I
+  300 sun/nio/ch/Net.bind0(Ljava/io/FileDescriptor;ZZLjava/net/InetAddress;I)V
+  301 sun/nio/ch/Net.listen(Ljava/io/FileDescriptor;I)V
+  302 sun/nio/ch/Net.localInetAddress(Ljava/io/FileDescriptor;)Ljava/net/InetAddress;
+  303 sun/nio/ch/Net.localPort(Ljava/io/FileDescriptor;)I
+  304 sun/nio/ch/IOUtil.fdLimit()I
+  305 sun/nio/ch/EPoll.eventSize()I
+  306 sun/nio/ch/EPoll.eventsOffset()I
+  307 sun/nio/ch/EPoll.dataOffset()I
+  308 sun/nio/ch/EPoll.create()I
+  309 sun/nio/ch/EventFD.eventfd0()I
+  310 sun/nio/ch/IOUtil.configureBlocking(Ljava/io/FileDescriptor;Z)V
+  311 sun/nio/ch/EPoll.ctl(IIII)I
+  312 sun/nio/ch/EPoll.wait(IJII)I
+  313 sun/nio/ch/Net.accept(Ljava/io/FileDescriptor;Ljava/io/FileDescriptor;[Ljava/net/InetSocketAddress;)I
+  314 sun/nio/ch/Net.setIntOption0(Ljava/io/FileDescriptor;ZIIIZ)V
+  315 sun/nio/ch/EventFD.set0(I)I
+  316 sun/nio/ch/IOUtil.drain(I)Z
+  318 sun/nio/ch/SocketDispatcher.read0(Ljava/io/FileDescriptor;JI)I
+  319 sun/nio/ch/SocketDispatcher.write0(Ljava/io/FileDescriptor;JI)I
+  320 sun/nio/ch/Net.getIntOption0(Ljava/io/FileDescriptor;ZII)I
+  321 sun/nio/ch/Net.shutdown(Ljava/io/FileDescriptor;I)V
+  322 sun/nio/ch/UnixDispatcher.close0(Ljava/io/FileDescriptor;)V
+  328 sun/nio/ch/Net.connect0(ZLjava/io/FileDescriptor;Ljava/net/InetAddress;I)I
+  329 sun/nio/ch/Net.pollConnect(Ljava/io/FileDescriptor;J)Z
+
+== file system: 40 bound, 25 missing (number = order of first binding)
+  204 sun/nio/fs/UnixNativeDispatcher.init()I
+  205 sun/nio/fs/UnixNativeDispatcher.getcwd()[B
+  206 sun/nio/fs/UnixNativeDispatcher.stat0(JLsun/nio/fs/UnixFileAttributes;)I
+  207 java/io/RandomAccessFile.initIDs()V
+  208 java/io/RandomAccessFile.open0(Ljava/lang/String;I)V
+  209 java/io/RandomAccessFile.length0()J
+  210 java/io/RandomAccessFile.seek0(J)V
+  211 java/io/RandomAccessFile.readBytes0([BII)I
+  240 sun/nio/fs/UnixNativeDispatcher.open0(JII)I
+  247 java/io/Console.ttyStatus()I
+  255 sun/nio/fs/UnixNativeDispatcher.access0(JI)I
+  256 sun/nio/fs/UnixNativeDispatcher.dup(I)I
+  257 sun/nio/fs/UnixNativeDispatcher.fdopendir(I)J
+  258 sun/nio/fs/UnixNativeDispatcher.readdir0(J)[B
+  259 sun/nio/fs/UnixNativeDispatcher.closedir(J)V
+  260 sun/nio/fs/UnixNativeDispatcher.close0(I)V
+  264 sun/nio/ch/FileDispatcherImpl.init0()V
+  267 sun/nio/ch/UnixFileDispatcherImpl.size0(Ljava/io/FileDescriptor;)J
+  268 sun/nio/ch/UnixFileDispatcherImpl.seek0(Ljava/io/FileDescriptor;J)J
+  269 sun/nio/ch/UnixFileDispatcherImpl.read0(Ljava/io/FileDescriptor;JI)I
+  271 sun/nio/fs/UnixNativeDispatcher.mkdir0(JI)V
+  275 java/io/UnixFileSystem.createDirectory0(Ljava/io/File;)Z
+  330 sun/nio/ch/UnixFileDispatcherImpl.closeIntFD(I)V
+  332 java/io/UnixFileSystem.delete0(Ljava/io/File;)Z
+  335 sun/nio/ch/UnixFileDispatcherImpl.pread0(Ljava/io/FileDescriptor;JIJ)I
+
+== net: 12 bound, 12 missing (number = order of first binding)
+  278 java/net/InetAddress.init()V
+  279 java/net/InetAddress.isIPv6Supported()Z
+  280 java/net/InetAddress.isIPv4Available()Z
+  281 java/net/Inet4Address.init()V
+  282 java/net/Inet6Address.init()V
+  283 jdk/net/LinuxSocketOptions.quickAckSupported0()Z
+  284 jdk/net/LinuxSocketOptions.keepAliveOptionsSupported0()Z
+  285 jdk/net/LinuxSocketOptions.incomingNapiIdSupported0()Z
+  324 java/net/NetworkInterface.init()V
+  325 java/net/NetworkInterface.getAll()[Ljava/net/NetworkInterface;
+  326 java/net/NetworkInterface.isP2P0(Ljava/lang/String;I)Z
+  327 java/net/NetworkInterface.isUp0(Ljava/lang/String;I)Z
+
+== threads: 25 bound, 5 missing (number = order of first binding)
+    2 java/lang/Object.wait0(J)V  [table: called or not]
+   50 java/lang/Thread.setCurrentThread(Ljava/lang/Thread;)V  [table: called or not]
+   53 java/lang/Thread.getThreads()[Ljava/lang/Thread;  [table: called or not]
+   54 java/lang/Thread.dumpThreads([Ljava/lang/Thread;)[[Ljava/lang/StackTraceElement;  [table: called or not]
+   55 java/lang/Thread.getStackTrace0()Ljava/lang/Object;  [table: called or not]
+
+== misc: 207 bound, 33 missing (number = order of first binding)
+   25 java/lang/Class.getDeclaredClasses0()[Ljava/lang/Class;  [table: called or not]
+   35 java/lang/Class.getNestMembers0()[Ljava/lang/Class;  [table: called or not]
+   36 java/lang/Class.getRecordComponents0()[Ljava/lang/reflect/RecordComponent;  [table: called or not]
+   83 jdk/internal/misc/Unsafe.getUncompressedObject(J)Ljava/lang/Object;  [table: called or not]
+  126 jdk/internal/misc/Unsafe.defineClass0(Ljava/lang/String;[BIILjava/lang/ClassLoader;Ljava/security/ProtectionDomain;)Ljava/lang/Class;  [table: called or not]
+  139 jdk/internal/misc/Unsafe.copySwapMemory0(Ljava/lang/Object;JLjava/lang/Object;JJJ)V  [table: called or not]
+  140 jdk/internal/misc/Unsafe.writeback0(J)V  [table: called or not]
+  141 jdk/internal/misc/Unsafe.writebackPreSync0()V  [table: called or not]
+  142 jdk/internal/misc/Unsafe.writebackPostSync0()V  [table: called or not]
+  155 jdk/internal/misc/ScopedMemoryAccess.closeScope0(Ljdk/internal/foreign/MemorySessionImpl;)Z  [table: called or not]
+  212 jdk/internal/perf/Perf.registerNatives()V
+  213 jdk/internal/perf/Perf.attach0(I)Ljava/nio/ByteBuffer;  [table: called or not]
+  214 jdk/internal/perf/Perf.detach(Ljava/nio/ByteBuffer;)V  [table: called or not]
+  215 jdk/internal/perf/Perf.createLong(Ljava/lang/String;IIJ)Ljava/nio/ByteBuffer;  [table: called or not]
+  216 jdk/internal/perf/Perf.createByteArray(Ljava/lang/String;II[BI)Ljava/nio/ByteBuffer;  [table: called or not]
+  217 jdk/internal/perf/Perf.highResCounter()J  [table: called or not]
+  218 jdk/internal/perf/Perf.highResFrequency()J  [table: called or not]
+  228 jdk/internal/jimage/NativeImageBuffer.getNativeMap(Ljava/lang/String;)Ljava/nio/ByteBuffer;
+  232 java/util/TimeZone.getSystemTimeZoneID(Ljava/lang/String;)Ljava/lang/String;
+  235 java/lang/StackStreamFactory.checkStackWalkModes()Z
+  236 java/lang/StackStreamFactory$AbstractStackWalker.callStackWalk(JILjdk/internal/vm/ContinuationScope;Ljdk/internal/vm/Continuation;II[Ljava/lang/Object;)Ljava/lang/Object;
+  242 java/lang/ProcessImpl.init()V
+  243 java/lang/ProcessHandleImpl.initNative()V
+  244 java/lang/ProcessHandleImpl.getCurrentPid0()J
+  245 java/lang/ProcessHandleImpl.isAlive0(J)J
+  248 java/lang/ClassLoader.defineClass2(Ljava/lang/ClassLoader;Ljava/lang/String;Ljava/nio/ByteBuffer;IILjava/security/ProtectionDomain;Ljava/lang/String;)Ljava/lang/Class;
+  249 java/lang/reflect/Array.get(Ljava/lang/Object;I)Ljava/lang/Object;
+  254 java/lang/reflect/Array.set(Ljava/lang/Object;ILjava/lang/Object;)V
+  270 java/lang/reflect/Executable.getParameters0()[Ljava/lang/reflect/Parameter;
+  272 sun/management/VMManagementImpl.getVersion0()Ljava/lang/String;
+  273 sun/management/VMManagementImpl.initOptionalSupportFields()V
+  274 sun/management/VMManagementImpl.getStartupTime()J
+  317 sun/management/VMManagementImpl.getUptime0()J

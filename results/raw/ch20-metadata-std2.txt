@@ -1,0 +1,42 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 16:47 UTC
+== sh -c ./classes.sh cortado -Xmx256m > /dev/null; ./metadata.sh (under nohup, started 2026-12-01 16:47 UTC)
+classes named: 5555
+Hello, max RSS: 35376 KB
+== -Xload, -Xverify:remote
+[metadata] 5458 classes
+[metadata]   resolution caches (2 per entry)          46986 KB
+[metadata]   constant pools (entries)                 40274 KB
+[metadata]   Method structs, names, code copies       29002 KB
+[metadata]   other attributes (shallow)               23959 KB
+[metadata]   UTF-8 constants: text                    12834 KB
+[metadata]   Class structs, fields, members            7367 KB
+[metadata]   StackMapTables (parsed)                   5163 KB
+[metadata]   Code attributes (the parsed file)         2575 KB
+[metadata]   vtables and itables                       1284 KB
+[metadata]   UTF-8 constants: UTF-16 copy                 0 KB
+[metadata]   jar files held whole (class path)            0 KB
+[metadata] in all 169445 KB in about 1546939 allocations (31790 bytes per class)
+[metadata] bytes each: Constant 40, cache slots 40 + 16, Attribute 80, Method 328, Class 576
+5555 named, 5324 loaded, 5263 linked, 5458 classes in all
+load 992.5 ms, link 364.5 ms
+Command exited with non-zero status 1
+max RSS 228596 KB
+== -Xload, -Xverify:none
+[metadata] 5324 classes
+[metadata]   resolution caches (2 per entry)          46168 KB
+[metadata]   constant pools (entries)                 39573 KB
+[metadata]   Method structs, names, code copies       28455 KB
+[metadata]   other attributes (shallow)               23525 KB
+[metadata]   UTF-8 constants: text                    12586 KB
+[metadata]   Class structs, fields, members            7212 KB
+[metadata]   StackMapTables (parsed)                   5087 KB
+[metadata]   Code attributes (the parsed file)         2540 KB
+[metadata]   vtables and itables                       1319 KB
+[metadata]   UTF-8 constants: UTF-16 copy                 0 KB
+[metadata]   jar files held whole (class path)            0 KB
+[metadata] in all 166464 KB in about 1518808 allocations (32017 bytes per class)
+[metadata] bytes each: Constant 40, cache slots 40 + 16, Attribute 80, Method 328, Class 576
+5555 named, 5324 loaded, 5324 linked, 5324 classes in all
+load 992.8 ms, link 30.9 ms
+Command exited with non-zero status 1
+max RSS 224460 KB

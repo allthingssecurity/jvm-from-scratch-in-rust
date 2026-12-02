@@ -1,0 +1,5 @@
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 12:05 UTC
+first answer after 20793 ms
+rss after first answer: 322588 KB
+exited with status 143, 121 ms after SIGTERM
+[class,load] org.apache.catalina.loader.JdbcLeakPrevention source: jar:nested:/home/user/code/ch20-spring/app/target/hello.jar/!BOOT-INF/lib/spring-boot-3.5.

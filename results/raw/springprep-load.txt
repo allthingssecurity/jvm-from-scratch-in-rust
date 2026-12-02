@@ -1,0 +1,85 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 03:37 UTC
+== exploded default (CDS on)
+first answer after 5771 ms
+spring: Started HelloApp in 4.873 seconds (process running for 5.586)
+answer: Hello from Spring Boot
+rss after first request: 165812 KB
+wrk run 1: Latency 1.52ms 1.30ms 15.73ms 88.00%
+wrk run 1:Requests/sec: 5669.48
+wrk run 2: Latency 557.33us 662.74us 13.29ms 95.14%
+wrk run 2:Requests/sec: 15382.98
+wrk run 3: Latency 592.71us 814.42us 12.55ms 94.34%
+wrk run 3:Requests/sec: 15981.50
+ab: Failed requests: 0
+ab: Requests per second: 4677.11 [#/sec] (mean)
+rss after load: 198656 KB
+== exploded -XX:TieredStopAtLevel=1 (CDS on)
+first answer after 3645 ms
+spring: Started HelloApp in 3.014 seconds (process running for 3.514)
+answer: Hello from Spring Boot
+rss after first request: 142492 KB
+wrk run 1: Latency 1.49ms 1.61ms 17.85ms 90.06%
+wrk run 1:Requests/sec: 6571.54
+wrk run 2: Latency 1.43ms 1.46ms 15.62ms 90.64%
+wrk run 2:Requests/sec: 6616.58
+wrk run 3: Latency 1.46ms 1.53ms 14.44ms 90.25%
+wrk run 3:Requests/sec: 6641.77
+ab: Failed requests: 0
+ab: Requests per second: 3893.03 [#/sec] (mean)
+rss after load: 155780 KB
+== exploded -Xint (CDS on)
+first answer after 8012 ms
+spring: Started HelloApp in 7.197 seconds (process running for 7.818)
+answer: Hello from Spring Boot
+rss after first request: 132568 KB
+wrk run 1: Latency 10.57ms 3.36ms 28.20ms 68.83%
+wrk run 1:Requests/sec: 755.49
+wrk run 2: Latency 10.44ms 3.39ms 26.28ms 69.18%
+wrk run 2:Requests/sec: 765.43
+wrk run 3: Latency 10.54ms 3.36ms 29.17ms 68.34%
+wrk run 3:Requests/sec: 757.68
+ab: Failed requests: 0
+ab: Requests per second: 569.72 [#/sec] (mean)
+rss after load: 136188 KB
+== fat default (CDS on)
+first answer after 7410 ms
+spring: Started HelloApp in 5.91 seconds (process running for 7.219)
+answer: Hello from Spring Boot
+rss after first request: 168804 KB
+wrk run 1: Latency 1.28ms 1.18ms 16.63ms 91.09%
+wrk run 1:Requests/sec: 6747.92
+wrk run 2: Latency 517.19us 594.09us 13.27ms 96.07%
+wrk run 2:Requests/sec: 16114.17
+wrk run 3: Latency 543.98us 647.03us 11.18ms 95.24%
+wrk run 3:Requests/sec: 16048.89
+ab: Failed requests: 0
+ab: Requests per second: 5139.17 [#/sec] (mean)
+rss after load: 193944 KB
+== fat -XX:TieredStopAtLevel=1 (CDS on)
+first answer after 4414 ms
+spring: Started HelloApp in 3.446 seconds (process running for 4.267)
+answer: Hello from Spring Boot
+rss after first request: 141660 KB
+wrk run 1: Latency 1.42ms 1.40ms 20.30ms 90.85%
+wrk run 1:Requests/sec: 6564.27
+wrk run 2: Latency 1.43ms 1.40ms 16.99ms 90.77%
+wrk run 2:Requests/sec: 6457.87
+wrk run 3: Latency 1.45ms 1.46ms 15.98ms 90.66%
+wrk run 3:Requests/sec: 6504.28
+ab: Failed requests: 0
+ab: Requests per second: 3865.41 [#/sec] (mean)
+rss after load: 156352 KB
+== fat -Xint (CDS on)
+first answer after 19790 ms
+spring: Started HelloApp in 16.586 seconds (process running for 18.911)
+answer: Hello from Spring Boot
+rss after first request: 131580 KB
+wrk run 1: Latency 10.53ms 3.60ms 28.32ms 71.17%
+wrk run 1:Requests/sec: 759.29
+wrk run 2: Latency 10.67ms 3.54ms 34.14ms 68.94%
+wrk run 2:Requests/sec: 748.46
+wrk run 3: Latency 10.45ms 3.51ms 28.42ms 69.93%
+wrk run 3:Requests/sec: 764.66
+ab: Failed requests: 0
+ab: Requests per second: 581.50 [#/sec] (mean)
+rss after load: 134200 KB

@@ -1,0 +1,23 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 05:20 UTC
+== the loader of each module the app loads classes from (ModuleLayer.boot().findLoader)
+java.management boot
+java.logging boot
+java.desktop boot
+java.naming boot
+java.sql platform
+jdk.management boot
+jdk.net boot
+java.xml boot
+jdk.crypto.ec platform
+java.xml.crypto platform
+jdk.security.jgss platform
+jdk.management.jfr boot
+jdk.crypto.cryptoki platform
+java.smartcardio platform
+java.security.sasl boot
+java.security.jgss platform
+jdk.localedata platform
+jdk.jshell app
+jdk.internal.le app
+java.net.http platform
+java.instrument boot

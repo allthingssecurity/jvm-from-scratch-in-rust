@@ -1,0 +1,83 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 16:45 UTC
+== sh -c ./rss.sh cortado -Xmx256m; ./rss.sh cortado -Xjit -Xmx256m; ./rss.sh java -Xint -Xshare:off -Xmx256m; ./rss.sh java -Xshare:off -Xmx256m (under nohup, started 2026-12-01 16:45 UTC)
+command: cortado -Xmx256m
+threads: 20, rss: 283868 KB
+ resident KB    mapped KB  maps  what
+     196,568      209,124     1  malloc (brk heap)
+      64,912    1,027,988    94  other anonymous (malloc arenas, mmap)
+      16,032      266,764     1  Java heap (one mapping)
+       2,088        2,412     4  file cortado
+       1,684        2,072     5  file libc.so.6
+       1,664      137,816     1  file modules
+     283,868                140  in all (20 threads)
+command: cortado -Xjit -Xmx256m
+threads: 21, rss: 289080 KB
+ resident KB    mapped KB  maps  what
+     196,852      201,320     1  malloc (brk heap)
+      64,552    1,028,004    97  other anonymous (malloc arenas, mmap)
+      15,656      266,764     1  Java heap (one mapping)
+       5,280      131,072     2  file zero
+       2,116        2,412     4  file cortado
+       1,684        2,072     5  file libc.so.6
+       1,664      137,816     1  file modules
+     289,080                146  in all (21 threads)
+command: java -Xint -Xshare:off -Xmx256m
+threads: 26, rss: 137988 KB
+ resident KB    mapped KB  maps  what
+     114,112    1,368,072   107  other anonymous (malloc arenas, mmap)
+      14,168       21,568     5  file libjvm.so
+       2,560      137,816     1  file modules
+       2,012       25,364    26  thread stacks
+       1,940        2,072     5  file libc.so.6
+       1,452        2,536     5  file libstdc++.so.6.0.33
+     137,988                240  in all (26 threads)
+Total: reserved=1472066KB, committed=188410KB
+-                 Java Heap (reserved=262144KB, committed=127040KB)
+-                     Class (reserved=1049262KB, committed=5614KB)
+-                    Thread (reserved=26710KB, committed=2546KB)
+-                      Code (reserved=49590KB, committed=2570KB)
+-                        GC (reserved=883KB, committed=443KB)
+-                  Compiler (reserved=1KB, committed=1KB)
+-                  Internal (reserved=1250KB, committed=1250KB)
+-                     Other (reserved=92KB, committed=92KB)
+-                    Symbol (reserved=14116KB, committed=14116KB)
+-    Native Memory Tracking (reserved=1859KB, committed=1859KB)
+-               Arena Chunk (reserved=195KB, committed=195KB)
+-                    Module (reserved=202KB, committed=202KB)
+-                 Safepoint (reserved=8KB, committed=8KB)
+-           Synchronization (reserved=43KB, committed=43KB)
+-            Serviceability (reserved=17KB, committed=17KB)
+-                 Metaspace (reserved=65684KB, committed=32404KB)
+-      String Deduplication (reserved=1KB, committed=1KB)
+-           Object Monitors (reserved=9KB, committed=9KB)
+-                   Unknown (reserved=0KB, committed=0KB)
+command: java -Xshare:off -Xmx256m
+threads: 28, rss: 168992 KB
+ resident KB    mapped KB  maps  what
+     141,592    1,566,256   118  other anonymous (malloc arenas, mmap)
+      16,728       21,568     5  file libjvm.so
+       2,560      137,816     1  file modules
+       2,076       27,380    28  thread stacks
+       1,940        2,072     5  file libc.so.6
+       1,452        2,536     5  file libstdc++.so.6.0.33
+     168,992                258  in all (28 threads)
+Total: reserved=1676584KB, committed=205312KB
+-                 Java Heap (reserved=262144KB, committed=127040KB)
+-                     Class (reserved=1049268KB, committed=5620KB)
+-                    Thread (reserved=28763KB, committed=2647KB)
+-                      Code (reserved=248512KB, committed=12308KB)
+-                        GC (reserved=883KB, committed=443KB)
+-                  Compiler (reserved=194KB, committed=194KB)
+-                  Internal (reserved=1324KB, committed=1324KB)
+-                     Other (reserved=92KB, committed=92KB)
+-                    Symbol (reserved=14133KB, committed=14133KB)
+-    Native Memory Tracking (reserved=2013KB, committed=2013KB)
+-               Arena Chunk (reserved=3280KB, committed=3280KB)
+-                    Module (reserved=202KB, committed=202KB)
+-                 Safepoint (reserved=8KB, committed=8KB)
+-           Synchronization (reserved=48KB, committed=48KB)
+-            Serviceability (reserved=17KB, committed=17KB)
+-                 Metaspace (reserved=65699KB, committed=35939KB)
+-      String Deduplication (reserved=1KB, committed=1KB)
+-           Object Monitors (reserved=3KB, committed=3KB)
+-                   Unknown (reserved=0KB, committed=0KB)

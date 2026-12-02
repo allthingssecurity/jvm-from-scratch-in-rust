@@ -1,0 +1,246 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 04:40 UTC
+== classes loaded: 7034
+   3485 jar:nested (fat jar)
+   2133 jrt (lib/modules)
+    930 defined by a class (hidden or proxy)
+    354 __JVM_LookupDefineClass__ (hidden)
+     73 file: (a jar)
+     59 __dynamic_proxy__
+== classes by module (lib/modules)
+   1930 java.base
+     61 java.management
+     34 java.logging
+     33 java.desktop
+     14 java.naming
+      9 java.sql
+      8 jdk.management
+      7 jdk.net
+      5 java.xml
+      4 jdk.crypto.ec
+      4 java.xml.crypto
+      3 jdk.security.jgss
+      3 jdk.management.jfr
+      3 jdk.crypto.cryptoki
+      3 java.smartcardio
+      3 java.security.sasl
+      3 java.security.jgss
+      2 jdk.localedata
+      1 jdk.jshell
+      1 jdk.internal.le
+      1 java.net.http
+      1 java.instrument
+== natives: registered (RegisterNatives) 145, linked by name 179
+== linked by name before the first request, in order
+0.032s java.lang.System.registerNatives
+0.032s java.lang.Class.registerNatives
+0.032s jdk.internal.misc.VM.initialize
+0.033s java.lang.Thread.registerNatives
+0.033s java.security.AccessController.getStackAccessControlContext
+0.033s java.security.AccessController.getInheritedAccessControlContext
+0.033s jdk.internal.misc.CDS.isDumpingClassList0
+0.033s jdk.internal.misc.CDS.isDumpingArchive0
+0.033s jdk.internal.misc.CDS.isSharingEnabled0
+0.033s jdk.internal.misc.CDS.initializeFromArchive
+0.034s jdk.internal.misc.CDS.getRandomSeedForDumping
+0.036s java.lang.Class.getPrimitiveClass
+0.036s java.lang.Float.floatToRawIntBits
+0.036s java.lang.Double.doubleToRawLongBits
+0.036s java.lang.Double.longBitsToDouble
+0.036s jdk.internal.reflect.Reflection.getCallerClass
+0.037s java.lang.ref.Finalizer.isFinalizationEnabled
+0.038s jdk.internal.util.SystemProps$Raw.platformProperties
+0.039s java.lang.Object.getClass
+0.039s jdk.internal.util.SystemProps$Raw.vmProperties
+0.040s jdk.internal.misc.Unsafe.registerNatives
+0.042s java.lang.Runtime.maxMemory
+0.044s java.lang.Runtime.availableProcessors
+0.046s java.io.FileInputStream.initIDs
+0.047s java.io.FileDescriptor.initIDs
+0.047s java.io.FileDescriptor.getHandle
+0.047s java.io.FileDescriptor.getAppend
+0.047s java.io.FileOutputStream.initIDs
+0.048s java.lang.System.setIn0
+0.053s jdk.internal.misc.ScopedMemoryAccess.registerNatives
+0.054s java.lang.System.setOut0
+0.054s java.lang.System.setErr0
+0.054s jdk.internal.misc.Signal.findSignal0
+0.055s jdk.internal.misc.Signal.handle0
+0.057s java.lang.ref.Reference.waitForReferencePendingList
+0.063s java.lang.invoke.MethodHandleNatives.registerNatives
+0.069s java.lang.String.intern
+0.069s jdk.internal.reflect.Reflection.getClassAccessFlags
+0.070s java.io.UnixFileSystem.initIDs
+0.081s java.lang.System.identityHashCode
+0.089s jdk.internal.loader.BootLoader.setBootLoaderUnnamedModule0
+0.090s java.lang.ClassLoader.registerNatives
+0.090s java.lang.Class.isAssignableFrom
+0.091s java.lang.ref.Reference.refersTo0
+0.092s java.io.UnixFileSystem.canonicalize0
+0.093s java.io.UnixFileSystem.getBooleanAttributes0
+0.098s java.lang.Module.defineModule0
+0.113s java.lang.Module.addReads0
+0.113s java.lang.Module.addExportsToAll0
+0.114s java.lang.Module.addExports0
+0.131s java.lang.System.mapLibraryName
+0.131s jdk.internal.loader.NativeLibraries.findBuiltinLib
+0.132s jdk.internal.loader.NativeLibraries.load
+0.133s jdk.internal.loader.NativeLibrary.findEntry0
+0.133s sun.nio.fs.UnixNativeDispatcher.init
+0.134s sun.nio.fs.UnixNativeDispatcher.getcwd
+0.136s sun.nio.fs.UnixNativeDispatcher.stat0
+0.137s java.io.RandomAccessFile.initIDs
+0.137s java.io.RandomAccessFile.open0
+0.137s java.io.RandomAccessFile.length0
+0.137s java.io.RandomAccessFile.seek0
+0.137s java.io.RandomAccessFile.readBytes0
+0.139s jdk.internal.perf.Perf.registerNatives
+0.140s java.util.concurrent.atomic.AtomicLong.VMSupportsCS8
+0.143s java.util.zip.Inflater.initIDs
+0.143s java.util.zip.Inflater.init
+0.145s java.util.zip.Inflater.inflateBytesBytes
+0.145s java.lang.ref.Reference.clear0
+0.145s java.util.zip.Inflater.reset
+0.148s java.lang.reflect.Array.newArray
+0.148s java.util.zip.Inflater.end
+0.148s java.io.FileDescriptor.close0
+0.148s java.lang.Class.forName0
+0.148s java.lang.ClassLoader.findLoadedClass0
+0.149s java.lang.ClassLoader.findBootstrapClass
+0.154s java.lang.ClassLoader.defineClass1
+0.156s jdk.internal.misc.PreviewFeatures.isPreviewEnabled
+0.169s java.lang.Throwable.fillInStackTrace
+0.174s java.lang.ClassLoader.defineClass0
+0.181s jdk.internal.reflect.Reflection.areNestMates
+0.186s java.lang.Class.isInstance
+0.268s jdk.internal.jimage.NativeImageBuffer.getNativeMap
+0.387s sun.nio.fs.UnixNativeDispatcher.open0
+0.388s sun.nio.ch.IOUtil.initIDs
+0.388s sun.nio.ch.IOUtil.iovMax
+0.388s sun.nio.ch.IOUtil.writevMax
+0.389s sun.nio.ch.FileDispatcherImpl.init0
+0.391s sun.nio.ch.NativeThread.init
+0.391s sun.nio.ch.NativeThread.current0
+0.391s sun.nio.ch.UnixFileDispatcherImpl.pread0
+0.452s java.security.AccessController.ensureMaterializedForStackWalk
+0.457s java.io.FileInputStream.open0
+0.458s java.io.FileInputStream.readBytes
+0.459s java.lang.StringUTF16.isBigEndian
+1.067s java.util.TimeZone.getSystemTimeZoneID
+1.075s java.io.FileInputStream.available0
+1.345s jdk.internal.reflect.ConstantPool.getUTF8At0
+1.428s java.lang.StackStreamFactory.checkStackWalkModes
+1.429s java.lang.StackStreamFactory$AbstractStackWalker.callStackWalk
+1.518s jdk.internal.reflect.ConstantPool.getIntAt0
+1.590s java.security.AccessController.getProtectionDomain
+1.661s java.lang.ProcessEnvironment.environ
+1.662s java.lang.ProcessImpl.init
+1.861s java.lang.ProcessHandleImpl.initNative
+1.861s java.lang.ProcessHandleImpl.getCurrentPid0
+1.861s java.lang.ProcessHandleImpl.isAlive0
+1.914s java.io.UnixFileSystem.checkAccess0
+2.041s java.lang.ref.Reference.getAndClearReferencePendingList
+2.383s java.io.Console.ttyStatus
+2.389s java.lang.ClassLoader.defineClass2
+2.664s java.lang.reflect.Array.get
+2.684s java.io.FileOutputStream.writeBytes
+3.100s java.lang.StackTraceElement.initStackTraceElements
+3.194s java.lang.reflect.Array.getLength
+3.424s java.lang.reflect.Array.set
+5.499s java.lang.reflect.Executable.getParameters0
+5.796s sun.nio.fs.UnixNativeDispatcher.mkdir0
+5.995s java.io.UnixFileSystem.createDirectory0
+7.133s sun.nio.ch.NativeThread.supportPendingSignals0
+7.133s sun.nio.ch.UnixDispatcher.init
+7.135s java.net.InetAddress.init
+7.135s java.net.InetAddress.isIPv6Supported
+7.136s java.net.InetAddress.isIPv4Available
+7.136s java.net.Inet4Address.init
+7.137s java.net.Inet6Address.init
+7.140s jdk.net.LinuxSocketOptions.quickAckSupported0
+7.140s jdk.net.LinuxSocketOptions.keepAliveOptionsSupported0
+7.140s jdk.net.LinuxSocketOptions.incomingNapiIdSupported0
+7.140s sun.nio.ch.Net.initIDs
+7.141s sun.nio.ch.Net.pollinValue
+7.141s sun.nio.ch.Net.polloutValue
+7.141s sun.nio.ch.Net.pollerrValue
+7.141s sun.nio.ch.Net.pollhupValue
+7.141s sun.nio.ch.Net.pollnvalValue
+7.141s sun.nio.ch.Net.pollconnValue
+7.141s sun.nio.ch.Net.isExclusiveBindAvailable
+7.141s sun.nio.ch.Net.isIPv6Available0
+7.141s sun.nio.ch.Net.isReusePortAvailable0
+7.141s sun.nio.ch.Net.shouldShutdownWriteBeforeClose0
+7.141s sun.nio.ch.Net.socket0
+7.141s sun.nio.ch.IOUtil.setfdVal
+7.141s sun.nio.ch.IOUtil.fdVal
+7.143s sun.nio.ch.Net.bind0
+7.143s sun.nio.ch.Net.listen
+7.143s sun.nio.ch.Net.localInetAddress
+7.143s sun.nio.ch.Net.localPort
+7.158s sun.nio.ch.IOUtil.fdLimit
+7.159s sun.nio.ch.EPoll.eventSize
+7.159s sun.nio.ch.EPoll.eventsOffset
+7.159s sun.nio.ch.EPoll.dataOffset
+7.159s sun.nio.ch.EPoll.create
+7.160s sun.nio.ch.EventFD.eventfd0
+7.160s sun.nio.ch.IOUtil.configureBlocking
+7.160s sun.nio.ch.EPoll.ctl
+7.163s sun.nio.ch.EPoll.wait
+7.166s sun.nio.ch.Net.accept
+7.196s sun.nio.ch.Net.setIntOption0
+7.197s sun.nio.ch.EventFD.set0
+7.198s sun.nio.ch.IOUtil.drain
+7.223s sun.management.VMManagementImpl.getVersion0
+7.223s sun.management.VMManagementImpl.initOptionalSupportFields
+7.232s sun.management.VMManagementImpl.getStartupTime
+7.233s sun.management.VMManagementImpl.getUptime0
+7.278s sun.nio.ch.SocketDispatcher.read0
+7.427s sun.nio.ch.SocketDispatcher.write0
+7.432s sun.nio.ch.Net.getIntOption0
+7.432s sun.nio.ch.Net.shutdown
+7.451s sun.nio.ch.UnixDispatcher.close0
+== linked by name after the first answer
+   (requests, jcmd, the SIGTERM shutdown)
+java.io.UnixFileSystem.delete0
+java.lang.Shutdown.beforeHalt
+java.lang.Shutdown.halt0
+java.lang.Thread.clearInterruptEvent
+java.net.NetworkInterface.getAll
+java.net.NetworkInterface.init
+java.net.NetworkInterface.isP2P0
+java.net.NetworkInterface.isUp0
+sun.nio.ch.Net.connect0
+sun.nio.ch.Net.pollConnect
+sun.nio.ch.UnixFileDispatcherImpl.closeIntFD
+== registered, by class
+      5 java.lang.Object
+      3 java.lang.System
+     30 java.lang.Class
+      1 jdk.internal.misc.VM
+     18 java.lang.Thread
+     67 jdk.internal.misc.Unsafe
+      1 jdk.internal.misc.ScopedMemoryAccess
+     11 java.lang.invoke.MethodHandleNatives
+      2 java.lang.invoke.MethodHandle
+      1 java.lang.ClassLoader
+      6 jdk.internal.perf.Perf
+== threads at steady state (jcmd Thread.print)
+     10 http-nio-8080-exec-N
+      2 Catalina-utility-N
+      1 http-nio-8080-Poller
+      1 http-nio-8080-Acceptor
+      1 container-N
+      1 VM Thread
+      1 VM Periodic Task Thread
+      1 Signal Dispatcher
+      1 Service Thread
+      1 Reference Handler
+      1 Notification Thread
+      1 Monitor Deflation Thread
+      1 Finalizer
+      1 DestroyJavaVM
+      1 Common-Cleaner
+      1 Cleaner-N
+      1 C2 CompilerThread0
+      1 C1 CompilerThread0
+      1 Attach Listener

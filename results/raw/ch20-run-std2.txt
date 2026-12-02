@@ -1,0 +1,166 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 16:07 UTC
+== ./run.sh (under nohup, started 2026-12-01 16:07 UTC)
+=== java -Xint -Xshare:off -Xmx256m
+command: java -Xint -Xshare:off -Xmx256m -cp ... demo.HelloApp
+first answer after 8172 ms
+rss after first answer: 135904 KB
+curl 1: Hello from Spring Boot [HTTP 200] in 18 ms
+curl 2: Hello from Spring Boot [HTTP 200] in 16 ms
+curl 3: Hello from Spring Boot [HTTP 200] in 16 ms
+curl 4: Hello from Spring Boot [HTTP 200] in 16 ms
+curl 5: Hello from Spring Boot [HTTP 200] in 17 ms
+spring: Started HelloApp in 7.222 seconds (process running for 7.982)
+== wrk -t2 -c10 -d5s http://localhost:8080/hello
+Running 5s test @ http://localhost:8080/hello
+  2 threads and 10 connections
+  Thread Stats   Avg      Stdev     Max   +/- Stdev
+    Latency    12.10ms    4.63ms  31.00ms   68.64%
+    Req/Sec   414.64     25.29   460.00     68.00%
+  4143 requests in 5.02s, 555.01KB read
+Requests/sec:    825.38
+Transfer/sec:    110.57KB
+rss after wrk: 136332 KB
+curl after wrk: Hello from Spring Boot
+== SIGTERM
+exited with status 143, 75 ms after SIGTERM
+== the app's log, from Starting to Started: time and message
+16:07:39.386 Starting HelloApp using Java 21.0.13.1 with PID 253806 (/home/user/code/ch20-spring/out/explod
+16:07:39.405 No active profile set, falling back to 1 default profile: "default"
+16:07:43.180 Tomcat initialized with port 8080 (http)
+16:07:43.235 Starting service [Tomcat]
+16:07:43.236 Starting Servlet engine: [Apache Tomcat/10.1.55]
+16:07:43.385 Initializing Spring embedded WebApplicationContext
+16:07:43.391 Root WebApplicationContext: initialization completed in 3741 ms
+16:07:44.928 Tomcat started on port 8080 (http) with context path '/'
+16:07:45.078 Started HelloApp in 7.222 seconds (process running for 7.982)
+== the app's last lines
+2026-12-01T16:07:45.078Z  INFO 253806 --- [           main] demo.HelloApp                            : Started HelloApp in 7.222 seconds (process running for 7.982)
+2026-12-01T16:07:45.131Z  INFO 253806 --- [nio-8080-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-01T16:07:45.131Z  INFO 253806 --- [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-01T16:07:45.136Z  INFO 253806 --- [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 5 ms
+2026-12-01T16:07:50.441Z  INFO 253806 --- [ionShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-01T16:07:50.450Z  INFO 253806 --- [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+== stderr (last lines)
+=== cortado -Xmx256m
+command: cortado -Xmx256m -cp ... demo.HelloApp
+first answer after 15412 ms
+rss after first answer: 299712 KB
+curl 1: Hello from Spring Boot [HTTP 200] in 31 ms
+curl 2: Hello from Spring Boot [HTTP 200] in 27 ms
+curl 3: Hello from Spring Boot [HTTP 200] in 26 ms
+curl 4: Hello from Spring Boot [HTTP 200] in 19 ms
+curl 5: Hello from Spring Boot [HTTP 200] in 19 ms
+spring: Started HelloApp in 14.023 seconds (process running for 16.141)
+== wrk -t2 -c10 -d5s http://localhost:8080/hello
+Running 5s test @ http://localhost:8080/hello
+  2 threads and 10 connections
+  Thread Stats   Avg      Stdev     Max   +/- Stdev
+    Latency    29.87ms    8.23ms  90.08ms   73.44%
+    Req/Sec   167.41     19.05   212.00     77.00%
+  1675 requests in 5.02s, 224.28KB read
+Requests/sec:    333.72
+Transfer/sec:     44.69KB
+rss after wrk: 313164 KB
+curl after wrk: Hello from Spring Boot
+== SIGTERM
+exited with status 143, 136 ms after SIGTERM
+== the app's log, from Starting to Started: time and message
+16:07:54.456 Starting HelloApp using Java 21.0.13.1 with PID 254715 (/home/user/code/ch20-spring/out/explod
+16:07:54.483 No active profile set, falling back to 1 default profile: "default"
+16:08:02.368 Tomcat initialized with port 8080 (http)
+16:08:02.463 Starting service [Tomcat]
+16:08:02.465 Starting Servlet engine: [Apache Tomcat/10.1.55]
+16:08:02.773 Initializing Spring embedded WebApplicationContext
+16:08:02.784 Root WebApplicationContext: initialization completed in 7726 ms
+16:08:05.455 Tomcat started on port 8080 (http) with context path '/'
+16:08:05.668 Initializing Spring DispatcherServlet 'dispatcherServlet'
+16:08:05.670 Initializing Servlet 'dispatcherServlet'
+16:08:05.691 Completed initialization in 20 ms
+16:08:06.031 Started HelloApp in 14.023 seconds (process running for 16.141)
+== the app's last lines
+2026-12-01T16:08:05.668Z  INFO 254715 --- [nio-8080-exec-3] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-01T16:08:05.670Z  INFO 254715 --- [nio-8080-exec-3] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-01T16:08:05.691Z  INFO 254715 --- [nio-8080-exec-3] o.s.web.servlet.DispatcherServlet        : Completed initialization in 20 ms
+2026-12-01T16:08:06.031Z  INFO 254715 --- [           main] demo.HelloApp                            : Started HelloApp in 14.023 seconds (process running for 16.141)
+2026-12-01T16:08:11.188Z  INFO 254715 --- [ionShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-01T16:08:11.210Z  INFO 254715 --- [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+== stderr (last lines)
+=== cortado -Xjit -Xmx256m
+command: cortado -Xjit -Xmx256m -cp ... demo.HelloApp
+first answer after 9157 ms
+rss after first answer: 305648 KB
+curl 1: Hello from Spring Boot [HTTP 200] in 22 ms
+curl 2: Hello from Spring Boot [HTTP 200] in 20 ms
+curl 3: Hello from Spring Boot [HTTP 200] in 20 ms
+curl 4: Hello from Spring Boot [HTTP 200] in 20 ms
+curl 5: Hello from Spring Boot [HTTP 200] in 20 ms
+spring: Started HelloApp in 8.058 seconds (process running for 9.73)
+== wrk -t2 -c10 -d5s http://localhost:8080/hello
+Running 5s test @ http://localhost:8080/hello
+  2 threads and 10 connections
+  Thread Stats   Avg      Stdev     Max   +/- Stdev
+    Latency    18.76ms    8.75ms  85.40ms   77.48%
+    Req/Sec   272.69     45.96   343.00     77.00%
+  2727 requests in 5.03s, 365.21KB read
+Requests/sec:    542.17
+Transfer/sec:     72.61KB
+rss after wrk: 315828 KB
+curl after wrk: Hello from Spring Boot
+== SIGTERM
+exited with status 143, 112 ms after SIGTERM
+== the app's log, from Starting to Started: time and message
+16:08:14.030 Starting HelloApp using Java 21.0.13.1 with PID 256429 (/home/user/code/ch20-spring/out/explod
+16:08:14.055 No active profile set, falling back to 1 default profile: "default"
+16:08:18.293 Tomcat initialized with port 8080 (http)
+16:08:18.369 Starting service [Tomcat]
+16:08:18.370 Starting Servlet engine: [Apache Tomcat/10.1.55]
+16:08:18.530 Initializing Spring embedded WebApplicationContext
+16:08:18.535 Root WebApplicationContext: initialization completed in 4151 ms
+16:08:20.179 Tomcat started on port 8080 (http) with context path '/'
+16:08:20.337 Initializing Spring DispatcherServlet 'dispatcherServlet'
+16:08:20.339 Initializing Servlet 'dispatcherServlet'
+16:08:20.350 Completed initialization in 11 ms
+16:08:20.420 Started HelloApp in 8.058 seconds (process running for 9.73)
+== the app's last lines
+2026-12-01T16:08:20.337Z  INFO 256429 --- [nio-8080-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-01T16:08:20.339Z  INFO 256429 --- [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-01T16:08:20.350Z  INFO 256429 --- [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 11 ms
+2026-12-01T16:08:20.420Z  INFO 256429 --- [           main] demo.HelloApp                            : Started HelloApp in 8.058 seconds (process running for 9.73)
+2026-12-01T16:08:25.703Z  INFO 256429 --- [ionShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-01T16:08:25.721Z  INFO 256429 --- [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+== stderr (last lines)
+=== the fat jar: cortado -Xjit -Xmx256m -jar app/target/hello.jar
+command: cortado -Xjit -Xmx256m -jar app/target/hello.jar
+first answer after 22531 ms
+rss after first answer: 318248 KB
+curl 1: Hello from Spring Boot [HTTP 200] in 23 ms
+curl 2: Hello from Spring Boot [HTTP 200] in 18 ms
+curl 3: Hello from Spring Boot [HTTP 200] in 18 ms
+curl 4: Hello from Spring Boot [HTTP 200] in 19 ms
+curl 5: Hello from Spring Boot [HTTP 200] in 18 ms
+spring: Started HelloApp in 18.662 seconds (process running for 22.443)
+== SIGTERM
+exited with status 143, 122 ms after SIGTERM
+== the app's last lines
+2026-12-01T16:08:47.633Z  INFO 257511 --- [           main] demo.HelloApp                            : Started HelloApp in 18.662 seconds (process running for 22.443)
+2026-12-01T16:08:47.901Z  INFO 257511 --- [nio-8080-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-01T16:08:47.902Z  INFO 257511 --- [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-01T16:08:47.910Z  INFO 257511 --- [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 7 ms
+2026-12-01T16:08:48.503Z  INFO 257511 --- [ionShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-01T16:08:48.519Z  INFO 257511 --- [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+== stderr (last lines)
+=== this chapter's programs on both JVMs
+same      Hello: 1 lines, exit status 0
+same      ZipRead: 3 lines, exit status 0
+same      Files: 7 lines, exit status 0
+same      EchoServer: 9 lines, exit status 0
+same      SelectEcho: 7 lines, exit status 0
+same      HttpGet: 8 lines, exit status 0
+same      SystemInfo: 7 lines, exit status 0
+same      Walk: 6 lines, exit status 0
+same      StreamIter: 1 lines, exit status 0
+same      ArrayReflect: 12 lines, exit status 0
+same      Nested: 5 lines, exit status 0
+same      Params: 3 lines, exit status 0
+same      Loaders: 10 lines, exit status 0
+same: 13, different: 0

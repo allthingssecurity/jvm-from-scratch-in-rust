@@ -1,0 +1,15 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 16:47 UTC
+== ./trim.sh (under nohup, started 2026-12-01 16:47 UTC)
+rss after the first answer: 283652 KB
+rss after malloc_trim(0):   283460 KB
+== malloc_stats(), totals
+Total (incl. mmap):
+system bytes     =  500035584
+in use bytes     =  499184784
+max mmap regions =         10
+== the main arena (Arena 0)
+Arena 0:
+system bytes     =  214269952
+in use bytes     =  214128192
+Arena 1:
+arenas: 16

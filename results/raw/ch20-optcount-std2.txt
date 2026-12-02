@@ -1,0 +1,20 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 17:02 UTC
+== sh /home/user/h20/optcount.sh (under nohup, started 2026-12-01 17:02 UTC)
+first answer after 7950 ms
+rss after first answer: 291332 KB
+spring: Started HelloApp in 6.815 seconds (process running for 8.486)
+template compilations: 7516
+lines with opt: 655
+optimized, OSR: 7
+not compiled by opt: 1
+== optimized methods by package (top 10)
+    114 java.lang
+     89 java.util
+     58 java.lang.invoke
+     41 jdk.internal.org.objectweb.asm
+     38 org.springframework.core.annotation
+     29 org.springframework.beans.factory.support
+     28 org.springframework.util
+     27 java.util.concurrent
+     27 java.lang.reflect
+     22 java.util.zip

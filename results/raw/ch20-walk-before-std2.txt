@@ -1,0 +1,21 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 15:58 UTC
+== earlier.sh before the StackWalker fix: its last part
+== the same, every method optimized
+same      Hello: 1 lines, exit status 0
+same      ZipRead: 3 lines, exit status 0
+same      Files: 7 lines, exit status 0
+same      EchoServer: 9 lines, exit status 0
+same      SelectEcho: 7 lines, exit status 0
+same      HttpGet: 8 lines, exit status 0
+same      SystemInfo: 7 lines, exit status 0
+DIFFERENT Walk: exit status 0 (HotSpot) and 0 (cortado)
+6c6
+< deep: 44
+---
+> deep: 24
+same      StreamIter: 1 lines, exit status 0
+same      ArrayReflect: 12 lines, exit status 0
+same      Nested: 5 lines, exit status 0
+same      Params: 3 lines, exit status 0
+same      Loaders: 10 lines, exit status 0
+same: 12, different: 1

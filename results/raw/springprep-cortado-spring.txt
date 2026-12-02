@@ -1,0 +1,66 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 05:01 UTC
+exit status 1, after 25 s
+== classes loaded: 6547
+== natives called: 236
+== the app's last lines
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-01T05:02:02.143Z  INFO 45882 --- [           main] demo.HelloApp                            : Starting HelloApp using Java 21.0.13.1 with PID 45882 (started by user in /home/user/code/ch
+2026-12-01T05:02:02.351Z  INFO 45882 --- [           main] demo.HelloApp                            : No active profile set, falling back to 1 default profile: "default"
+2026-12-01T05:02:15.530Z  INFO 45882 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)
+2026-12-01T05:02:15.644Z  INFO 45882 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-01T05:02:15.645Z  INFO 45882 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-01T05:02:16.346Z  INFO 45882 --- [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2026-12-01T05:02:16.356Z  INFO 45882 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 13084 ms
+2026-12-01T05:02:18.814Z  INFO 45882 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path '/'
+2026-12-01T05:02:19.143Z  INFO 45882 --- [           main] demo.HelloApp                            : Started HelloApp in 24.074 seconds (process running for 25.683)
+== threads started (recorded, not run)
+      2 [thread] not started (chapter 15): "Catalina-utility-N"
+      1 [thread] not started (chapter 15): "Common-Cleaner"
+      1 [thread] not started (chapter 15): "Finalizer"
+      1 [thread] not started (chapter 15): "Reference Handler"
+      1 [thread] not started (chapter 15): "Thread-N"
+      1 [thread] not started (chapter 15): "background-preinit"
+      1 [thread] not started (chapter 15): "container-N"
+      1 [thread] not started (chapter 15): "http-nio-8080-Acceptor"
+      1 [thread] not started (chapter 15): "http-nio-8080-Poller"
+     10 [thread] not started (chapter 15): "http-nio-8080-exec-N"
+== the stop
+cortado: Unsafe.park and unpark is not implemented yet (chapter 15)
+	at java.util.concurrent.locks.LockSupport.park(pc 27)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(pc 361)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer.acquireSharedInterruptibly(pc 21)
+	at java.util.concurrent.CountDownLatch.await(pc 5)
+	at org.springframework.boot.autoconfigure.BackgroundPreinitializer.onApplicationEvent(pc 61)
+	at org.springframework.boot.autoconfigure.BackgroundPreinitializer.onApplicationEvent(pc 5)
+	at org.springframework.context.event.SimpleApplicationEventMulticaster.doInvokeListener(pc 2)
+	at org.springframework.context.event.SimpleApplicationEventMulticaster.invokeListener(pc 34)
+	... (22 frames in all)
+
+== with -Dspring.backgroundpreinitializer.ignore=true
+exit status 0, after 24 s
+== classes loaded: 6544
+== natives called: 237
+== the app's last lines
+2026-12-01T05:02:27.487Z  INFO 45906 --- [           main] demo.HelloApp                            : No active profile set, falling back to 1 default profile: "default"
+2026-12-01T05:02:39.991Z  INFO 45906 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)
+2026-12-01T05:02:40.063Z  INFO 45906 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-01T05:02:40.064Z  INFO 45906 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-01T05:02:40.789Z  INFO 45906 --- [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2026-12-01T05:02:40.798Z  INFO 45906 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 12479 ms
+2026-12-01T05:02:43.208Z  INFO 45906 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path '/'
+2026-12-01T05:02:43.533Z  INFO 45906 --- [           main] demo.HelloApp                            : Started HelloApp in 23.24 seconds (process running for 24.853)
+== threads started (recorded, not run)
+      2 [thread] not started (chapter 15): "Catalina-utility-N"
+      1 [thread] not started (chapter 15): "Common-Cleaner"
+      1 [thread] not started (chapter 15): "Finalizer"
+      1 [thread] not started (chapter 15): "Logging-Cleaner"
+      1 [thread] not started (chapter 15): "Reference Handler"
+      1 [thread] not started (chapter 15): "SpringApplicationShutdownHook"
+      1 [thread] not started (chapter 15): "Thread-N"
+      1 [thread] not started (chapter 15): "container-N"
+      1 [thread] not started (chapter 15): "http-nio-8080-Acceptor"
+      1 [thread] not started (chapter 15): "http-nio-8080-Poller"
+     10 [thread] not started (chapter 15): "http-nio-8080-exec-N"
+== the stop

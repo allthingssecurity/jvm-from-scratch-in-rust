@@ -1,0 +1,29 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 05:17 UTC
+== cortado, the Spring start: classes by source (-Xtrace:class+load)
+   3251 file: (a jar)
+   1852 jrt:/java.base
+    865 defined by a class (hidden or proxy)
+    332 __JVM_LookupDefineClass__
+     61 jrt:/java.management
+     59 __dynamic_proxy__
+     34 jrt:/java.logging
+     21 jrt:/java.desktop
+     14 jrt:/java.naming
+      7 jrt:/jdk.net
+      7 jrt:/jdk.management
+      5 jrt:/java.xml
+      4 jrt:/jdk.crypto.ec
+      4 jrt:/java.xml.crypto
+      3 jrt:/jdk.security.jgss
+      3 jrt:/jdk.management.jfr
+      3 jrt:/jdk.crypto.cryptoki
+      3 jrt:/java.sql
+      3 jrt:/java.smartcardio
+      3 jrt:/java.security.sasl
+      3 jrt:/java.security.jgss
+      2 jrt:/jdk.localedata
+      1 jrt:/jdk.jshell
+      1 jrt:/jdk.internal.le
+      1 jrt:/java.net.http
+      1 jrt:/java.instrument
+      1 file: (a directory)

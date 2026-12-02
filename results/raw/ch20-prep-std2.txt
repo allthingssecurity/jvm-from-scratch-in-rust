@@ -1,0 +1,4 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 16:07 UTC
+== sh -c ./build.sh && ./compile.sh (under nohup, started 2026-12-01 16:07 UTC)
+30 jars in BOOT-INF/lib
+21106248 bytes, hello.jar

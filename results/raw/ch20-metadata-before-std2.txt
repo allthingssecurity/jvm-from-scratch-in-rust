@@ -1,0 +1,41 @@
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 11:22 UTC
+classes named: 5556
+Hello, max RSS: 37940 KB
+== -Xload, -Xverify:remote
+[metadata] 5459 classes
+[metadata]   resolution caches (2 per entry)          46987 KB
+[metadata]   constant pools (entries)                 40274 KB
+[metadata]   UTF-8 constants: UTF-16 copy             25646 KB
+[metadata]   Method structs, names, code copies       25535 KB
+[metadata]   other attributes (shallow)               23959 KB
+[metadata]   UTF-8 constants: text                    12834 KB
+[metadata]   Class structs, fields, members            7368 KB
+[metadata]   StackMapTables (parsed)                   5163 KB
+[metadata]   Code attributes (the parsed file)         2575 KB
+[metadata]   vtables and itables                       1284 KB
+[metadata]   jar files held whole (class path)        20407 KB
+[metadata] in all 212031 KB in about 2039416 allocations (39772 bytes per class)
+[metadata] bytes each: Constant 40, cache slots 40 + 16, Attribute 80, Method 272, Class 576
+5556 named, 5325 loaded, 5264 linked, 5459 classes in all
+load 874.4 ms, link 310.8 ms
+Command exited with non-zero status 1
+max RSS 279184 KB
+== -Xload, -Xverify:none
+[metadata] 5325 classes
+[metadata]   resolution caches (2 per entry)          46168 KB
+[metadata]   constant pools (entries)                 39573 KB
+[metadata]   UTF-8 constants: UTF-16 copy             25149 KB
+[metadata]   Method structs, names, code copies       25053 KB
+[metadata]   other attributes (shallow)               23525 KB
+[metadata]   UTF-8 constants: text                    12586 KB
+[metadata]   Class structs, fields, members            7213 KB
+[metadata]   StackMapTables (parsed)                   5087 KB
+[metadata]   Code attributes (the parsed file)         2540 KB
+[metadata]   vtables and itables                       1319 KB
+[metadata]   jar files held whole (class path)        20407 KB
+[metadata] in all 208620 KB in about 2002299 allocations (40117 bytes per class)
+[metadata] bytes each: Constant 40, cache slots 40 + 16, Attribute 80, Method 272, Class 576
+5556 named, 5325 loaded, 5325 linked, 5325 classes in all
+load 861.9 ms, link 31.2 ms
+Command exited with non-zero status 1
+max RSS 274604 KB

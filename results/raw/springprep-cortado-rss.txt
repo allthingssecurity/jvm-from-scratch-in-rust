@@ -1,0 +1,21 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 05:05 UTC
+== -Xmx512m
+exit status 0
+Started HelloApp in 23.702 seconds (process running for 25.296)
+collections: 991
+[gc] GC(989) Pause Full (Allocation Failure) 12M->10M(17M) 49.779ms
+[gc] 990 collections, 13005.849ms in all, longest 49.779ms; heap 11964K of 17921K used, -Xmx 524288K; 0 frames without a map
+max RSS 288672 KB, 24.79 s elapsed, 24.37 s user
+== -Xmx256m
+exit status 0
+Started HelloApp in 24.225 seconds (process running for 25.811)
+collections: 991
+[gc] GC(989) Pause Full (Allocation Failure) 12M->10M(17M) 50.334ms
+[gc] 990 collections, 13567.982ms in all, longest 50.334ms; heap 11964K of 17921K used, -Xmx 262144K; 0 frames without a map
+max RSS 288864 KB, 25.31 s elapsed, 24.86 s user
+== -Xmx256m -Xms256m
+exit status 0
+Started HelloApp in 10.293 seconds (process running for 11.873)
+collections: 1
+[gc] 0 collections, 0.000ms in all, longest 0.000ms; heap 52479K of 262144K used, -Xmx 262144K; 0 frames without a map
+max RSS 317436 KB, 11.36 s elapsed, 11.04 s user

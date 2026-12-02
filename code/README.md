@@ -59,7 +59,7 @@ you are done. Timings are measured on an e2-standard-2, never on the e2-micro, w
 
 ## Snapshots
 
-Each chapter's cortado is a git tag, `ch02` to `ch19`; `main` is the latest chapter. Chapter 1 has no tag: it
+Each chapter's cortado is a git tag, `ch02` to `ch20`; `main` is the latest chapter. Chapter 1 has no tag: it
 builds nothing. To work on chapter 5, check out its tag in a second working tree, push it, and run it:
 
 ```
@@ -108,7 +108,7 @@ e2-micro, `jvm1` and `jvm2` e2-standard-2, `jvm-c4` the C4). `results/verify/` h
 | 17 | An optimizing JIT: IR, inlining, deoptimization | `ch17` | `ch17-opt-jit/` | an SSA graph, inlining, deoptimization and OSR; 117 programs the same | e2-standard-2 (a C4 for one stress run) |
 | 18 | An optimizing JIT: code quality | `ch18` | `ch18-codegen/` | linear-scan registers, check elimination, intrinsics; the full table against C2 | e2-standard-2; spot c4-standard-4 for counters |
 | 19 | Testing a JVM | `ch19` | `ch19-testing/` | a coverage-guided fuzzer, generated programs in seven modes, both verifiers, a jtreg slice; 13 bugs fixed | e2-standard-2 |
-| 20 | (being written) | | | | |
+| 20 | Spring Boot on cortado | `ch20` | `ch20-spring/` | a Spring Boot app with embedded Tomcat answers `curl`, exploded and as a fat jar with `-jar`; with `-Xjit:opt` it serves 107% of HotSpot's interpreter | e2-standard-2 |
 | 21 | (being written) | | | | |
 
 Chapter 1 needs only a JDK 21 on your own machine (macOS, Linux, or Windows with WSL): its commands are `java`,

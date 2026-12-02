@@ -1,0 +1,6 @@
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 10:47 UTC
+Apache Maven 3.8.7
+wrk debian/4.1.0-4build2 [epoll] Copyright (C) 2012 Will Glozer
+This is ApacheBench, Version 2.3 <$Revision: 1903618 $>
+openjdk version "21.0.13.1" 2026-11-17
+OpenJDK Runtime Environment (build 21.0.13.1+2-1-24.04.1-Ubuntu)

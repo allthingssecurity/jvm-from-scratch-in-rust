@@ -1,0 +1,11 @@
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 11:23 UTC
+command: cortado -Xmx256m
+threads: 20, rss: 337464 KB
+ resident KB    mapped KB  maps  what
+     222,112      226,900     1  malloc (brk heap)
+      93,076    1,047,984    95  other anonymous (malloc arenas, mmap)
+      16,132      266,764     1  Java heap (one mapping)
+       1,952        2,084     4  file cortado
+       1,684        2,072     5  file libc.so.6
+       1,664      137,816     1  file modules
+     337,464                141  in all (20 threads)

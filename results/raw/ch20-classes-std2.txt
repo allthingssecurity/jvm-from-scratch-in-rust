@@ -1,0 +1,42 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 16:46 UTC
+== sh -c ./classes.sh java -Xint -Xshare:off -Xmx256m; ./classes.sh java -Xmx256m; ./classes.sh cortado -Xmx256m; FAT=1 ./classes.sh java -Xint -Xshare:off -Xmx256m; FAT=1 ./classes.sh cortado -Xjit -Xmx256m (under nohup, started 2026-12-01 16:46 UTC)
+java -Xint -Xshare:off -Xmx256m -cp ... demo.HelloApp
+classes loaded by the first answer: 6862
+  from lib/modules (jrt:/):       2087
+  from the CDS archive:           0
+  from jars (file: .jar):         3476
+  from nested jars (jar:nested:): 0
+  from BOOT-INF/classes:          1
+  lambdas, proxies, CGLIB, other: 1298
+java -Xmx256m -cp ... demo.HelloApp
+classes loaded by the first answer: 6858
+  from lib/modules (jrt:/):       839
+  from the CDS archive:           1282
+  from jars (file: .jar):         3476
+  from nested jars (jar:nested:): 0
+  from BOOT-INF/classes:          1
+  lambdas, proxies, CGLIB, other: 1260
+cortado -Xmx256m -cp ... demo.HelloApp
+classes loaded by the first answer: 6850
+  from lib/modules (jrt:/):       2081
+  from the CDS archive:           0
+  from jars (file: .jar):         3474
+  from nested jars (jar:nested:): 0
+  from BOOT-INF/classes:          1
+  lambdas, proxies, CGLIB, other: 1294
+java -Xint -Xshare:off -Xmx256m -jar app/target/hello.jar
+classes loaded by the first answer: 6967
+  from lib/modules (jrt:/):       2089
+  from the CDS archive:           0
+  from jars (file: .jar):         73
+  from nested jars (jar:nested:): 3476
+  from BOOT-INF/classes:          0
+  lambdas, proxies, CGLIB, other: 1329
+cortado -Xjit -Xmx256m -jar app/target/hello.jar
+classes loaded by the first answer: 6971
+  from lib/modules (jrt:/):       2089
+  from the CDS archive:           0
+  from jars (file: .jar):         73
+  from nested jars (jar:nested:): 3476
+  from BOOT-INF/classes:          0
+  lambdas, proxies, CGLIB, other: 1333

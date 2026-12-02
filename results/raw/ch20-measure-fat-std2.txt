@@ -1,0 +1,24 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 16:38 UTC
+== env FAT=1 WARM=none OPT_FLAGS=-Xjit:opt ./measure.sh 3 (under nohup, started 2026-12-01 16:38 UTC)
+== fat jar (-jar hello.jar), 3 runs each
+hs-int #1: first answer 18437 ms, spring 15.407 s (process 17.668 s), rss 133648 KB, req/s, rss after 133648 KB, exit 143
+hs-int #2: first answer 18046 ms, spring 15.048 s (process 17.297 s), rss 133664 KB, req/s, rss after 133664 KB, exit 143
+hs-int #3: first answer 18576 ms, spring 15.488 s (process 17.8 s), rss 133564 KB, req/s, rss after 133568 KB, exit 143
+hs-c1 #1: first answer 4954 ms, spring 3.768 s (process 4.801 s), rss 144668 KB, req/s, rss after 144668 KB, exit 143
+hs-c1 #2: first answer 5041 ms, spring 3.818 s (process 4.876 s), rss 145152 KB, req/s, rss after 145152 KB, exit 143
+hs-c1 #3: first answer 5418 ms, spring 4.019 s (process 5.252 s), rss 145920 KB, req/s, rss after 145920 KB, exit 143
+hs-default #1: first answer 7470 ms, spring 5.838 s (process 7.262 s), rss 168712 KB, req/s, rss after 168712 KB, exit 143
+hs-default #2: first answer 8110 ms, spring 6.43 s (process 7.891 s), rss 173768 KB, req/s, rss after 173836 KB, exit 143
+hs-default #3: first answer 7771 ms, spring 6.106 s (process 7.551 s), rss 168884 KB, req/s, rss after 168920 KB, exit 143
+hs-default-cds #1: first answer 7517 ms, spring 5.96 s (process 7.312 s), rss 170284 KB, req/s, rss after 170292 KB, exit 143
+hs-default-cds #2: first answer 7516 ms, spring 5.938 s (process 7.329 s), rss 168276 KB, req/s, rss after 168304 KB, exit 143
+hs-default-cds #3: first answer 7896 ms, spring 6.349 s (process 7.724 s), rss 168464 KB, req/s, rss after 168476 KB, exit 143
+cortado-int #1: first answer 52591 ms, spring 44.385 s (process 51.375 s), rss 312768 KB, req/s, rss after 312772 KB, exit 143
+cortado-int #2: first answer 51985 ms, spring 43.821 s (process 50.738 s), rss 338304 KB, req/s, rss after 338316 KB, exit 143
+cortado-int #3: first answer 51995 ms, spring 43.891 s (process 50.711 s), rss 322036 KB, req/s, rss after 322040 KB, exit 143
+cortado-jit #1: first answer 22938 ms, spring 18.961 s (process 22.829 s), rss 326332 KB, req/s, rss after 326332 KB, exit 143
+cortado-jit #2: first answer 22738 ms, spring 18.803 s (process 22.638 s), rss 325336 KB, req/s, rss after 325336 KB, exit 143
+cortado-jit #3: first answer 22971 ms, spring 18.985 s (process 22.862 s), rss 341724 KB, req/s, rss after 341724 KB, exit 143
+cortado-opt #1: first answer 16003 ms, spring 13.006 s (process 16.179 s), rss 328912 KB, req/s, rss after 328912 KB, exit 143
+cortado-opt #2: first answer 15401 ms, spring 12.333 s (process 15.575 s), rss 322932 KB, req/s, rss after 322932 KB, exit 143
+cortado-opt #3: first answer 15734 ms, spring 12.638 s (process 15.928 s), rss 321724 KB, req/s, rss after 321724 KB, exit 143

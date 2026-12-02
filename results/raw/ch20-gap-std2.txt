@@ -1,0 +1,13 @@
+# VM jvm1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 16:48 UTC
+== ./gaplist.sh (under nohup, started 2026-12-01 16:48 UTC)
+MISSING java/lang/Class.getRecordComponents0()[Ljava/lang/reflect/RecordComponent; registered
+MISSING java/lang/Thread.setCurrentThread(Ljava/lang/Thread;)V registered
+MISSING jdk/internal/misc/Unsafe.getUncompressedObject(J)Ljava/lang/Object; registered
+MISSING jdk/internal/misc/Unsafe.defineClass0(Ljava/lang/String;[BIILjava/lang/ClassLoader;Ljava/security/ProtectionDomain;)Ljava/lang/Class; registered
+MISSING jdk/internal/misc/Unsafe.copySwapMemory0(Ljava/lang/Object;JLjava/lang/Object;JJJ)V registered
+MISSING jdk/internal/misc/Unsafe.writeback0(J)V registered
+MISSING jdk/internal/misc/Unsafe.writebackPreSync0()V registered
+MISSING jdk/internal/misc/Unsafe.writebackPostSync0()V registered
+MISSING jdk/internal/misc/ScopedMemoryAccess.closeScope0(Ljdk/internal/foreign/MemorySessionImpl;)Z registered
+MISSING sun/nio/fs/UnixNativeDispatcher.fdopendir(I)J linked
+gap: cortado has 325, misses 10

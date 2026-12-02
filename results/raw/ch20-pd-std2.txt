@@ -1,0 +1,8 @@
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 12:03 UTC
+== org.springframework.boot.loader.launch.Archive
+invokevirtual #15                 // Method java/lang/Class.getProtectionDomain:()Ljava/security/ProtectionDomain;
+invokevirtual #25                 // Method java/security/ProtectionDomain.getCodeSource:()Ljava/security/CodeSource;
+ldc           #45                 // String Unable to determine code source archive
+== org.springframework.boot.system.ApplicationHome
+invokevirtual #103                // Method java/lang/Class.getProtectionDomain:()Ljava/security/ProtectionDomain;
+invokevirtual #107                // Method java/security/ProtectionDomain.getCodeSource:()Ljava/security/CodeSource;
