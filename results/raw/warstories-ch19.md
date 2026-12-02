@@ -118,3 +118,24 @@ compiled any generated method at all (`ch19-warm-jit.txt`). The 11 stress-mode d
 The stopped stress runs end with `cortado: in thread 5: the native method int
 sun.nio.fs.UnixNativeDispatcher.init() is not implemented`: SIGTERM is handled in Java (chapter 16), by
 `Shutdown.exit` on a thread of its own, which meets story 6's gap. Evidence: the end of `ch19-difftest.txt`.
+
+## 9. Havlak hung one run in ten under -Xjit:opt (chapter 14's full collection)
+
+What happened: while chapter 18 was checked, Are We Fast Yet's Havlak under `-Xjit:opt` was still on its 14th
+iteration after 13 minutes (a run takes about 90 s); the nine runs after it finished.
+Evidence: `results/verify/ch18-awfy-jvmv-std.txt`, `results/verify/ch18-havlak-hang-jvmv-std.txt` (perf: 45.18% in
+`vm::gc::full`; gdb: `gc::full` <- `Vm::opt_new_object`); commit 980ea62 on branch havlak-fix.
+Cause: a full collection promoted the live young objects only if they fit above the old generation's `top`. The old
+generation is never compacted, so a live object near -Xmx pins `top`; eden then stays full and every allocation runs
+another full collection. Fix: count the free chunks too (`Heap::promotable`).
+Repro: `java/regress/Pinned.java`. Chapter 18's cortado: 10,379 full collections, 55,168 to 55,592 ms; chapter 19's:
+3 full collections, 303 to 316 ms; HotSpot -Xint Serial 174 to 179 ms (`results/raw/ch19-pinned.txt`). After the
+fix, 15 of 15 Havlak runs under -Xjit:opt finished (`results/raw/ch19-havlak.txt`).
+
+## 10. P50150 under opt0stress: a NullPointerException HotSpot does not throw (open)
+
+What happened: in the final difftest (jvm3, two programs at a time), P50150 under
+`-Xjit:opt,threshold=0,sync -Xgc:stress` printed `b1 threw java.lang.NullPointerException` (and `b6 threw` the same)
+where HotSpot and every other mode print the helper h0's lines and `b1 threw P50150$MyEx: BB`.
+Evidence: `results/raw/ch19-difftest.txt` (prefix.sh: 105 of 140 lines, not the same), `results/raw/ch19-p50150.txt`.
+Not reproduced in the reruns recorded there; cause not found; not fixed in tag ch19.
