@@ -7,8 +7,8 @@ invokedynamic and method handles, JNI, two garbage collectors, real OS threads, 
 JIT that write x86-64 machine code. Every chapter ends with something that runs next to HotSpot on the same class
 files, so each result can be checked against the reference.
 
-**Early access:** chapters 1 to 20 are out, ending with a Spring Boot REST app served by cortado. Chapter 21
-(what it cost and what it is good for) follows, and its code lands here with it.
+All 21 chapters are out; the last part tests cortado against HotSpot, serves a Spring Boot REST app with it, and
+counts what it cost.
 
 Every program here ran on Google Cloud VMs. `results/raw/` holds the outputs the book quotes, and
 `results/verify/` holds the reruns on fresh VMs.
@@ -49,6 +49,7 @@ git checkout ch10        # cortado as chapter 10 leaves it: booting the real jav
 | `code/ch18-codegen/` | 18 | an optimizing JIT: code quality |
 | `code/ch19-testing/` | 19 | testing a JVM: differential testing against HotSpot, fuzzing, jtreg |
 | `code/ch20-spring/` | 20 | Spring Boot on cortado: a REST app, fat jar, measured against HotSpot |
+| `code/ch21-design/` | 21 | what it cost and what it is good for |
 | `code/tools/` | | the script that checks the book's code listings against this code |
 
 Each chapter folder has a README with its commands and expected output; `code/README.md` has the full guide.
