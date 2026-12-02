@@ -107,7 +107,7 @@ e2-micro, `jvm1` and `jvm2` e2-standard-2, `jvm-c4` the C4). `results/verify/` h
 | 16 | A template JIT | `ch16` | `ch16-template-jit/` | methods compiled to x86-64; 104 programs the same interpreted and compiled | e2-standard-2; spot c4-standard-4 for counters |
 | 17 | An optimizing JIT: IR, inlining, deoptimization | `ch17` | `ch17-opt-jit/` | an SSA graph, inlining, deoptimization and OSR; 117 programs the same | e2-standard-2 (a C4 for one stress run) |
 | 18 | An optimizing JIT: code quality | `ch18` | `ch18-codegen/` | linear-scan registers, check elimination, intrinsics; the full table against C2 | e2-standard-2; spot c4-standard-4 for counters |
-| 19 | Testing a JVM | `ch19` | `ch19-testing/` | a coverage-guided fuzzer, generated programs in seven modes, both verifiers, a jtreg slice; 13 bugs fixed | e2-standard-2 |
+| 19 | Testing a JVM | `ch19` | `ch19-testing/` | a coverage-guided fuzzer, generated programs in seven modes, both verifiers, a jtreg slice; 14 bugs fixed | e2-standard-2 |
 | 20 | Spring Boot on cortado | `ch20` | `ch20-spring/` | a Spring Boot app with embedded Tomcat answers `curl`, exploded and as a fat jar with `-jar`; with `-Xjit:opt` it serves 107% of HotSpot's interpreter | e2-standard-2 |
 | 21 | What it cost and what it is good for | `ch21` | `ch21-design/` | cortado counted at every tag (49,568 lines, 190 `unsafe` blocks at ch20) and one table against HotSpot; nothing built | none (git and Python 3 on your machine) |
 
