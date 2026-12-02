@@ -1,0 +1,118 @@
+# cortado counted at ch18 (commit be56a4a), by code/ch21-design/count.py
+                                       lines      code   comment      test  unsafe{}        fn      impl    SAFETY no-SAFETY   #[test]
+crate vm                              25,332    20,665     3,471     1,255       126         8         6       120         0        67
+crate jit                              8,602     7,201       984     1,169         9         1         1        10         0        33
+crate classfile                        2,820     2,406       236       371         0         0         0         0         0        23
+crate cjavap                           1,949     1,813        69        21         0         0         0         0         0         2
+crate jimage                             677       550        89       213         0         0         0         0         0         5
+crate cortado                            262       221        33         0         0         0         0         0         0         0
+crate cjimage                            103        89         9         0         0         0         0         0         0         0
+all crates                            39,745    32,945     4,891     3,029       135         9         7       130         0       130
+of which vm/src/natives/               2,520     2,176       271         0         0         0         0         0         0         0
+
+== modules with unsafe code (#![allow(unsafe_code)])
+                                       lines      code   comment      test  unsafe{}        fn      impl    SAFETY no-SAFETY   #[test]
+vm/src/jni.rs                          2,304     1,889       277        41        88         4         3        79         0         4
+vm/src/heap.rs                         1,224       853       266       134        15         3         2        17         0        11
+vm/src/jit_rt.rs                         258       154        83         0        15         1         0        15         0         0
+jit/src/cache.rs                         242       142        82        50         9         1         1        10         0         3
+vm/src/signals.rs                        131        87        35         0         7         0         0         7         0         0
+vm/src/safepoint.rs                      268       174        78         0         1         0         1         2         0         0
+
+== every module, largest first
+                                       lines      code   comment      test  unsafe{}        fn      impl    SAFETY no-SAFETY   #[test]
+vm/src/jni.rs                          2,304     1,889       277        41        88         4         3        79         0         4
+vm/src/verify.rs                       1,933     1,775       109         0         0         0         0         0         0         0
+vm/src/interp.rs                       1,816     1,565       204         0         0         0         0         0         0         0
+jit/src/emit.rs                        1,614     1,430       120         0         0         0         0         0         0         0
+vm/src/jit.rs                          1,550     1,230       259         0         0         0         0         0         0         0
+vm/src/gc.rs                           1,536     1,199       264        13         0         0         0         0         0         1
+jit/src/build.rs                       1,382     1,255        88         0         0         0         0         0         0         0
+vm/src/heap.rs                         1,224       853       266       134        15         3         2        17         0        11
+vm/src/invoke.rs                       1,217     1,060       110         0         0         0         0         0         0         0
+vm/src/opt.rs                          1,203       988       163         0         0         0         0         0         0         0
+vm/src/class.rs                        1,089       794       223         0         0         0         0         0         0         0
+jit/src/compile.rs                       964       796       116         0         0         0         0         0         0         0
+jit/src/ir.rs                            810       684        84         0         0         0         0         0         0         0
+vm/src/tests.rs                          784       661        70       731         0         0         0         0         0        29
+cjavap/src/attrs.rs                      727       694        14         0         0         0         0         0         0         0
+jit/src/asm.rs                           701       487       125         0         0         0         0         0         0         0
+vm/src/runtime.rs                        677       491       154         0         0         0         0         0         0         0
+vm/src/link.rs                           664       555        87         0         0         0         0         0         0         0
+vm/src/natives/lang.rs                   660       590        57         0         0         0         0         0         0         0
+vm/src/npe.rs                            653       590        44         0         0         0         0         0         0         0
+cjavap/src/print.rs                      582       546        18         0         0         0         0         0         0         0
+vm/src/loader.rs                         564       455        87         0         0         0         0         0         0         0
+classfile/src/bytecode.rs                523       471        32        49         0         0         0         0         0         3
+vm/src/exception.rs                      485       378        88         0         0         0         0         0         0         0
+jit/src/asm_tests.rs                     447       415        24       439         0         0         0         0         0         4
+jit/src/tests.rs                         439       379        35       414         0         0         0         0         0        16
+vm/src/monitor.rs                        432       330        74        23         0         0         0         0         0         2
+vm/src/vtype.rs                          430       351        48         0         0         0         0         0         0         0
+vm/src/thread.rs                         417       318        69        17         0         0         0         0         0         1
+classfile/src/constant.rs                410       357        33         0         0         0         0         0         0         0
+vm/src/module.rs                         409       332        55         0         0         0         0         0         0         0
+vm/src/boot.rs                           401       323        62         0         0         0         0         0         0         0
+jimage/src/lib.rs                        379       296        60         0         0         0         0         0         0         0
+jit/src/lsra.rs                          378       331        40         0         0         0         0         0         0         0
+vm/src/natives/unsafe_.rs                372       327        33         0         0         0         0         0         0         0
+jit/src/passes.rs                        363       312        38         0         0         0         0         0         0         0
+classfile/src/attribute.rs               346       305        22         0         0         0         0         0         0         0
+cjavap/src/signature.rs                  308       286        11         0         0         0         0         0         0         0
+vm/src/reflect.rs                        308       261        34         0         0         0         0         0         0         0
+vm/src/natives/io.rs                     291       255        27         0         0         0         0         0         0         0
+jit/src/opt_tests.rs                     284       250        16       266         0         0         0         0         0        10
+classfile/src/annotation.rs              270       235        18         0         0         0         0         0         0         0
+vm/src/safepoint.rs                      268       174        78         0         1         0         1         2         0         0
+cortado/src/main.rs                      262       221        33         0         0         0         0         0         0         0
+vm/src/jit_rt.rs                         258       154        83         0        15         1         0        15         0         0
+vm/src/jni_table.rs                      253       247         4         0         0         0         0         0         0         0
+jit/src/cache.rs                         242       142        82        50         9         1         1        10         0         3
+classfile/src/tests.rs                   236       202        14       216         0         0         0         0         0        12
+classfile/src/jfmt.rs                    232       197        21        39         0         0         0         0         0         3
+vm/src/arith.rs                          232       184        20        74         0         0         0         0         0         7
+vm/src/object.rs                         228       169        43        28         0         0         0         0         0         2
+vm/src/init.rs                           222       173        42         0         0         0         0         0         0         0
+jimage/src/tests.rs                      221       201        12       213         0         0         0         0         0         5
+jit/src/opt.rs                           219       135        72         0         0         0         0         0         0         0
+jit/src/op.rs                            206       203         2         0         0         0         0         0         0         0
+vm/src/op.rs                             206       203         2         0         0         0         0         0         0         0
+classfile/src/descriptor.rs              203       173        14        41         0         0         0         0         0         2
+jit/src/flow.rs                          201       177        18         0         0         0         0         0         0         0
+vm/src/natives/props.rs                  185       161        16         0         0         0         0         0         0         0
+vm/src/natives/thread.rs                 183       154        27         0         0         0         0         0         0         0
+classfile/src/class.rs                   181       153        17         0         0         0         0         0         0         0
+vm/src/tests/jit.rs                      179       145        22       167         0         0         0         0         0         8
+vm/src/natives/misc.rs                   176       152        20         0         0         0         0         0         0         0
+vm/src/natives/loader.rs                 168       142        22         0         0         0         0         0         0         0
+cjavap/src/main.rs                       163       138        17         8         0         0         0         0         0         1
+jit/src/lib.rs                           160        78        72         0         0         0         0         0         0         0
+vm/src/natives/reflect.rs                159       139        16         0         0         0         0         0         0         0
+jit/src/alloc.rs                         152       109        36         0         0         0         0         0         0         0
+vm/src/call.rs                           146       120        20         0         0         0         0         0         0         0
+vm/src/natives/invoke.rs                 136       113        19         0         0         0         0         0         0         0
+vm/src/mirror.rs                         135       102        23         0         0         0         0         0         0         0
+vm/src/signals.rs                        131        87        35         0         7         0         0         7         0         0
+vm/src/sync.rs                           124        93        15        10         0         0         0         0         0         1
+classfile/src/stackmap.rs                112        93        12         0         0         0         0         0         0         0
+classfile/src/reader.rs                  107        79        13         0         0         0         0         0         0         0
+cjimage/src/main.rs                      103        89         9         0         0         0         0         0         0         0
+vm/src/abort.rs                          100        71        20         0         0         0         0         0         0         0
+vm/src/string.rs                          98        71        19         0         0         0         0         0         0         0
+vm/src/natives/mod.rs                     92        60        22         0         0         0         0         0         0         0
+cjavap/src/sha256.rs                      90        85         2        13         0         0         0         0         0         1
+classfile/src/mutf8.rs                    87        62        18        26         0         0         0         0         0         3
+cjavap/src/out.rs                         79        64         7         0         0         0         0         0         0         0
+jimage/src/error.rs                       77        53        17         0         0         0         0         0         0         0
+vm/src/memory.rs                          75        53        14        17         0         0         0         0         0         1
+classfile/src/error.rs                    72        51        14         0         0         0         0         0         0         0
+vm/src/natives/module.rs                  65        56         7         0         0         0         0         0         0         0
+vm/src/lib.rs                             61        45        13         0         0         0         0         0         0         0
+classfile/src/lib.rs                      41        28         8         0         0         0         0         0         0         0
+jit/src/rt.rs                             40        18        16         0         0         0         0         0         0         0
+vm/src/natives/throwable.rs               33        27         5         0         0         0         0         0         0         0
+
+unit tests: 130 #[test] functions, 0 #[ignore]
+unsafe blocks in test code: 1
+Java programs in the chapter folders: 235
+scripts (.sh, .py) in the chapter folders: 183
