@@ -1,0 +1,15 @@
+# VM jvmv-std1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 00:59 UTC
+== ./trim.sh (tag ch20, in ~/code/ch20-spring, nohup, log ~/v20/trim.log)
+rss after the first answer: 283876 KB
+rss after malloc_trim(0):   283320 KB
+== malloc_stats(), totals
+Total (incl. mmap):
+system bytes     =  500428800
+in use bytes     =  499186032
+max mmap regions =         10
+== the main arena (Arena 0)
+Arena 0:
+system bytes     =  214294528
+in use bytes     =  214183248
+Arena 1:
+arenas: 16

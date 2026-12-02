@@ -1,0 +1,11 @@
+# VM jvmv-std1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:28 UTC
+defined by: a, b
+one name, two classes: true
+hello from loader a, made 2
+hello from loader b, made 1
+a lambda in it: 6
+classes a defined: 2, b: 2
+forName through a: true
+a's Helper is not b's: true
+missing: java.lang.NoClassDefFoundError: plugin/Missing
+Loaders came from: /out/tests/

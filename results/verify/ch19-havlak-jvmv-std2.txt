@@ -1,0 +1,5 @@
+# VM jvmv-std2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:31 UTC
+== ../ch16-template-jit/awfy-setup.sh, then ./havlak.sh ~/hv19 2 240 -Xjit:opt -Xtrace:gc -Xmx24m (tag ch19, nohup)
+are-we-fast-yet commit 23a67e7 2026-11-29
+run 1: exit 0, 15 iterations in 87s, fulls 315
+run 2: exit 0, 15 iterations in 87s, fulls 315

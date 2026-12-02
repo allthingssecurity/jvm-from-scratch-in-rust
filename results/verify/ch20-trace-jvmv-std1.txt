@@ -1,0 +1,31 @@
+# VM jvmv-std1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 00:59 UTC
+== ./check-trace.sh -Xmx256m (tag ch20, in ~/code/ch20-spring, nohup, log ~/v20/trace.log)
+first answer after 15229 ms
+rss after first answer: 283544 KB
+spring: Started HelloApp in 13.875 seconds (process running for 15.981)
+Requests/sec:    343.78
+exited with status 143, 121 ms after SIGTERM
+== stderr lines by kind
+     49 [gc]
+     48 [safepoint]
+== safepoints not reached: 0
+== time to reach a safepoint (ns): count, median, slowest three
+48 safepoints, median 1119, over 10 ms: 4
+39076279
+45700246
+162657235
+== other threads stopped, most common counts
+     19 4 other thread(s) stopped
+     17 20 other thread(s) stopped
+      5 7 other thread(s) stopped
+      4 5 other thread(s) stopped
+      2 21 other thread(s) stopped
+== gc lines (first 3, last 5)
+[gc] heap: eden 2176K, survivors 2 x 256K, old 5504K of 259456K
+[gc] GC(0) Pause Young (Allocation Failure) 4M->3M(7M) 14.213ms
+[gc] GC(1) Pause Young (Allocation Failure) 5M->3M(7M) 9.076ms
+[gc] GC(43) Pause Young (Allocation Failure) 16M->14M(18M) 8.462ms
+[gc] GC(44) Pause Young (Allocation Failure) 16M->14M(18M) 8.634ms
+[gc] GC(45) Pause Young (Allocation Failure) 16M->14M(18M) 8.928ms
+[gc] GC(46) Pause Young (Allocation Failure) 16M->14M(18M) 9.849ms
+[gc] GC(47) Pause Young (Allocation Failure) 16M->14M(18M) 13.191ms

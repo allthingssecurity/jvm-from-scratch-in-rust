@@ -1,0 +1,130 @@
+# VM jvmv-std2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:40 UTC
+== ./earlier.sh (tag ch20, after setup/build/build-cortado/compile on this fresh VM, nohup, log ~/v20/earlier.log)
+== chapter 15's programs, HotSpot and cortado
+same      Hello: 1 lines, exit status 0
+same      Counter: 2 lines, exit status 0
+same      WaitNotify: 2 lines, exit status 0
+same      InitRace: 1 lines, exit status 0
+same      SleepGc: 1 lines, exit status 0
+same      Clean: 1 lines, exit status 0
+same      Pools: 11 lines, exit status 0
+same      StreamIter: 1 lines, exit status 0
+DIFFERENT SystemThreads: exit status 0 (HotSpot) and 0 (cortado)
+4d3
+< Notification Thread (daemon)
+same: 8, different: 1
+== chapter 15's signals
+== kill -HUP, java
+exit status 0
+waiting
+SIGHUP handled in "SIGHUP handler"
+signal arrived: true
+shutdown hook ran
+== kill -HUP, ../cortado/target/release/cortado
+exit status 0
+waiting
+SIGHUP handled in "SIGHUP handler"
+signal arrived: true
+shutdown hook ran
+== kill -HUP, java, HUP ignored
+exit status 0
+waiting
+signal arrived: false
+shutdown hook ran
+== kill -HUP, ../cortado/target/release/cortado, HUP ignored
+exit status 0
+waiting
+signal arrived: false
+shutdown hook ran
+== kill -TERM, java
+exit status 143
+waiting
+shutdown hook ran
+== kill -TERM, ../cortado/target/release/cortado
+exit status 143
+waiting
+shutdown hook ran
+== chapter 18's difftest, the template JIT and the optimizing JIT
+JIT -Xjit:threshold=0,sync : same 119, different 0
+JIT -Xjit:opt,threshold=0,sync : same 119, different 0
+JIT -Xjit:opt,threshold=0,sync,nopasses : same 119, different 0
+JIT -Xjit:opt,threshold=0,sync,noregs : same 119, different 0
+JIT -Xjit:opt : same 119, different 0
+== chapter 19's regression programs
+same      MissingClass -Xint
+same      MissingClass -Xjit:threshold=0,sync
+same      MissingClass -Xjit:threshold=1,sync
+same      MissingClass -Xjit:opt,threshold=0,sync
+same      MissingClass -Xjit:opt=1,threshold=1,sync
+same      Pinned -Xint
+same      Pinned -Xjit:threshold=0,sync
+same      Pinned -Xjit:threshold=1,sync
+same      Pinned -Xjit:opt,threshold=0,sync
+same      Pinned -Xjit:opt=1,threshold=1,sync
+same      RandomSeed -Xint
+same      RandomSeed -Xjit:threshold=0,sync
+same      RandomSeed -Xjit:threshold=1,sync
+same      RandomSeed -Xjit:opt,threshold=0,sync
+same      RandomSeed -Xjit:opt=1,threshold=1,sync
+regression runs: 15 the same, 0 different
+== this chapter's programs, HotSpot and cortado -Xint
+same      Hello: 1 lines, exit status 0
+same      ZipRead: 3 lines, exit status 0
+same      Files: 7 lines, exit status 0
+same      EchoServer: 9 lines, exit status 0
+same      SelectEcho: 7 lines, exit status 0
+same      HttpGet: 8 lines, exit status 0
+same      SystemInfo: 7 lines, exit status 0
+same      Walk: 6 lines, exit status 0
+same      StreamIter: 1 lines, exit status 0
+same      ArrayReflect: 12 lines, exit status 0
+same      Nested: 5 lines, exit status 0
+same      Params: 3 lines, exit status 0
+same      Loaders: 10 lines, exit status 0
+same: 13, different: 0
+== the same, cortado with every method compiled
+same      Hello: 1 lines, exit status 0
+same      ZipRead: 3 lines, exit status 0
+same      Files: 7 lines, exit status 0
+same      EchoServer: 9 lines, exit status 0
+same      SelectEcho: 7 lines, exit status 0
+same      HttpGet: 8 lines, exit status 0
+same      SystemInfo: 7 lines, exit status 0
+same      Walk: 6 lines, exit status 0
+same      StreamIter: 1 lines, exit status 0
+same      ArrayReflect: 12 lines, exit status 0
+same      Nested: 5 lines, exit status 0
+same      Params: 3 lines, exit status 0
+same      Loaders: 10 lines, exit status 0
+same: 13, different: 0
+== the same, every method optimized
+same      Hello: 1 lines, exit status 0
+same      ZipRead: 3 lines, exit status 0
+same      Files: 7 lines, exit status 0
+same      EchoServer: 9 lines, exit status 0
+same      SelectEcho: 7 lines, exit status 0
+same      HttpGet: 8 lines, exit status 0
+same      SystemInfo: 7 lines, exit status 0
+same      Walk: 6 lines, exit status 0
+same      StreamIter: 1 lines, exit status 0
+same      ArrayReflect: 12 lines, exit status 0
+same      Nested: 5 lines, exit status 0
+same      Params: 3 lines, exit status 0
+same      Loaders: 10 lines, exit status 0
+same: 13, different: 0
+== build-cortado.sh
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 70 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.39s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

@@ -1,0 +1,25 @@
+# VM jvmv-std2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:01 UTC
+== ./build.sh (tag ch19, all of code/ pushed, in ~/code/ch19-testing, nohup, log ~/v19/build.log)
+   Compiling classfile v0.1.0 (/home/user/code/cortado/classfile)
+   Compiling jimage v0.1.0 (/home/user/code/cortado/jimage)
+   Compiling cjimage v0.1.0 (/home/user/code/cortado/cjimage)
+   Compiling jit v0.1.0 (/home/user/code/cortado/jit)
+   Compiling vm v0.1.0 (/home/user/code/cortado/vm)
+   Compiling cjavap v0.1.0 (/home/user/code/cortado/cjavap)
+   Compiling cfuzz v0.1.0 (/home/user/code/cortado/cfuzz)
+   Compiling cortado v0.1.0 (/home/user/code/cortado/cortado)
+    Finished `release` profile [optimized] target(s) in 1m 17s
+      8 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+      1 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+      1 test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+      1 test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+      1 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+      1 test result: ok. 70 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+   Compiling classfile v0.1.0 (/home/user/code/cortado/classfile)
+   Compiling jimage v0.1.0 (/home/user/code/cortado/jimage)
+   Compiling jit v0.1.0 (/home/user/code/cortado/jit)
+   Compiling vm v0.1.0 (/home/user/code/cortado/vm)
+   Compiling cfuzz v0.1.0 (/home/user/code/cortado/cfuzz)
+    Finished `release` profile [optimized] target(s) in 1m 15s
+-rwxrwxr-x 2 user user 4575112 Dec  2 00:54 target/cov/x86_64-unknown-linux-gnu/release/cfuzz
+-rwxrwxr-x 2 user user 3177776 Dec  2 00:51 target/release/cfuzz

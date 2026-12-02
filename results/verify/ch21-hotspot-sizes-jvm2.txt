@@ -1,0 +1,43 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 00:38 UTC
+checkout: jdk-21+35 jdk-21-ga 890adb64
+== HotSpot, src/hotspot/share
+   903440 lines  2773 files  all of share
+    18205 lines    42 files  interpreter
+    40913 lines    46 files  c1 (C1)
+   158968 lines   140 files  opto (C2)
+     4590 lines     2 files  C2 escape analysis: opto/escape.*
+    25252 lines     8 files  C2 loop optimizations: opto/loop*, superword.*
+     6584 lines     5 files  C2 bytecode parser: opto/parse*
+     5874 lines     5 files  profiles: oops/methodData.*, ci/ciMethodData.*
+    22074 lines    75 files  ci (compiler interface)
+    24541 lines    51 files  code (code cache, nmethods, deopt info)
+    16173 lines    38 files  compiler (policy, oop maps)
+    15444 lines    25 files  jvmci
+     5462 lines    29 files  gc/serial
+    17319 lines    61 files  gc/parallel
+    53905 lines   256 files  gc/g1
+    32342 lines   153 files  gc/shenandoah
+    39900 lines   237 files  gc/z
+    26007 lines   198 files  gc/x
+     1294 lines    15 files  gc/epsilon
+    37592 lines   226 files  gc/shared
+    16035 lines    46 files  cds
+    41890 lines   263 files  jfr
+    31034 lines    45 files  jvmti: prims/jvmti*.cpp, .hpp
+    53360 lines    90 files  prims (JNI, JVM_ entry points, jvmti, Unsafe)
+     7081 lines    22 files  Loom in the VM: runtime/continuation*, stackChunk*
+    11562 lines     8 files  class file parser and verifier
+    79207 lines   214 files  runtime
+    12995 lines    44 files  os/linux
+     7170 lines    30 files  os/posix
+== java.base, Java
+     2154 lines     3 files  Loom in Java: VirtualThread, Continuation, ThreadBuilders
+     3833 lines     1 files  ForkJoinPool (the virtual thread scheduler)
+== files per port (git ls-tree: names only, the sparse checkout
+   has no contents for these)
+  163 files  src/hotspot/cpu/x86
+  131 files  src/hotspot/cpu/aarch64
+   18 files  src/hotspot/os_cpu/linux_x86
+   20 files  src/hotspot/os_cpu/linux_aarch64
+   15 files  src/hotspot/os_cpu/bsd_aarch64
+   23 files  src/hotspot/os/bsd

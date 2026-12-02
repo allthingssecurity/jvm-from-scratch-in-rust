@@ -1,0 +1,5 @@
+# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 00:58 UTC
+== ./havlak.sh ~/hv19v 3 240 -Xjit:opt -Xtrace:gc -Xmx24m (tag ch19, nohup, log ~/v19/havlak.log)
+run 1: exit 0, 15 iterations in 94s, fulls 241
+run 2: exit 0, 15 iterations in 88s, fulls 315
+run 3: exit 0, 15 iterations in 88s, fulls 315

@@ -1,0 +1,42 @@
+# VM jvmv-std2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:01 UTC
+== ./run.sh (tag ch19, all of code/ pushed, in ~/code/ch19-testing, nohup, log ~/v19/run.log)
+== the seeds
+seed class files: 936
+== the regression programs, in five modes
+regression runs: 15 the same, 0 different
+== fuzzing classfile for 60 seconds
+target Classfile: 205498 execs in 59 s, 3477 execs/s, 0 worker restarts, 0 fresh workers for memory
+corpus 9099, coverage 3049 of 64153 edges, 10 kinds of verdict
+unique crashes: 0
+== fuzzing jimage for 60 seconds
+target Jimage: 40457 execs in 59 s, 682 execs/s, 0 worker restarts, 0 fresh workers for memory
+corpus 189, coverage 364 of 64153 edges, 7 kinds of verdict
+unique crashes: 0
+== fuzzing verify for 60 seconds
+target Verify: 80326 execs in 60 s, 1349 execs/s, 0 worker restarts, 3 fresh workers for memory
+corpus 2774, coverage 4837 of 64153 edges, 1036 kinds of verdict
+unique crashes: 0
+== fuzzing jit for 60 seconds
+target Jit: 81717 execs in 59 s, 1376 execs/s, 0 worker restarts, 3 fresh workers for memory
+corpus 2836, coverage 8291 of 64153 edges, 1014 kinds of verdict
+unique crashes: 0
+== the verifier, cortado's against HotSpot's: 200 mutants
+class files: 200
+  same verdict, same message                   179
+  both accept                                   18
+  same error, other message                      3
+different verdicts (cortado / HotSpot):
+-- same error, other message 00132
+   cortado: java.lang.VerifyError: Expecting a stackmap frame at branch target 1376258 | Location: | P900004$Num.equals(Ljava/lang/Object;)Z @2: goto_w | Reason: | Expected stackmap frame at this location.
+   HotSpot: java.lang.VerifyError: Illegal target of jump or branch (bci 2 + offset 1376256) | Location: | P900004$Num.equals(Ljava/lang/Object;)Z @0: aload_0 | Reason: | Invalid stackmap specification.
+== 20 generated programs on HotSpot and on cortado in seven modes
+generated 20, javac refused 0
+programs run: 20 in 86 s
+int: run 20, same 20, different 0
+jit0: run 20, same 20, different 0
+jit1: run 20, same 20, different 0
+jit: run 20, same 20, different 0
+opt0: run 20, same 20, different 0
+opt1: run 20, same 20, different 0
+opt: run 20, same 20, different 0
+timeouts: 0

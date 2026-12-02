@@ -1,0 +1,12 @@
+# VM jvmv-std1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 00:59 UTC
+== ./rss.sh cortado -Xmx256m (tag ch20, in ~/code/ch20-spring, nohup, log ~/v20/rss.log)
+command: cortado -Xmx256m
+threads: 20, rss: 284316 KB
+ resident KB    mapped KB  maps  what
+     196,560      209,108     1  malloc (brk heap)
+      65,360    1,027,988    95  other anonymous (malloc arenas, mmap)
+      15,976      266,764     1  Java heap (one mapping)
+       2,156        2,412     4  file cortado
+       1,684        2,072     5  file libc.so.6
+       1,664      137,816     1  file modules
+     284,316                141  in all (20 threads)

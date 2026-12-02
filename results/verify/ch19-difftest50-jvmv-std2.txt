@@ -1,0 +1,19 @@
+# VM jvmv-std2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:09 UTC
+== ./difftest.sh 50000 50 ~/dt19 25, then ./prefix.sh ~/dt19 (tag ch19, the first 50 of the chapter s 500 programs; nohup, logs ~/v19/difftest.log, ~/v19/prefix.log)
+generated 50, javac refused 0
+programs run: 50 in 488 s
+int: run 50, same 50, different 0
+jit0: run 50, same 50, different 0
+jit0stress: run 2, same 1, different 1
+jit1: run 50, same 50, different 0
+jit: run 50, same 50, different 0
+opt0: run 50, same 50, different 0
+opt0stress: run 2, same 2, different 0
+opt1: run 50, same 50, different 0
+opt: run 50, same 50, different 0
+stress: run 2, same 1, different 1
+timeouts: 1
+P50025 int=same jit0=same jit1=same jit=same opt0=same opt1=same opt=same stress=DIFF jit0stress=DIFF opt0stress=same TIMEOUT
+== prefix.sh
+P50025 jit0stress: 32 of 33 lines in 120 s, the same as HotSpot's: yes
+P50025 stress: 32 of 33 lines in 120 s, the same as HotSpot's: yes

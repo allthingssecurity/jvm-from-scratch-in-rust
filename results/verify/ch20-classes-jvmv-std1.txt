@@ -1,0 +1,10 @@
+# VM jvmv-std1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:00 UTC
+== ./classes.sh cortado -Xmx256m (tag ch20, in ~/code/ch20-spring, nohup, log ~/v20/classes.log)
+cortado -Xmx256m -cp ... demo.HelloApp
+classes loaded by the first answer: 6849
+  from lib/modules (jrt:/):       2081
+  from the CDS archive:           0
+  from jars (file: .jar):         3473
+  from nested jars (jar:nested:): 0
+  from BOOT-INF/classes:          1
+  lambdas, proxies, CGLIB, other: 1294

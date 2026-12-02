@@ -1,0 +1,13 @@
+# VM jvmv-std1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 00:59 UTC
+== ./metadata.sh (tag ch20, in ~/code/ch20-spring, nohup, log ~/v20/metadata.log)
+./metadata.sh: 12: cannot create out/classes/list: Directory nonexistent
+grep: out/classes/cortado.log.first: No such file or directory
+./metadata.sh: 13: cannot open out/classes/list: No such file
+classes named: 
+Hello, max RSS: 35316 KB
+== -Xload, -Xverify:remote
+Command exited with non-zero status 1
+max RSS 11568 KB
+== -Xload, -Xverify:none
+Command exited with non-zero status 1
+max RSS 11724 KB

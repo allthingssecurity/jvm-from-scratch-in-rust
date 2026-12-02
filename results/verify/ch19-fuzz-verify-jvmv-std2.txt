@@ -1,0 +1,7 @@
+# VM jvmv-std2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:21 UTC
+== ./fuzz.sh verify 600 ~/f19-verify ~/seeds/cls (tag ch19, nohup, log ~/v19/fuzzverify.log)
+target Verify: 928841 execs in 599 s, 1550 execs/s, 0 worker restarts, 45 fresh workers for memory
+corpus 9747, coverage 5115 of 64153 edges, 6872 kinds of verdict
+unique crashes: 0
+== awfy-setup.sh
+are-we-fast-yet commit 23a67e7 2026-11-29

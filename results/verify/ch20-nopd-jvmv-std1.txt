@@ -1,0 +1,9 @@
+# VM jvmv-std1, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:26 UTC
+== /home/user/variants/nopd/target/release/cortado -Xjit -Xmx256m -jar app/target/hello.jar
+exit status 1
+Exception in thread "main" java.lang.IllegalStateException: Unable to determine code source archive
+	at org.springframework.boot.loader.launch.Archive.create(Archive.java:112)
+	at org.springframework.boot.loader.launch.Archive.create(Archive.java:105)
+	at org.springframework.boot.loader.launch.ExecutableArchiveLauncher.<init>(ExecutableArchiveLauncher.java:43)
+	at org.springframework.boot.loader.launch.JarLauncher.<init>(JarLauncher.java:32)
+	at org.springframework.boot.loader.launch.JarLauncher.main(JarLauncher.java:40)

@@ -1,0 +1,38 @@
+# Mac (macOS 27.2.1, Python 3.15.2, git version 2.54.0 (Apple Git-157)), tag ch21 worktree, 2026-12-02 00:38 UTC
+$ python3 summary.py
+# cortado against HotSpot, from the chapters' results files, by code/ch21-design/summary.py (nothing measured here); working tree at HEAD 26bf1a5
+                                                                cortado                HotSpot   ratio   source
+== startup: Hello, whole process (hyperfine)
+cortado (ch12) / -Xint -Xshare:off                       114.2 ± 2.3 ms          80.8 ± 2.1 ms    1.41   results/raw/ch12-time-std2.txt
+cortado (ch12) / -Xint with CDS                          114.2 ± 2.3 ms          41.0 ± 0.6 ms    2.79   results/raw/ch12-time-std2.txt
+== startup: Empty, whole process, each tier (hyperfine)
+cortado -Xint / java -Xint                               141.4 ± 0.6 ms          41.0 ± 0.6 ms    3.45   results/raw/ch18-bench-std2.txt
+cortado -Xjit / java -XX:TieredStopAtLevel=1             127.9 ± 2.2 ms          44.4 ± 0.3 ms    2.88   results/raw/ch18-bench-std2.txt
+cortado -Xjit:opt / java -XX:-TieredCompilation          128.1 ± 1.2 ms          47.3 ± 1.1 ms    2.71   results/raw/ch18-bench-std2.txt
+== footprint: Hello, max RSS
+cortado (ch20) / -Xint -Xshare:off                            35,376 KB              29,936 KB    1.18   results/raw/ch20-metadata-std2.txt; results/raw/ch10-time-std2.txt
+cortado (ch20) / -Xint with CDS                               35,376 KB              36,664 KB    0.96   results/raw/ch20-metadata-std2.txt; results/raw/ch10-time-std2.txt
+== peak: Are We Fast Yet, warm ms per iteration, 14 benchmarks
+cortado -Xint / java -Xint: geometric mean                                                         5.1   results/raw/ch18-awfy-std2.txt
+  smallest (Json), median, largest (NBody)                                                         3.6   
+                                                                                                   4.6   
+                                                                                                  23.3   
+cortado -Xjit / java C1: geometric mean                                                           22.0   results/raw/ch18-awfy-std2.txt
+  smallest (Sieve), median, largest (NBody)                                                        5.6   
+                                                                                                  20.1   
+                                                                                                 302.5   
+cortado opt / java C2: geometric mean                                                             10.6   results/raw/ch18-awfy-std2.txt
+  smallest (Mandelbrot), median, largest (Havlak)                                                   1.3   
+                                                                                                  12.3   
+                                                                                                  59.4   
+== Spring Boot, exploded class path, -Xmx256m, 5 runs each
+   first answer: median ms (range); RSS after the first answer: median MB (1,024 KB, rounded down); req/s: mean (range) of the 15 wrk runs, or of the five third runs for the optimizing JIT and HotSpot's default, after their second compilers have compiled
+cortado-int / hs-int: first answer               15,170 (15,028-15,336)    7,965 (7,852-8,328)    1.90   results/raw/ch20-measure-exploded-std2.txt
+cortado-int / hs-int: req/s (HotSpot over cortado)          347 (342-353)          835 (779-855)    2.41   results/raw/ch20-measure-exploded-std2.txt
+cortado-int / hs-int: RSS                                        276 MB                 132 MB    2.09   results/raw/ch20-measure-exploded-std2.txt
+cortado-jit / hs-c1: first answer                  9,436 (9,346-10,402)    3,957 (3,816-4,022)    2.38   results/raw/ch20-measure-exploded-std2.txt
+cortado-jit / hs-c1: req/s (HotSpot over cortado)          559 (460-597)    6,700 (6,366-6,876)   11.98   results/raw/ch20-measure-exploded-std2.txt
+cortado-jit / hs-c1: RSS                                         289 MB                 141 MB    2.05   results/raw/ch20-measure-exploded-std2.txt
+cortado-opt / hs-default: first answer              8,176 (8,091-8,223)    6,046 (5,930-6,258)    1.35   results/raw/ch20-measure-exploded-std2.txt
+cortado-opt / hs-default: req/s (HotSpot over cortado)          922 (902-944) 12,613 (10,780-14,267)   13.67   results/raw/ch20-measure-exploded-std2.txt
+cortado-opt / hs-default: RSS                                    284 MB                 161 MB    1.76   results/raw/ch20-measure-exploded-std2.txt
