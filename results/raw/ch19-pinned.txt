@@ -1,5 +1,48 @@
-# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 17:32 UTC
-# the chapter's final runs, integ snapshot (tag ch19), run with nohup by ~/h19/small19.sh pinned
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 00:14 UTC
+# java/regress/Pinned.java on chapter 18's cortado (tag ch18, pushed with push-tag.sh, before the fix) and chapter 19's (tag ch19); ~/h19/pin18.sh, run with nohup
+    Finished `release` profile [optimized] target(s) in 1m 08s
+== java -Xint -XX:+UseSerialGC -Xmx64m, run 1
+heap filled: true, list 60000, pin 1200000, sum 199990000
+exit status 0, 179 ms for the process
+== cortado of chapter 18 -Xint -Xtrace:gc, run 1
+heap filled: true, list 60000, pin 1200000, sum 199990000
+[gc] 10391 collections (12 young, 10379 full), 54124.730ms in all, longest 9.803ms; heap 498K of 8867K used, -Xmx 65536K; 328K promoted; 596 dirty cards scanned; references cleared: 1 soft, 29 weak, 0 phantom
+full collections: 10379
+exit status 0, 55203 ms for the process
+== cortado of chapter 19 -Xint -Xtrace:gc, run 1
+heap filled: true, list 60000, pin 1200000, sum 199990000
+[gc] 15 collections (12 young, 3 full), 40.369ms in all, longest 16.126ms; heap 4217K of 64877K used, -Xmx 65536K; 2203K promoted; 596 dirty cards scanned; references cleared: 1 soft, 0 weak, 0 phantom
+full collections: 3
+exit status 0, 316 ms for the process
+== java -Xint -XX:+UseSerialGC -Xmx64m, run 2
+heap filled: true, list 60000, pin 1200000, sum 199990000
+exit status 0, 174 ms for the process
+== cortado of chapter 18 -Xint -Xtrace:gc, run 2
+heap filled: true, list 60000, pin 1200000, sum 199990000
+[gc] 10391 collections (12 young, 10379 full), 54107.191ms in all, longest 9.871ms; heap 498K of 8867K used, -Xmx 65536K; 328K promoted; 599 dirty cards scanned; references cleared: 1 soft, 29 weak, 0 phantom
+full collections: 10379
+exit status 0, 55168 ms for the process
+== cortado of chapter 19 -Xint -Xtrace:gc, run 2
+heap filled: true, list 60000, pin 1200000, sum 199990000
+[gc] 15 collections (12 young, 3 full), 40.233ms in all, longest 15.814ms; heap 4217K of 64877K used, -Xmx 65536K; 2203K promoted; 597 dirty cards scanned; references cleared: 1 soft, 0 weak, 0 phantom
+full collections: 3
+exit status 0, 303 ms for the process
+== java -Xint -XX:+UseSerialGC -Xmx64m, run 3
+heap filled: true, list 60000, pin 1200000, sum 199990000
+exit status 0, 175 ms for the process
+== cortado of chapter 18 -Xint -Xtrace:gc, run 3
+heap filled: true, list 60000, pin 1200000, sum 199990000
+[gc] 10391 collections (12 young, 10379 full), 54539.690ms in all, longest 9.698ms; heap 498K of 8867K used, -Xmx 65536K; 328K promoted; 596 dirty cards scanned; references cleared: 1 soft, 29 weak, 0 phantom
+full collections: 10379
+exit status 0, 55592 ms for the process
+== cortado of chapter 19 -Xint -Xtrace:gc, run 3
+heap filled: true, list 60000, pin 1200000, sum 199990000
+[gc] 15 collections (12 young, 3 full), 40.734ms in all, longest 16.104ms; heap 4217K of 64877K used, -Xmx 65536K; 2203K promoted; 596 dirty cards scanned; references cleared: 1 soft, 0 weak, 0 phantom
+full collections: 3
+exit status 0, 308 ms for the process
+PINDONE
+
+== the same day's earlier record on jvm2: a variant that prints how many 1.2 MB arrays filled the heap (it depends on -Xmx and the JVM), chapter 19's cortado only
 == java -Xint -XX:+UseSerialGC -Xmx64m, run 1
 arrays 51, list 60000, pin 1200000, sum 199990000
 172 ms for the process
