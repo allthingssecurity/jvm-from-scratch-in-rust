@@ -1,0 +1,4 @@
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:09 UTC
+== cortado at branch p50150-fix (sha256 9156e800e2b47c06): P50150 with main cut to b0() and b1() (code/p50150-work/T1.java), -Xjit:opt,threshold=0,sync -Xgc:stress, 56 runs, 8 at a time; distinct outputs, then the b1 lines
+     56 d7eaa34c
+     56 b1 threw T1$MyEx: BB

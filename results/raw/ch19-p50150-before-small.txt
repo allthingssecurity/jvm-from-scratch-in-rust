@@ -1,0 +1,10 @@
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:01 UTC
+== cortado at tag ch19 (sha256 1fa6a8931c41d41e), NestedSafepoint under opt0stress
+NestedSafepoint, 56 runs, 8 at a time: 23 as HotSpot, 33 different
+     29 index out of bounds: the len is 131072 but the index is 4294967295
+     33 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+      4 thread '<unnamed>'  panicked at vm/src/gc.rs:1162:9:
+     29 thread 'main'  panicked at /usr/src/rustc-1.97.1/library/core/src/panicking.rs:225:5:
+     29 thread 'main'  panicked at vm/src/link.rs:610:38:
+     29 timeout: the monitored command dumped core
+      4 young collection: 483684 has class word 0xffffffff, not an object

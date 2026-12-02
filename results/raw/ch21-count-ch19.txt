@@ -1,6 +1,6 @@
-# cortado counted at ch19 (commit f7ee74e), by code/ch21-design/count.py
+# cortado counted at ch19 (commit f3bb600), by code/ch21-design/count.py
                                        lines      code   comment      test  unsafe{}        fn      impl    SAFETY no-SAFETY   #[test]
-crate vm                              25,801    21,017     3,572     1,320       126         8         6       120         0        70
+crate vm                              25,805    21,017     3,576     1,320       126         8         6       120         0        70
 crate jit                              8,602     7,201       984     1,169         9         1         1        10         0        33
 crate cfuzz                            3,723     3,381       229         0         1         1         0         1         0         0
 crate classfile                        2,909     2,471       256       401         0         0         0         0         0        25
@@ -8,7 +8,7 @@ crate cjavap                           1,949     1,813        69        21      
 crate jimage                             677       550        89       213         0         0         0         0         0         5
 crate cortado                            262       221        33         0         0         0         0         0         0         0
 crate cjimage                            103        89         9         0         0         0         0         0         0         0
-all crates                            44,026    36,743     5,241     3,124       136        10         7       131         0       135
+all crates                            44,030    36,743     5,245     3,124       136        10         7       131         0       135
 of which vm/src/natives/               2,540     2,191       276         0         0         0         0         0         0         0
 
 == modules with unsafe code (#![allow(unsafe_code)])
@@ -19,7 +19,7 @@ vm/src/jit_rt.rs                         258       154        83         0      
 jit/src/cache.rs                         242       142        82        50         9         1         1        10         0         3
 vm/src/signals.rs                        131        87        35         0         7         0         0         7         0         0
 cfuzz/src/coverage.rs                    109        73        26         0         1         1         0         1         0         0
-vm/src/safepoint.rs                      268       174        78         0         1         0         1         2         0         0
+vm/src/safepoint.rs                      272       174        82         0         1         0         1         2         0         0
 
 == every module, largest first
                                        lines      code   comment      test  unsafe{}        fn      impl    SAFETY no-SAFETY   #[test]
@@ -67,9 +67,9 @@ vm/src/reflect.rs                        308       261        34         0      
 cfuzz/src/mutate.rs                      294       266        22         0         0         0         0         0         0         0
 vm/src/natives/io.rs                     291       255        27         0         0         0         0         0         0         0
 jit/src/opt_tests.rs                     284       250        16       266         0         0         0         0         0        10
+vm/src/safepoint.rs                      272       174        82         0         1         0         1         2         0         0
 classfile/src/annotation.rs              270       235        18         0         0         0         0         0         0         0
 classfile/src/tests.rs                   268       225        21       246         0         0         0         0         0        14
-vm/src/safepoint.rs                      268       174        78         0         1         0         1         2         0         0
 cortado/src/main.rs                      262       221        33         0         0         0         0         0         0         0
 vm/src/jit_rt.rs                         258       154        83         0        15         1         0        15         0         0
 vm/src/jni_table.rs                      253       247         4         0         0         0         0         0         0         0
@@ -125,5 +125,5 @@ vm/src/natives/throwable.rs               33        27         5         0      
 
 unit tests: 135 #[test] functions, 0 #[ignore]
 unsafe blocks in test code: 1
-Java programs in the chapter folders: 241
-scripts (.sh, .py) in the chapter folders: 198
+Java programs in the chapter folders: 242
+scripts (.sh, .py) in the chapter folders: 199

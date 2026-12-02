@@ -1,0 +1,4 @@
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:54 UTC
+# tag ch19 (f3bb600) in ~/retag/ch19/code: cargo fmt --check, cargo clippy --release --all-targets
+fmt: clean
+      1     Finished `release` profile [optimized] target(s) in 19.03s

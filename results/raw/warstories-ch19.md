@@ -132,11 +132,35 @@ Repro: `java/regress/Pinned.java`. Chapter 18's cortado: 10,379 full collections
 3 full collections, 303 to 316 ms; HotSpot -Xint Serial 174 to 179 ms (`results/raw/ch19-pinned.txt`). After the
 fix, 15 of 15 Havlak runs under -Xjit:opt finished (`results/raw/ch19-havlak.txt`).
 
-## 10. P50150 under opt0stress: a NullPointerException HotSpot does not throw (open)
+## 10. P50150 under opt0stress: a NullPointerException HotSpot does not throw (solved)
 
 What happened: in the final difftest (jvm3, two programs at a time), P50150 under
 `-Xjit:opt,threshold=0,sync -Xgc:stress` printed `b1 threw java.lang.NullPointerException` (and `b6 threw` the same)
 where HotSpot and every other mode print the helper h0's lines and `b1 threw P50150$MyEx: BB`.
 Evidence: `results/raw/ch19-difftest.txt` (prefix.sh: 105 of 140 lines, not the same), `results/raw/ch19-p50150.txt`.
-Reruns: 3 alone, all right; 6 two at a time, one wrong (run 2b, the same diff, 3 NullPointerExceptions). Cause
-not found; not fixed in tag ch19.
+Reruns: 3 alone, all right; 6 two at a time, one wrong (run 2b, the same diff, 3 NullPointerExceptions).
+
+Narrowing: the first guess, an oop map of the optimizing JIT missing a register, was wrong. With register
+allocation off, then inlining, then OSR, then the other passes one at a time, P50150 (8 copies at once) still
+failed in 70 to 88% of runs (those runs' logs were not kept). Alone it nearly always passed: it needs a second
+thread, and the only others are the JDK's (Reference Handler, Finalizer, Common-Cleaner).
+
+Instrumented build (nesting printed when a thread is stopped for a collection): every failing run (15 of 24 for
+P50150 cut to b0 and b1, 10 of 16 for NestedSafepoint) took one path once at nesting 2, no passing run did.
+Cause: Vm::stop_the_world (vm/src/safepoint.rs), when another thread had already asked for a safepoint, called
+block_safely, which publishes the thread as safe whatever its nesting. opt_handshake (opt.rs, from init.rs) calls
+stop_the_world inside the Integer::sum bootstrap (nesting 2) when linking a class invalidated optimized code; a
+JDK thread's collection then ran while link_call_site (invoke.rs) held the appendix array as a raw Ref, linked()
+read the appendix from the array's old place (null), and Invokers$Holder.linkToTargetMethod called invokeBasic on
+null at bci 4. Fix: blocking() instead of block_safely(), so a nested thread counts as blocked-not-safe and the
+collection gives up (safepoint.rs's module comment). Found on branch p50150-fix (ecec21f), folded into tag ch19's
+snapshot fixes; chapter 20 had made the same change for its own reason (loadClass on a spare stack).
+
+Evidence (`results/raw/ch19-p50150-*.txt`): NestedSafepoint 56 runs 8 at a time, 33 wrong before (29 panics at
+link.rs:610, 4 "has class word 0xffffffff"), 0 after; P50150 cut to b0/b1 (T1.java, on the branch only) 43 of 56
+NPE before, 0 after; the original P50150, 0 of 8 right before, 8 of 8 after (4 at once on jvm3 and jvm4); cargo
+test, regress.sh 20/20 and difftest 50000-50049 in the opt modes unchanged; tags ch19, ch20, ch21 rebuilt and
+rerun (`ch19-p50150-tag-ch*.txt`): 56 of 56 each.
+
+Still open, found on the way: a panic on a cortado thread other than main hangs the process instead of exiting
+(p50150.sh uses timeout -s KILL).

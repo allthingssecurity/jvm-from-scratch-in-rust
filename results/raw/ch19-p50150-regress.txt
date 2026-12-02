@@ -1,0 +1,23 @@
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:10 UTC
+== regress.sh, cortado at branch p50150-fix (sha256 9156e800e2b47c06)
+same      MissingClass -Xint
+same      MissingClass -Xjit:threshold=0,sync
+same      MissingClass -Xjit:threshold=1,sync
+same      MissingClass -Xjit:opt,threshold=0,sync
+same      MissingClass -Xjit:opt=1,threshold=1,sync
+same      NestedSafepoint -Xint
+same      NestedSafepoint -Xjit:threshold=0,sync
+same      NestedSafepoint -Xjit:threshold=1,sync
+same      NestedSafepoint -Xjit:opt,threshold=0,sync
+same      NestedSafepoint -Xjit:opt=1,threshold=1,sync
+same      Pinned -Xint
+same      Pinned -Xjit:threshold=0,sync
+same      Pinned -Xjit:threshold=1,sync
+same      Pinned -Xjit:opt,threshold=0,sync
+same      Pinned -Xjit:opt=1,threshold=1,sync
+same      RandomSeed -Xint
+same      RandomSeed -Xjit:threshold=0,sync
+same      RandomSeed -Xjit:threshold=1,sync
+same      RandomSeed -Xjit:opt,threshold=0,sync
+same      RandomSeed -Xjit:opt=1,threshold=1,sync
+regression runs: 20 the same, 0 different

@@ -1,24 +1,24 @@
-# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 17:38 UTC
-# the chapter's final runs, integ snapshot (tag ch19), run with nohup by ~/h19/p2.sh: ./run.sh (after ./build.sh)
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:54 UTC
+# tag ch19 (f3bb600, with the P50150 fix) in ~/retag/ch19/code, run with nohup after build.sh, started 01:47 UTC: ./run.sh
 == the seeds
 seed class files: 936
 == the regression programs, in five modes
-regression runs: 15 the same, 0 different
+regression runs: 20 the same, 0 different
 == fuzzing classfile for 60 seconds
-target Classfile: 193914 execs in 59 s, 3280 execs/s, 0 worker restarts, 0 fresh workers for memory
-corpus 9094, coverage 3046 of 64153 edges, 10 kinds of verdict
+target Classfile: 208762 execs in 59 s, 3525 execs/s, 0 worker restarts, 0 fresh workers for memory
+corpus 9101, coverage 3049 of 64186 edges, 10 kinds of verdict
 unique crashes: 0
 == fuzzing jimage for 60 seconds
-target Jimage: 38729 execs in 59 s, 656 execs/s, 0 worker restarts, 0 fresh workers for memory
-corpus 189, coverage 364 of 64153 edges, 7 kinds of verdict
+target Jimage: 41161 execs in 59 s, 697 execs/s, 0 worker restarts, 0 fresh workers for memory
+corpus 189, coverage 364 of 64186 edges, 7 kinds of verdict
 unique crashes: 0
 == fuzzing verify for 60 seconds
-target Verify: 90976 execs in 59 s, 1537 execs/s, 0 worker restarts, 4 fresh workers for memory
-corpus 2824, coverage 4870 of 64153 edges, 1048 kinds of verdict
+target Verify: 99080 execs in 59 s, 1669 execs/s, 0 worker restarts, 4 fresh workers for memory
+corpus 2866, coverage 4859 of 64186 edges, 1080 kinds of verdict
 unique crashes: 0
 == fuzzing jit for 60 seconds
-target Jit: 69653 execs in 60 s, 1158 execs/s, 0 worker restarts, 3 fresh workers for memory
-corpus 2670, coverage 8296 of 64153 edges, 942 kinds of verdict
+target Jit: 68744 execs in 60 s, 1152 execs/s, 0 worker restarts, 3 fresh workers for memory
+corpus 2708, coverage 8217 of 64186 edges, 945 kinds of verdict
 unique crashes: 0
 == the verifier, cortado's against HotSpot's: 200 mutants
 class files: 200
@@ -31,7 +31,7 @@ different verdicts (cortado / HotSpot):
    HotSpot: java.lang.VerifyError: Illegal target of jump or branch (bci 2 + offset 1376256) | Location: | P900004$Num.equals(Ljava/lang/Object;)Z @0: aload_0 | Reason: | Invalid stackmap specification.
 == 20 generated programs on HotSpot and on cortado in seven modes
 generated 20, javac refused 0
-programs run: 20 in 86 s
+programs run: 20 in 85 s
 int: run 20, same 20, different 0
 jit0: run 20, same 20, different 0
 jit1: run 20, same 20, different 0

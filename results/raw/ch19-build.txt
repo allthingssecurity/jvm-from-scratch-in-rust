@@ -1,25 +1,18 @@
-# VM jvm2, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 16:07 UTC
-# the chapter's final runs, integ snapshot (tag ch19), run with nohup by ~/h19/long19.sh: build.sh
-   Compiling jimage v0.1.0 (/home/user/code/cortado/jimage)
-   Compiling classfile v0.1.0 (/home/user/code/cortado/classfile)
-   Compiling cjimage v0.1.0 (/home/user/code/cortado/cjimage)
-   Compiling jit v0.1.0 (/home/user/code/cortado/jit)
-   Compiling vm v0.1.0 (/home/user/code/cortado/vm)
-   Compiling cjavap v0.1.0 (/home/user/code/cortado/cjavap)
-   Compiling cortado v0.1.0 (/home/user/code/cortado/cortado)
-   Compiling cfuzz v0.1.0 (/home/user/code/cortado/cfuzz)
-    Finished `release` profile [optimized] target(s) in 1m 20s
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:54 UTC
+# tag ch19 (f3bb600, with the P50150 fix) in ~/retag/ch19/code, run with nohup: build.sh
+    Finished `release` profile [optimized] target(s) in 0.04s
       8 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
       1 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
       1 test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
       1 test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
       1 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
-      1 test result: ok. 70 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
-   Compiling classfile v0.1.0 (/home/user/code/cortado/classfile)
-   Compiling jimage v0.1.0 (/home/user/code/cortado/jimage)
-   Compiling jit v0.1.0 (/home/user/code/cortado/jit)
-   Compiling vm v0.1.0 (/home/user/code/cortado/vm)
-   Compiling cfuzz v0.1.0 (/home/user/code/cortado/cfuzz)
-    Finished `release` profile [optimized] target(s) in 1m 23s
--rwxrwxr-x 2 user user 4575112 Dec  1 16:07 target/cov/x86_64-unknown-linux-gnu/release/cfuzz
--rwxrwxr-x 2 user user 3177776 Dec  1 16:05 target/release/cfuzz
+      1 test result: ok. 70 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+   Compiling libc v0.2.191
+   Compiling classfile v0.1.0 (/home/user/retag/ch19/code/cortado/classfile)
+   Compiling jit v0.1.0 (/home/user/retag/ch19/code/cortado/jit)
+   Compiling jimage v0.1.0 (/home/user/retag/ch19/code/cortado/jimage)
+   Compiling vm v0.1.0 (/home/user/retag/ch19/code/cortado/vm)
+   Compiling cfuzz v0.1.0 (/home/user/retag/ch19/code/cortado/cfuzz)
+    Finished `release` profile [optimized] target(s) in 1m 14s
+-rwxrwxr-x 2 user user 4576040 Dec  2 01:47 target/cov/x86_64-unknown-linux-gnu/release/cfuzz
+-rwxrwxr-x 2 user user 3178744 Dec  2 01:44 target/release/cfuzz

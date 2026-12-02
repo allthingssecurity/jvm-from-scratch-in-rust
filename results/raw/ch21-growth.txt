@@ -16,8 +16,8 @@
 # ch16: ch16 (commit 16f19fc)
 # ch17: ch17 (commit 3e81aef)
 # ch18: ch18 (commit be56a4a)
-# ch19: ch19 (commit f7ee74e)
-# ch20: ch20 (commit 8e2ef36)
+# ch19: ch19 (commit f3bb600)
+# ch20: ch20 (commit d56acab)
 
 == growth
    chapter     lines      code      test  unsafe{}    SAFETY no-SAFETY   #[test]      java   scripts   stories
@@ -38,8 +38,8 @@
       ch16    32,793    27,057     2,665       127       122         0       116       227       158        11
       ch17    38,714    32,038     3,010       134       129         0       129       233       169         3
       ch18    39,745    32,945     3,029       135       130         0       130       235       183         4
-      ch19    44,026    36,743     3,124       136       131         0       135       241       198        10
-      ch20    49,568    41,353     3,420       190       186         0       146       260       230        19
+      ch19    44,030    36,743     3,124       136       131         0       135       242       199        10
+      ch20    49,568    41,353     3,420       190       186         0       146       261       231        19
 
 == lines per crate
    chapter        vm       jit     cfuzz classfile       zip    cjavap    jimage   cortado   cjimage
@@ -60,7 +60,7 @@
       ch16    23,628     3,357         0     2,820         0     1,949       677       259       103
       ch17    25,253     7,650         0     2,820         0     1,949       677       262       103
       ch18    25,332     8,602         0     2,820         0     1,949       677       262       103
-      ch19    25,801     8,602     3,723     2,909         0     1,949       677       262       103
+      ch19    25,805     8,602     3,723     2,909         0     1,949       677       262       103
       ch20    29,130     8,602     3,723     2,952     2,147     1,949       677       285       103
 
 == unsafe blocks per module

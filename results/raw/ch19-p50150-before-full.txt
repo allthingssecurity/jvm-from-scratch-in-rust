@@ -1,0 +1,11 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:13 UTC
+== cortado at tag ch19 (sha256 1fa6a8931c41d41e): the original P50150 (gen.sh 50150 1), -Xjit:opt,threshold=0,sync -Xgc:stress, 8 runs at once
+run 6: exit 0 in 820 s, 3 NullPointerExceptions, b1: b1 threw java.lang.NullPointerException
+run 3: exit 0 in 821 s, 3 NullPointerExceptions, b1: b1 threw java.lang.NullPointerException
+run 7: exit 0 in 821 s, 3 NullPointerExceptions, b1: b1 threw java.lang.NullPointerException
+run 5: exit 0 in 822 s, 3 NullPointerExceptions, b1: b1 threw java.lang.NullPointerException
+run 2: exit 0 in 823 s, 3 NullPointerExceptions, b1: b1 threw java.lang.NullPointerException
+run 4: exit 0 in 823 s, 3 NullPointerExceptions, b1: b1 threw java.lang.NullPointerException
+run 1: exit 0 in 824 s, 3 NullPointerExceptions, b1: b1 threw java.lang.NullPointerException
+run 8: exit 0 in 838 s, 3 NullPointerExceptions, b1: b1 threw P50150$MyEx: BB
+outputs the same as HotSpot -Xint's (~/dt19/hs/P50150.txt): 0 of 8

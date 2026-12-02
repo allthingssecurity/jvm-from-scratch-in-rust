@@ -1,0 +1,19 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:12 UTC
+== code/p50150-work/dt.sh (log of the run that ended at 01:12 UTC): difftest.sh 50000 50 with MODES="opt0 opt1 opt" STRESS_MODES=opt0stress, every 25th under stress; before = tag ch19, after = branch p50150-fix
+generated 50, javac refused 0
+== before: cortado sha256 1fa6a8931c41d41e
+programs run: 50 in 184 s
+opt0: run 50, same 50, different 0
+opt0stress: run 2, same 2, different 0
+opt1: run 50, same 50, different 0
+opt: run 50, same 50, different 0
+timeouts: 0
+== after: cortado sha256 9156e800e2b47c06
+programs run: 50 in 180 s
+opt0: run 50, same 50, different 0
+opt0stress: run 2, same 2, different 0
+opt1: run 50, same 50, different 0
+opt: run 50, same 50, different 0
+timeouts: 0
+== verdicts that differ between before and after:
+none

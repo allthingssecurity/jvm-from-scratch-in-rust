@@ -1,0 +1,7 @@
+# VM jvm3, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:27 UTC
+== cortado at branch p50150-fix (sha256 9156e800e2b47c06): the original P50150, -Xjit:opt,threshold=0,sync -Xgc:stress, 4 runs at once (8 at once ran into the 900 s limit)
+run 2: exit 0 in 665 s, 0 NullPointerExceptions, b1: b1 threw P50150$MyEx: BB
+run 1: exit 0 in 665 s, 0 NullPointerExceptions, b1: b1 threw P50150$MyEx: BB
+run 4: exit 0 in 665 s, 0 NullPointerExceptions, b1: b1 threw P50150$MyEx: BB
+run 3: exit 0 in 665 s, 0 NullPointerExceptions, b1: b1 threw P50150$MyEx: BB
+outputs the same as HotSpot -Xint's (~/dt19/hs/P50150.txt): 4 of 4

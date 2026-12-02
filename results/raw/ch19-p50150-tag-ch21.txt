@@ -1,0 +1,37 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-02 01:53 UTC
+# tag ch21 (c059632) in ~/retag/ch21/code, by ~/retag/v.sh ch21 56 8 (build, cargo test, regress.sh, p50150.sh)
+== tag ch21: cargo build --release
+    Finished `release` profile [optimized] target(s) in 1m 27s
+== cargo test --release
+      9 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+      1 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+      1 test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+      1 test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+      1 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+      1 test result: ok. 70 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.39s
+      1 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+== regress.sh
+same      MissingClass -Xint
+same      MissingClass -Xjit:threshold=0,sync
+same      MissingClass -Xjit:threshold=1,sync
+same      MissingClass -Xjit:opt,threshold=0,sync
+same      MissingClass -Xjit:opt=1,threshold=1,sync
+same      NestedSafepoint -Xint
+same      NestedSafepoint -Xjit:threshold=0,sync
+same      NestedSafepoint -Xjit:threshold=1,sync
+same      NestedSafepoint -Xjit:opt,threshold=0,sync
+same      NestedSafepoint -Xjit:opt=1,threshold=1,sync
+same      Pinned -Xint
+same      Pinned -Xjit:threshold=0,sync
+same      Pinned -Xjit:threshold=1,sync
+same      Pinned -Xjit:opt,threshold=0,sync
+same      Pinned -Xjit:opt=1,threshold=1,sync
+same      RandomSeed -Xint
+same      RandomSeed -Xjit:threshold=0,sync
+same      RandomSeed -Xjit:threshold=1,sync
+same      RandomSeed -Xjit:opt,threshold=0,sync
+same      RandomSeed -Xjit:opt=1,threshold=1,sync
+regression runs: 20 the same, 0 different
+== p50150.sh 56 8, started 01:49:39
+NestedSafepoint, 56 runs, 8 at a time: 56 as HotSpot, 0 different
+== p50150.sh done 01:50:14
