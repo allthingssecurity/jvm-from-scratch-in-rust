@@ -1,0 +1,11 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 12:27 UTC
+== RandomSeed: HotSpot -Xint against cortado before this chapter s fixes (chapter 16 with test-prep s tools)
+4d3
+< static field: java.lang.IllegalArgumentException
+== MissingClass: HotSpot -Xint against cortado before this chapter s fixes (chapter 16 with test-prep s tools)
+1,2c1,2
+< pkg/Gone
+< java.lang.ClassNotFoundException: pkg.Gone
+---
+> pkg.Gone
+> no cause

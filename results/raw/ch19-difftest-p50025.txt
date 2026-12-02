@@ -1,0 +1,3 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 13:19 UTC
+cortado -Xjit:threshold=0,sync -Xgc:stress, limit 900 s: 154 s, output against HotSpot -Xint: same
+cortado -Xint -Xgc:stress, limit 900 s: 182 s, output against HotSpot -Xint: same

@@ -1,0 +1,112 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 12:00 UTC
+eligible tests: 108
+skipped: no @test 658, package 556, @requires 491, @library 370, 0 @run 251, @modules 208, @compile 133, testng 71, 2 @run 59, @build 58, @key 52, 3 @run 28, 4 @run 23, junit 13, @enablePreview 12, main 11, option -Djava.security.manager=allow 6, option -ea 2, option -esa 1, option -Djava.system.class.loader=RecursiveSystemLoader 1, 5 @run 1, option -noclassgc 1, option -ms16m 1, option -Djava.vm.name=Unexpected 1, option -Djava.library.path=. 1
+FAIL 42; hotspot-fails 1; pass 65
+pass           test/jdk/java/lang/ClassLoader/IsParallelCapable.java                  0.1s 0.2s 
+hotspot-fails  test/jdk/java/lang/ClassLoader/findSystemClass/Loader.java             1 1 Exception in thread "main" java.lang.Exception: java.lang.ClassLoader.getSystemResource() test failed!
+pass           test/jdk/java/lang/Math/RoundTests.java                                0.1s 0.3s   [dropped: -XX:Tier3CompileThreshold=50 -XX:CompileThresholdScaling=0.01 -XX:+TieredCompilation]
+FAIL           test/jdk/java/lang/Process/WaitFor.java                                0 1 cortado: the native method void java.lang.ProcessImpl.init() is not implemented
+pass           test/jdk/java/lang/ProcessBuilder/InheritIOEHandle.java                0.1s 0.2s 
+pass           test/jdk/java/lang/ProcessBuilder/SiblingIOEHandle.java                0.1s 0.2s 
+FAIL           test/jdk/java/lang/ProcessBuilder/SkipTest.java                        0 1 cortado: the native method void java.lang.ProcessImpl.init() is not implemented
+FAIL           test/jdk/java/lang/ProcessBuilder/Zombies.java                         0 1 cortado: the native method void java.lang.ProcessHandleImpl.initNative() is not implemented
+FAIL           test/jdk/java/lang/RuntimeTests/exec/Duped.java                        0 1 cortado: the native method void java.lang.ProcessImpl.init() is not implemented
+FAIL           test/jdk/java/lang/RuntimeTests/exec/ExecWithLotsOfArgs.java           0 1 cortado: the native method void java.lang.ProcessImpl.init() is not implemented
+FAIL           test/jdk/java/lang/RuntimeTests/exec/LotsOfOutput.java                 0 1 cortado: the native method void java.lang.ProcessImpl.init() is not implemented
+FAIL           test/jdk/java/lang/SecurityManager/CheckAccessClassInPackagePermissions.java 0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/SecurityManager/CheckPackageAccess.java             0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+pass           test/jdk/java/lang/StackWalker/DumpStackTest.java                      0.1s 0.3s 
+FAIL           test/jdk/java/lang/StackWalker/HiddenFrames.java                       0 1 cortado: the native method boolean java.lang.StackStreamFactory.checkStackWalkModes() is not implemented
+FAIL           test/jdk/java/lang/StackWalker/MultiThreadStackWalk.java               0 1 cortado: in thread 5: the native method boolean java.lang.StackStreamFactory.checkStackWalkModes() is not implemented
+FAIL           test/jdk/java/lang/StackWalker/StackStreamState.java                   0 1 cortado: the native method boolean java.lang.StackStreamFactory.checkStackWalkModes() is not implemented
+FAIL           test/jdk/java/lang/StackWalker/WalkFunction.java                       0 1 cortado: the native method boolean java.lang.StackStreamFactory.checkStackWalkModes() is not implemented
+pass           test/jdk/java/lang/String/Indent.java                                  0.5s 1.2s 
+pass           test/jdk/java/lang/String/IsBlank.java                                 0.1s 0.3s 
+pass           test/jdk/java/lang/String/Lines.java                                   0.1s 0.2s 
+pass           test/jdk/java/lang/String/StringRepeat.java                            7.4s 26.0s 
+pass           test/jdk/java/lang/String/Strip.java                                   0.1s 0.3s 
+pass           test/jdk/java/lang/String/Transform.java                               0.1s 0.2s 
+pass           test/jdk/java/lang/StringCoding/Enormous.java                          1.6s 8.4s 
+pass           test/jdk/java/lang/System/IgnoreNullSecurityManager.java               0.0s 0.2s 
+pass           test/jdk/java/lang/System/finalization/FinInterrupt.java               0.0s 0.1s 
+pass           test/jdk/java/lang/Thread/IsAlive.java                                 0.1s 0.3s 
+FAIL           test/jdk/java/lang/annotation/AnnotationType/AnnotationTypeRuntimeAssumptionTest.java 0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+pass           test/jdk/java/lang/annotation/AnnotationTypeMismatchException/FoundType.java 0.0s 0.1s 
+pass           test/jdk/java/lang/annotation/repeatingAnnotations/InheritedAssociatedAnnotations.java 0.1s 0.3s 
+pass           test/jdk/java/lang/annotation/repeatingAnnotations/OrderUnitTest.java  0.1s 0.3s 
+pass           test/jdk/java/lang/invoke/FinalVirtualCallFromInterface.java           0.1s 0.2s 
+pass           test/jdk/java/lang/invoke/7087570/Test7087570.java                     0.1s 0.3s 
+pass           test/jdk/java/lang/invoke/7157574/Test7157574.java                     0.1s 0.2s 
+pass           test/jdk/java/lang/invoke/7196190/ClassForNameTest.java                0.1s 0.3s 
+pass           test/jdk/java/lang/invoke/8009222/Test8009222.java                     0.0s 0.2s 
+pass           test/jdk/java/lang/invoke/StringConcatFactory/BasicTest.java           0.5s 1.4s 
+pass           test/jdk/java/lang/invoke/lambda/DupIntf.java                          0.1s 0.2s 
+FAIL           test/jdk/java/lang/invoke/lambda/LambdaClassLoaderSerialization.java   0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/management/ClassLoadingMXBean/LoadCounts.java       0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/management/CompilationMXBean/Basic.java             0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented  [dropped: -Xcomp -Xbatch]
+FAIL           test/jdk/java/lang/management/ManagementFactory/GetObjectName.java     0 1 cortado: in thread 7: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/management/ManagementFactory/GetPlatformMXBeans.java 0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/management/ManagementFactory/GetPlatformManagementInterfaces.java 0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/management/ManagementFactory/MXBeanProxyTest.java   0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/management/ManagementFactory/ThreadMXBeanProxy.java 0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/management/MemoryPoolMXBean/ThresholdTest.java      0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/management/RuntimeMXBean/InputArgument.java         0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/management/RuntimeMXBean/ProcessIdTest.java         0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/management/ThreadMXBean/EnableTest.java             0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/management/ThreadMXBean/InvalidThreadID.java        0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/management/ThreadMXBean/SharedSynchronizer.java     0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/management/ThreadMXBean/SynchronizationStatistics.java 0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/management/ThreadMXBean/ThreadBlockedCount.java     0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/management/ThreadMXBean/ThreadCounts.java           0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/management/ThreadMXBean/ThreadLists.java            0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+pass           test/jdk/java/lang/ref/EnqueuePollRace.java                            2.4s 3.2s 
+pass           test/jdk/java/lang/ref/PhantomReferentClearing.java                    2.1s 2.2s 
+pass           test/jdk/java/lang/ref/ReferenceEnqueue.java                           0.1s 0.2s 
+pass           test/jdk/java/lang/reflect/Generics/TestGenericReturnTypeToString.java 0.1s 0.3s 
+FAIL           test/jdk/java/lang/reflect/Method/InterfaceStatic/StaticInterfaceMethodInWayOfDefault.java 0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/jdk/java/lang/reflect/Parameter/BadClassFiles.java                0 1 cortado: a class loader of the program's own is not implemented
+FAIL           test/jdk/java/lang/reflect/Parameter/NoName.java                       0 1 cortado: a class loader of the program's own is not implemented
+pass           test/jdk/java/lang/reflect/Proxy/Boxing.java                           0.5s 1.3s 
+pass           test/hotspot/jtreg/runtime/6981737/Test6981737.java                    0.1s 0.2s 
+pass           test/hotspot/jtreg/runtime/7167069/PrintAsFlag.java                    0.1s 0.2s   [dropped: -XX:+PrintCommandLineFlags -XX:-ShowMessageBoxOnError -XX:ParallelGCThreads=4 -XX:MaxRAM=1G -XX:ErrorFile="file"]
+pass           test/hotspot/jtreg/runtime/8024804/RegisterNatives.java                0.0s 0.1s 
+pass           test/hotspot/jtreg/runtime/CheckUnhandledOops/TestOutOfMemory.java     0.2s 0.4s   [dropped: -XX:+IgnoreUnrecognizedVMOptions -XX:+CheckUnhandledOops]
+pass           test/hotspot/jtreg/runtime/CommandLine/PrintGCApplicationConcurrentTime.java 0.0s 0.1s   [dropped: -Xlog:safepoint -Xcomp]
+pass           test/hotspot/jtreg/runtime/JVMDoPrivileged/DoPrivileged.java           0.1s 0.2s 
+pass           test/hotspot/jtreg/runtime/LoadClass/ShowClassLoader.java              0.1s 0.2s 
+pass           test/hotspot/jtreg/runtime/Monitor/NonOwnerOps.java                    0.1s 0.2s 
+pass           test/hotspot/jtreg/runtime/Nestmates/classFileParsing/TestFinalMethodOverride.java 0.0s 0.1s 
+pass           test/hotspot/jtreg/runtime/Nestmates/privateConstructors/TestMethodHandles.java 0.1s 0.2s 
+pass           test/hotspot/jtreg/runtime/Nestmates/privateFields/TestMethodHandles.java 0.1s 0.2s 
+pass           test/hotspot/jtreg/runtime/Nestmates/privateFields/TestPrivateField.java 0.0s 0.1s 
+pass           test/hotspot/jtreg/runtime/Nestmates/privateFields/TestReflection.java 0.1s 0.2s 
+pass           test/hotspot/jtreg/runtime/Nestmates/privateMethods/TestInvoke.java    0.0s 0.1s 
+pass           test/hotspot/jtreg/runtime/Nestmates/privateMethods/TestMethodHandles.java 0.1s 0.2s 
+pass           test/hotspot/jtreg/runtime/Nestmates/privateMethods/TestMethodHandlesHierarchy.java 0.1s 0.2s 
+pass           test/hotspot/jtreg/runtime/Nestmates/privateStaticFields/TestMethodHandles.java 0.1s 0.2s 
+pass           test/hotspot/jtreg/runtime/Nestmates/privateStaticFields/TestPrivateStaticField.java 0.1s 0.1s 
+pass           test/hotspot/jtreg/runtime/Nestmates/privateStaticFields/TestReflection.java 0.1s 0.2s 
+pass           test/hotspot/jtreg/runtime/Nestmates/privateStaticMethods/TestInvokeStatic.java 0.0s 0.1s 
+pass           test/hotspot/jtreg/runtime/Nestmates/privateStaticMethods/TestMethodHandles.java 0.1s 0.2s 
+FAIL           test/hotspot/jtreg/runtime/ParallelLoad/SaveResolutionError/SaveResolutionErrorTest.java 0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+pass           test/hotspot/jtreg/runtime/StringIntrinsic/StringIndexOfChar.java      1.2s 3.6s   [dropped: -XX:-CompactStrings]
+FAIL           test/hotspot/jtreg/runtime/Thread/InterruptAtExit.java                 0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/hotspot/jtreg/runtime/Thread/IsInterruptedAtExit.java             0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/hotspot/jtreg/runtime/Thread/SetNameAtExit.java                   0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+FAIL           test/hotspot/jtreg/runtime/Thread/SetPriorityAtExit.java               0 1 cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+pass           test/hotspot/jtreg/runtime/Thread/TestThreadStackSizes.java            0.2s 0.6s 
+pass           test/hotspot/jtreg/runtime/clone/AbstractClone.java                    0.0s 0.1s 
+pass           test/hotspot/jtreg/runtime/lambda-features/CyclicInterfaceInit.java    0.1s 0.2s 
+pass           test/hotspot/jtreg/runtime/lambda-features/InterfaceInitializationStates.java 0.1s 0.2s 
+pass           test/hotspot/jtreg/runtime/lambda-features/InvokespecialInterface.java 0.1s 0.2s   [dropped: -XX:+IgnoreUnrecognizedVMOptions -XX:+StressRewriter]
+pass           test/hotspot/jtreg/runtime/lambda-features/PublicStaticInterfaceMethodHandling.java 0.0s 0.1s   [dropped: -Xverify:all]
+pass           test/hotspot/jtreg/runtime/lambda-features/TestInterfaceInit.java      0.1s 0.2s 
+pass           test/hotspot/jtreg/runtime/lambda-features/TestInterfaceOrder.java     0.1s 0.2s 
+pass           test/hotspot/jtreg/runtime/logging/TestMethodHandlesVerbose.java       0.1s 0.2s   [dropped: -XX:+IgnoreUnrecognizedVMOptions -XX:+Verbose -Xlog:methodhandles]
+FAIL           test/hotspot/jtreg/runtime/memory/MultiAllocateNullCheck.java          0 1 cortado: the native method java.lang.Object java.lang.reflect.Array.multiNewArray(java.lang.Class, int[]) is not implemented yet (chapter 12)
+FAIL           test/hotspot/jtreg/runtime/reflect/ArrayGetIntException.java           0 1 cortado: the native method java.lang.Object java.lang.reflect.Array.get(java.lang.Object, int) is not implemented yet (chapter 12)
+FAIL           test/hotspot/jtreg/runtime/reflect/ReflectOutOfMemoryError.java        0 timeout 
+pass           test/hotspot/jtreg/runtime/reflect/ReflectStackOverflow.java           0.3s 3.0s   [dropped: -Xss512k]
+pass           test/hotspot/jtreg/runtime/verifier/TestStaticIF.java                  0.1s 0.2s   [dropped: -Xverify:all]
+pass           test/hotspot/jtreg/runtime/verifier/defaultMethods/DefaultMethodRegressionTests.java 0.1s 0.2s 
+pass           test/hotspot/jtreg/compiler/c1/VolatileGuardTest.java                  0.1s 0.2s   [dropped: -XX:+IgnoreUnrecognizedVMOptions -XX:TieredStopAtLevel=1]

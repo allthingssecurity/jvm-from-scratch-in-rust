@@ -1,0 +1,6 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 14:10 UTC
+== verify, 600 seconds, started 13:48 UTC
+target Verify: 901520 execs in 604 s, 1493 execs/s, 0 worker restarts, 44 fresh workers for memory
+corpus 9426, coverage 5088 of 53909 edges, 6586 kinds of verdict
+unique crashes: 0
+crash files: 0

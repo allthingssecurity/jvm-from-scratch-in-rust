@@ -1,0 +1,9 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 11:36 UTC
+== cfuzz of chapter 16 (before the fix) on the fuzzer s input
+00000.bin: panic vm/src/verify.rs:95: index out of bounds: the len is 23 but the index is 23
+== the one constant that changed: cmp -l against the seed (byte, octal values)
+  684  57  51
+== HotSpot on the input (VerifyAll)
+00000 java.lang.NoClassDefFoundError: java)lang/String
+== cortado with the fix
+/tmp/vb2/00000.bin: java.lang.NoClassDefFoundError: java)lang.String

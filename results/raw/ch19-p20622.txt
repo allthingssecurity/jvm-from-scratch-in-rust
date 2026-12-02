@@ -1,0 +1,13 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 13:23 UTC
+HotSpot -Xint -XX:+UseSerialGC -Xmx64m: 12485 ms
+cortado -Xint (limit 900 s): 45114 ms, stdout against HotSpot: same
+[gc] 32 collections (26 young, 6 full), 125.935ms in all, longest 7.832ms; heap 35570K of 65279K used, -Xmx 65536K; 10672K promoted; 1819 dirty cards scanned; references cleared: 34 soft, 168 weak, 0 phantom
+cortado -Xjit:threshold=0,sync (limit 900 s): 15912 ms, stdout against HotSpot: same
+[gc] 32 collections (26 young, 6 full), 122.965ms in all, longest 7.876ms; heap 35570K of 65279K used, -Xmx 65536K; 10672K promoted; 1820 dirty cards scanned; references cleared: 34 soft, 168 weak, 0 phantom
+== the line both print in block b7
+b7.1 caf\ue9
+b7.4 BB
+b7.5 -401
+b7.y java.lang.ArrayIndexOutOfBoundsException: Index 2147483647 out of bounds for length 3
+b7.12 x y z
+b7 threw java.lang.OutOfMemoryError: Java heap space

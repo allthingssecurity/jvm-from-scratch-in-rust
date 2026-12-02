@@ -1,0 +1,12 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 11:59 UTC
+== P30000 under cortado -Xjit -Xtrace:jit: methods of the program compiled
+[jit]  827.991 b4 threw P30000$MyEx: :-2.147483648E9loa
+[jit]  828.666   644 P30000::deep (17 bytes) after 201 calls and 0 back edges
+[jit]  843.785   651 P30000::acc (13 bytes) after 201 calls and 0 back edges
+[jit]  858.854   670 P30000::rec (23 bytes) after 201 calls and 0 back edges
+[jit]  874.776   733 P30000::p (18 bytes) after 201 calls and 0 back edges
+[jit]  886.660   759 P30000::h1 (43 bytes) after 201 calls and 0 back edges
+[jit]  898.384   779 P30000::h0 (23 bytes) after 201 calls and 0 back edges
+[jit]  900.619   792 P30000::h3 (4 bytes) after 201 calls and 0 back edges
+[jit]  901.221   793 P30000::h2 (23 bytes) after 201 calls and 0 back edges
+[jit]  901.667   794 P30000::h4 (16 bytes) after 201 calls and 0 back edges

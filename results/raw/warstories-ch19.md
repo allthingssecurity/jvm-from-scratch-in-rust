@@ -1,0 +1,120 @@
+# War stories, chapter 19 (draft branch ch19-draft, cortado of chapter 16)
+
+The test-prep branch's stories (bugs 1 to 8, the heap harness, javac's stack map bug) are in
+`code/test-prep-NOTES.md`, section 5, with their evidence in `results/raw/testprep-*.txt`. These are the ones
+found while moving the tools onto chapter 16 and running them in the JIT modes.
+
+## 1. The regression test failed on the first run (Unsafe field offsets)
+
+test-prep's bug 1 (java.util.Random could not initialize: `Unsafe.objectFieldOffset(Field)` was a stub) was
+fixed on that branch in `unsafe_.rs`. Chapter 15 had meanwhile fixed the same stub on the main line, for another
+reason (Thread$ThreadNumbering asks for a field offset the same way), so the cherry-pick conflicted and I kept
+chapter 15's version. The regression program that came with the fix, `java/regress/RandomSeed.java`, then failed
+on its first run:
+
+    DIFFERENT RandomSeed
+    4d3
+    < static field: java.lang.IllegalArgumentException
+
+Chapter 15's natives returned the offset of a static field to `objectFieldOffset`. HotSpot's
+`find_field_offset` checks that the field is static or not, as the call needs, and throws
+IllegalArgumentException; test-prep's version did, chapter 15's did not. Fix: commit ea50c71
+(`vm/src/natives/unsafe_.rs`: `reflected_field(vm, f, want_static)`; `staticFieldBase0` also links the class,
+since the statics block is made at preparation). Evidence: `ch19-regress.txt`. Two fixes of one stub, and the
+one with the test was the more careful.
+
+## 2. A fuzzer that runs out of memory (chapter 15's `&'static` classes)
+
+The verify target, run at chapter 16, restarted its worker every few seconds with "memory allocation of 67108864
+bytes failed" (a new VM's 64 MB heap) under fuzz.sh's 2 GB `ulimit -v`. On test-prep (chapter 14) it ran 30
+minutes without a restart. Chapter 15 made classes and methods `&'static` (`Box::leak` in `loader.rs`), which
+took the reference counting out of every call (chapter 16 measured it), and a class is never freed: right for a
+JVM that never unloads classes, wrong for a fuzzer that defines millions of mutated classes in one process. The
+supervisor counted each of these as a crash ("abort (signal 6)"), with an input that "does not fail" when run
+alone. Fix in cfuzz, not in the VM: a worker whose virtual size passes 1 GB exits with status 75 and the
+supervisor starts a fresh one without calling it a crash ("fresh workers for memory" in the summary). The
+supervisor now also saves the worker's last 4 KB of stderr next to each abort's input (`crashes/*.err`): that
+is how the 64 MB message was seen at all, since the next worker overwrote `worker.err`.
+
+## 3. `java)lang/String` (the verify fuzzer)
+
+90 seconds into the first verify run at chapter 16:
+
+    panic vm/src/verify.rs:95: index out of bounds: the len is 23 but the index is 23
+
+The input differs from its seed in one byte of the constant pool: the `/` after `java` in the descriptor
+`(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;` of an invokedynamic (a string concatenation) became
+`)`. `(Ljava/lang/String;Ljava)lang/String;)Ljava/lang/String;` is a legal descriptor: JVMS 4.2.2 forbids only
+`.`, `;`, `[` and `/` in an unqualified name, so `java)lang/String` is a class name. The parser (and test-prep's
+bug 2 check) rightly accepted it; chapter 9's `split_method` cut the descriptor at the first `)` and walked the
+"parameters" `Ljava` looking for a `;`. HotSpot verifies the method, tries to load `java)lang/String` for an
+assignability check and throws `NoClassDefFoundError: java)lang/String`. The same first-`)` split was in chapter
+13's `gc.rs arg_refs` (which slots of a native call hold references: a wrong answer there is a missed root) and
+in chapter 12's long JNI names; grep found them once the fuzzer had shown the pattern. Fix: commit c8222a5,
+`classfile::descriptor::split`, a parse that ends the parameters where the grammar does, used by all three.
+Evidence: `ch19-paren-before.txt`. Story angle: test-prep's bug 2 was a descriptor the parser should have
+refused; this one is a descriptor it was right to accept, and the bug was in code that "knew" the grammar.
+
+## 4. NoClassDefFoundError: pkg.Gone, no cause (a regression program)
+
+While checking that cortado's message for the class in story 3 matched HotSpot's (`java)lang/String` against
+cortado's `java)lang.String`), I wrote `java/regress/MissingClass.java`: a class javac saw and the JVM cannot find
+(`regress.sh` deletes `pkg/Gone.class`). HotSpot:
+
+    pkg/Gone
+    java.lang.ClassNotFoundException: pkg.Gone
+
+cortado:
+
+    pkg.Gone
+    no cause
+
+HotSpot names the class in its internal form, and when one of the JDK's Java class loaders looked for it (the
+application loader here), the ClassNotFoundException that loader threw is the cause
+(`SystemDictionary::handle_resolution_exception`); a class the boot loader cannot find gets no cause. cortado's
+loader (chapter 8) has no Java class loader to throw anything and wrote the name with dots. None of chapters 4 to
+16's programs, and none of cgen's, misses a class. Fix: commit 403ddd5: `Abort` carries an optional cause, made
+without running its constructor so that no collection moves the exception while only Rust holds it;
+`not_found(name, loader)` in `loader.rs`. Evidence: `ch19-regress.txt`.
+
+## 5. A jtreg test that passed for the wrong reason (MultiThreadStackWalk)
+
+The jtreg slice at chapter 16 (`ch19-jtreg.txt`) has 65 passes against chapter 14's 62 (`testprep-jtreg.txt`):
+four tests that stopped on `Unsafe.park`, `Object.wait0` or a thread that "is not alive, but it should be" now
+pass (NonOwnerOps, PhantomReferentClearing, IsAlive, StringRepeat, the last no longer a timeout: 26.0 s against
+HotSpot -Xint's 7.4 s). And one test that passed at chapter 14 fails at chapter 16:
+`test/jdk/java/lang/StackWalker/MultiThreadStackWalk.java`, with
+`cortado: in thread 5: the native method boolean java.lang.StackStreamFactory.checkStackWalkModes() is not
+implemented`. Before chapter 15, `Thread.start` did nothing: the test's threads never ran their stack walks, and
+`main` found nothing wrong. With real threads they reach StackWalker's natives, which cortado does not have (the
+same three StackWalker tests fail in `main`). A pass from a test whose work never happened.
+
+## 6. System.exit(0) exits with status 1
+
+Four of HotSpot's runtime/Thread tests (InterruptAtExit, IsInterruptedAtExit, SetNameAtExit, SetPriorityAtExit)
+stopped at chapter 14 on `Unsafe.park`. At chapter 16 they run their whole body ("Executed 7911 loops in 30
+seconds.") and then fail on `sun.nio.fs.UnixNativeDispatcher.init`. They end with `System.exit(0)` outside
+jtreg. A two-line program shows it: `System.out.println("bye"); System.exit(0);` prints `bye`, then cortado stops
+on the file system provider and exits with status 1. JDK 21's `Shutdown.exit` calls `logRuntimeExit`, which asks
+`System.getLogger("java.lang.Runtime")` whether DEBUG is on (`javap -c -p java.lang.Shutdown`); the logging
+configuration is read from a file, through the file system provider whose natives come in chapter 20. The JDK
+catches any exception from the logger ("Runtime.exit logging failed"), but a missing native is not a Java
+exception in cortado, it stops the VM (chapter 4's rule). None of chapters 4 to 16's programs and none of cgen's
+calls `System.exit`. Not fixed here: it is chapter 20's natives.
+
+## 7. The JIT modes found nothing (difftest at chapter 16)
+
+The brief expected the JIT modes to find bugs. They did not: 500 programs of the final run (`ch19-difftest.txt`)
+in `-Xint`, `-Xjit:threshold=0,sync`, `-Xjit:threshold=1,sync` and `-Xjit` all printed what HotSpot printed;
+715 programs of an exploratory run before cgen's warm-up loop the same (`ch19-difftest-explore.txt`); the jtreg
+slice gives the same verdicts and reasons with every method compiled (`ch19-jtreg-jit.txt`); the jit fuzz target
+found no panic in the compiler. cgen had to learn to call helpers 250 times before `-Xjit` (threshold 200)
+compiled any generated method at all (`ch19-warm-jit.txt`). The 11 stress-mode differences are all the
+120-second limit, in the warm-up loop, every stopped run the same as HotSpot up to its last line; P50025 given
+900 s matched in both stress modes (`ch19-difftest-p50025.txt`).
+
+## 8. timeout's SIGTERM ends in the file system provider
+
+The stopped stress runs end with `cortado: in thread 5: the native method int
+sun.nio.fs.UnixNativeDispatcher.init() is not implemented`: SIGTERM is handled in Java (chapter 16), by
+`Shutdown.exit` on a thread of its own, which meets story 6's gap. Evidence: the end of `ch19-difftest.txt`.

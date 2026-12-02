@@ -1,0 +1,22 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 12:19 UTC
+public class Exit0 { public static void main(String[] a) { System.out.println("bye"); System.exit(0); } }
+== java -Xint
+bye
+exit status 0
+== cortado
+bye
+cortado: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+	at sun.nio.fs.UnixNativeDispatcher.<clinit>(pc 5)
+	at sun.nio.fs.UnixFileSystem.<init>(pc 79)
+	at sun.nio.fs.LinuxFileSystem.<init>(pc 3)
+	at sun.nio.fs.LinuxFileSystemProvider.newFileSystem(pc 6)
+	at sun.nio.fs.LinuxFileSystemProvider.newFileSystem(pc 2)
+	at sun.nio.fs.UnixFileSystemProvider.<init>(pc 9)
+	at sun.nio.fs.LinuxFileSystemProvider.<init>(pc 1)
+	at sun.nio.fs.DefaultFileSystemProvider.<clinit>(pc 4)
+	... (50 frames in all)
+exit status 1
+== what Shutdown.exit calls (javap -c -p java.lang.Shutdown)
+       1: invokestatic  #77                 // Method logRuntimeExit:(I)V
+  private static void logRuntimeExit(int);
+       2: invokestatic  #91                 // Method java/lang/System.getLogger:(Ljava/lang/String;)Ljava/lang/System$Logger;

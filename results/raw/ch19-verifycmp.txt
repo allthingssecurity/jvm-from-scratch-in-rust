@@ -1,0 +1,47 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 12:00 UTC
+class files: 2000
+  same verdict, same message                  1783
+  both accept                                  198
+  same error, other message                     18
+  different verdict                              1
+different verdicts (cortado / HotSpot):
+  java.lang.ClassFormatError               java.lang.VerifyError                       1
+-- different verdict 01957
+   cortado: java.lang.ClassFormatError: at byte 613: bad verification type tag in class file
+   HotSpot: java.lang.VerifyError: StackMapTable error: bad offset | Location: | P900036$A.m(I)I @0: iload_1 | Reason: | Invalid stackmap specification.
+-- same error, other message 00132
+   cortado: java.lang.VerifyError: Expecting a stackmap frame at branch target 1376258 | Location: | P900004$Num.equals(Ljava/lang/Object;)Z @2: goto_w | Reason: | Expected stackmap frame at this location.
+   HotSpot: java.lang.VerifyError: Illegal target of jump or branch (bci 2 + offset 1376256) | Location: | P900004$Num.equals(Ljava/lang/Object;)Z @0: aload_0 | Reason: | Invalid stackmap specification.
+-- same error, other message 00183
+   cortado: java.lang.ClassFormatError: at byte 2884: constant pool index 124 is not a Class in class file
+   HotSpot: java.lang.ClassFormatError: StackMapTable format error: bad class index
+-- same error, other message 00196
+   cortado: java.lang.ClassFormatError: at byte 11349: constant pool index 359 is not a Class in class file
+   HotSpot: java.lang.ClassFormatError: Illegal exception table range in class file P900012
+-- same error, other message 00201
+   cortado: java.lang.ClassFormatError: at byte 13183: constant pool index 2 is not a Class in class file
+   HotSpot: java.lang.ClassFormatError: StackMapTable format error: bad class index
+-- same error, other message 00396
+   cortado: java.lang.ClassFormatError: at byte 13234: constant pool index 147 is not a Class in class file
+   HotSpot: java.lang.ClassFormatError: StackMapTable format error: bad class index
+-- same error, other message 00526
+   cortado: java.lang.ClassFormatError: at byte 1176: truncated: need 1 bytes, 0 left in class file
+   HotSpot: java.lang.ClassFormatError: StackMapTable format error: access beyond the end of attribute
+-- same error, other message 00703
+   cortado: java.lang.ClassFormatError: at byte 1295: exception handler pc out of range in class file
+   HotSpot: java.lang.ClassFormatError: Illegal exception table range in class file Full
+-- same error, other message 01280
+   cortado: java.lang.ClassFormatError: at byte 1196: constant pool index 54024 is not a Class in class file
+   HotSpot: java.lang.ClassFormatError: StackMapTable format error: bad class index
+-- same error, other message 01300
+   cortado: java.lang.ClassFormatError: at byte 735: bad verification type tag in class file
+   HotSpot: java.lang.ClassFormatError: StackMapTable format error: bad verification type
+-- same error, other message 01334
+   cortado: java.lang.ClassFormatError: at byte 21211: reserved stack map frame type in class file
+   HotSpot: java.lang.ClassFormatError: StackMapTable format error: reserved frame type
+-- same error, other message 01365
+   cortado: java.lang.ClassFormatError: at byte 2187: constant pool index 65302 is not a Class in class file
+   HotSpot: java.lang.ClassFormatError: StackMapTable format error: bad class index
+-- same error, other message 01396
+   cortado: java.lang.ClassFormatError: at byte 20103: constant pool index 7540 is not a Class in class file
+   HotSpot: java.lang.ClassFormatError: StackMapTable format error: bad class index

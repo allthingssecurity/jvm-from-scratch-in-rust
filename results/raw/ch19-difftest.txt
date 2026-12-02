@@ -1,0 +1,32 @@
+# VM jvm4, e2-standard-2, kernel 7.0.0-1018-gcp, 2026-12-01 13:19 UTC
+generated 500, javac refused 0
+programs run: 500 in 2645 s
+int: run 500, same 500, different 0
+jit0: run 500, same 500, different 0
+jit0stress: run 20, same 15, different 5
+jit1: run 500, same 500, different 0
+jit: run 500, same 500, different 0
+stress: run 20, same 14, different 6
+timeouts: 6
+P50025 int=same jit0=same jit1=same jit=same stress=DIFF jit0stress=DIFF TIMEOUT
+P50075 int=same jit0=same jit1=same jit=same stress=DIFF jit0stress=DIFF TIMEOUT
+P50150 int=same jit0=same jit1=same jit=same stress=DIFF jit0stress=DIFF TIMEOUT
+P50200 int=same jit0=same jit1=same jit=same stress=DIFF jit0stress=same TIMEOUT
+P50225 int=same jit0=same jit1=same jit=same stress=DIFF jit0stress=DIFF TIMEOUT
+P50325 int=same jit0=same jit1=same jit=same stress=DIFF jit0stress=DIFF TIMEOUT
+== the runs stopped at 120 s (prefix.sh)
+P50025 jit0stress: 32 of 33 lines in 120 s, the same as HotSpot's: yes
+P50025 stress: 32 of 33 lines in 120 s, the same as HotSpot's: yes
+P50075 jit0stress: 67 of 68 lines in 120 s, the same as HotSpot's: yes
+P50075 stress: 67 of 68 lines in 120 s, the same as HotSpot's: yes
+P50150 jit0stress: 139 of 140 lines in 120 s, the same as HotSpot's: yes
+P50150 stress: 139 of 140 lines in 120 s, the same as HotSpot's: yes
+P50200 stress: 144 of 145 lines in 120 s, the same as HotSpot's: yes
+P50225 jit0stress: 60 of 61 lines in 120 s, the same as HotSpot's: yes
+P50225 stress: 60 of 61 lines in 120 s, the same as HotSpot's: yes
+P50325 jit0stress: 38 of 39 lines in 120 s, the same as HotSpot's: yes
+P50325 stress: 38 of 39 lines in 120 s, the same as HotSpot's: yes
+== what a stopped run printed after its last line (P50025, jit0stress)
+cortado: in thread 5: the native method int sun.nio.fs.UnixNativeDispatcher.init() is not implemented
+	at sun.nio.fs.UnixNativeDispatcher.<clinit>(pc 29)
+	at sun.nio.fs.UnixFileSystem.<init>(pc 79)
