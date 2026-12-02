@@ -183,9 +183,13 @@ impl Vm {
         let sp = &shared.safepoint;
         let mut s = sp.lock();
         if s.collecting || sp.requested.load(Ordering::Acquire) {
-            // Someone else is collecting: be stopped for it instead.
+            // Someone else is collecting: be stopped for it instead, if
+            // this thread may be. The Deoptimize safepoint (opt.rs) gets
+            // here inside Java code that Rust called, a bootstrap method
+            // whose Rust caller holds references in variables: that
+            // thread is not safe, and the collection must give up.
             drop(s);
-            self.block_safely(t, || ());
+            self.blocking(t, || ());
             return None;
         }
         let start = Instant::now();
