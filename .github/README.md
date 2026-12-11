@@ -56,8 +56,19 @@ Each chapter folder has a README with its commands and expected output; `code/RE
 
 ## Getting started
 
-You need a Google Cloud project with billing attached and the `gcloud` command line. Nothing builds on your
-laptop; cortado and HotSpot run on x86-64 Ubuntu 24.04 VMs.
+What you need on your own computer, and where the book explains it:
+
+- **A terminal and git**, to fetch this code and move between the chapter tags (on macOS, `xcode-select --install`
+  brings git).
+- **A JDK 21**, only for chapter 1's small programs (`brew install openjdk@21`, or `openjdk-21-jdk-headless` on
+  Ubuntu).
+- **The `gcloud` command line and a Google Cloud project with billing attached**, to create, reach and delete the
+  lab VMs. The free e2-micro covers chapters 2 to 14; later chapters use an e2-standard-2 and a spot C4.
+- **No Rust on your computer.** cortado and HotSpot run on x86-64 Ubuntu 24.04 VMs, with Ubuntu's Rust 1.97 and
+  OpenJDK 21, which `code/lab/setup-vm.sh` installs.
+
+The book's "Before you start" section walks through all of this from zero (installing `gcloud` and the JDK, the
+project, a budget alert, and deleting everything afterwards); chapter 2 builds the lab. In short:
 
 ```
 git clone https://github.com/allthingssecurity/jvm-from-scratch-in-rust
